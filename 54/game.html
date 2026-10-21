@@ -226,7 +226,48 @@ button:hover{
     margin:4px;
   }
 }
+/* 게임 화면 아래 광고 */
+.below-game-ad {
+  width: min(94vw, 480px);
+  min-height: 90px;
+  margin: 20px auto;
+  text-align: center;
+}
+
+/* 게임 종료 결과 광고 */
+.result-ad {
+  display: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 90px;
+  margin: 14px 0;
+  padding: 22px 8px 8px;
+  border: 1px solid #454545;
+  border-radius: 8px;
+  background: #171717;
+  text-align: center;
+}
+
+/* 광고 닫기 버튼 */
+.result-ad-close {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #aaa;
+  font-size: 16px;
+  line-height: 20px;
+  cursor: pointer;
+}
 </style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1174376857568151"
+     crossorigin="anonymous"></script>
 </head>
 
 <body>
@@ -278,7 +319,17 @@ button:hover{
     5스테이지마다 중간 보스 등장!<br>
     *데스크톱/PC 이용 추천
   </p>
+<!-- 게임 종료 후 광고 영역 -->
+<div class="result-ad" id="resultAd">
+  <button
+    type="button"
+    class="result-ad-close"
+    aria-label="광고 영역 닫기"
+    onclick="closeResultAd()"
+  >×</button>
 
+  <!-- 승인된 광고 코드를 여기에 삽입 -->
+</div>
   <button id="startBtn" onclick="startNewGame()">
     게임 시작
   </button>
@@ -344,7 +395,10 @@ button:hover{
     </div>
 
   </div>
-
+<!-- 게임 화면 아래 광고 -->
+<div class="below-game-ad" id="belowGameAd">
+  <!-- 승인된 광고 코드를 여기에 삽입 -->
+</div>
 </div>
 
 
@@ -2188,6 +2242,13 @@ function closeInventory(){
 
 }
 
+function closeResultAd() {
+  const resultAd = document.getElementById("resultAd");
+
+  if (resultAd) {
+    resultAd.style.display = "none";
+  }
+}
 
 function closeRanking(){
 
@@ -2259,7 +2320,11 @@ function gameOver(){
 
   startBtn.textContent="다시 하기";
 
+const resultAd = document.getElementById("resultAd");
 
+if (resultAd) {
+  resultAd.style.display = "block";
+}
   info.innerHTML=
     `
       💥 GAME OVER
@@ -2326,7 +2391,11 @@ async function gameClear(){
   startBtn.textContent=
     "처음부터 다시";
 
+const resultAd = document.getElementById("resultAd");
 
+if (resultAd) {
+  resultAd.style.display = "block";
+}
   info.innerHTML=
     `
       👑 <b>ALL CLEAR!</b>
