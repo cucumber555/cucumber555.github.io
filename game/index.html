@@ -14,24 +14,49 @@
         }
 
         body {
-            margin: 0;
-            min-height: 100vh;
+    margin: 0;
+    min-height: 100vh;
 
-            display: flex;
-            justify-content: center;
-            align-items: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
 
-            font-family:
-                "Pretendard",
-                "Noto Sans KR",
-                Arial,
-                sans-serif;
+    font-family:
+        "Pretendard",
+        "Noto Sans KR",
+        Arial,
+        sans-serif;
 
-            background:
-                linear-gradient(135deg, #eef5ff, #f8fbff);
+    background:
+        linear-gradient(135deg, #eef5ff, #f8fbff);
 
-            color: #440d09;
-        }
+    color: #440d09;
+}
+.portal-center {
+    width: 100%;
+    min-height: 100vh;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 20px;
+}
+
+.portal-center .container {
+    width: 100%;
+    max-width: 520px;
+    margin: 0;
+}
+
+.portal-ad {
+    width: 90%;
+    max-width: 520px;
+    min-height: 90px;
+    margin: 20px auto;
+    text-align: center;
+}
 
         .container {
             width: 90%;
@@ -189,7 +214,7 @@
 </head>
 
 <body>
-
+<div class="portal-center">
     <main class="container">
 
         <div class="logo">
@@ -251,7 +276,7 @@
         <div class="footer">
             © Game Portal
         </div>
-
+</div>
     </main>
 <!-- 게임 포털 광고 -->
 <div class="portal-ad" id="portalAd">
