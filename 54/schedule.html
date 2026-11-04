@@ -1006,6 +1006,30 @@ const scheduleData = {
             supplies: "필기구, 준비",
             description: "수학 수행평가를 진행합니다."
         }
+    ],
+
+    "2026-11-04": [
+        {
+            title: "마라톤",
+            supplies: "편한 복장",
+            description: "2.2km 마라톤을 뜁니다"
+        }
+    ],
+
+     "2026-11-05": [
+        {
+            title: "빛나성축제",
+            supplies: "딱히 없음",
+            description: "축제 진행(공연 및 부스 준비)"
+        }
+    ],
+
+     "2026-11-06": [
+        {
+            title: "빛나성축제",
+            supplies: "먹거리 부스 준비물",
+            description: "축제 진행(부스 운영 및 체험)"
+        }
     ]
 
 };
@@ -1204,6 +1228,22 @@ if (dateKey === "2025-06-30") {
 
     day.onclick = function () {
         window.location.href = "../game/index.html";
+    };
+}
+
+if (dateKey === "2026-11-05") {
+    day.style.cursor = "pointer";
+
+    day.onclick = function () {
+        window.location.href = "notice/20261105.html";
+    };
+}
+
+if (dateKey === "2026-11-06") {
+    day.style.cursor = "pointer";
+
+    day.onclick = function () {
+        window.location.href = "notice/20261106.html";
     };
 }
         /*
