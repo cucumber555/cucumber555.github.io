@@ -342,9 +342,8 @@ button:hover{
     🎒 인벤토리
   </button>
 
-  <button onclick="location.href='multiplayer.html'">
-  🌐 멀티플레이
-</button>
+  <button onclick="openAchievements()">🏅 도전과제</button>
+
 
   <!-- =========================
        스킨 상점
@@ -375,24 +374,15 @@ button:hover{
   <div id="shop">
 
     <h3>🛒 상점</h3>
-
     <div class="item">
-      🛡️ 방어막 — 15 코인
-      <br>
-      <button onclick="buyShield()">구매</button>
+      <b>닉네임 변경권 — 100 코인</b><br>
+      <button onclick="buyNicknameVoucher()">구매</button>
+    </div>
+    <div class="item" id="voucherUseItem">
+      <b>닉네임 변경권 사용</b><br>
+      <button onclick="useNicknameVoucher()">사용</button>
     </div>
 
-    <div class="item">
-      ⚡ 시간정지 — 25 코인
-      <br>
-      <button onclick="buyFreeze()">구매</button>
-    </div>
-
-    <div class="item">
-      🔥 레이저 — 기본 제공
-      <br>
-      게임 화면의 배경을 클릭/탭하면 바로 발사됩니다.
-    </div>
 
   </div>
 <!-- 게임 화면 아래 광고 -->
@@ -449,6 +439,14 @@ button:hover{
 
   </div>
 
+</div>
+
+<div id="achievementModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:110;align-items:center;justify-content:center;padding:18px">
+  <div class="modal-box" style="border:2px solid #ffd84a">
+    <h2 style="text-align:center;color:#ffd84a;margin-top:0">🏅 도전과제</h2>
+    <div id="achievementList"></div>
+    <button onclick="closeAchievements()" style="display:block;margin:16px auto 0">닫기</button>
+  </div>
 </div>
 
 
@@ -523,7 +521,11 @@ const skinData={
   emperor:{
     name:"갤럭시 엠퍼러",
     price:90000
-  }
+  },
+  achievementBlue:{name:"파란 화살표 우주선",price:0,achievement:true},
+  achievementRed:{name:"빨간 화살표 우주선",price:0,achievement:true},
+  paper:{name:"종이 비행기 우주선",price:0,achievement:true},
+  cucumber:{name:"오이 우주선",price:0,achievement:true}
 
 };
 
@@ -689,6 +691,11 @@ let coins=
 
 let high=
   Number(localStorage.getItem("high")||0);
+
+let achievementClaims=JSON.parse(localStorage.getItem("meteorAchievements")||"[]");
+if(!Array.isArray(achievementClaims)) achievementClaims=[];
+let nicknameVouchers=Number(localStorage.getItem("meteorNicknameVouchers")||0);
+let achievementStageBest=Number(localStorage.getItem("meteorStageBest")||0);
 
 let shield=false;
 let freeze=false;
@@ -962,6 +969,7 @@ function startStage(){
 
   stageTime=0;
   spawnTime=0;
+  achievementStats.stageDamage=0;
 
   shooting=false;
   shootCooldown=0;
@@ -999,61 +1007,18 @@ function startStage(){
 ========================================================= */
 
 function nextStage(){
-
-  if(transitioning){
-    return;
-  }
-
-  transitioning=true;
-  running=false;
-
-  stage++;
-
-  rocks=[];
-  bullets=[];
-  boss=null;
-
-  stageTime=0;
-  spawnTime=0;
-
-  if(stage>30){
-
-    gameClear();
-    return;
-
-  }
-
-  menu.style.display="flex";
-
-  shop.style.display="none";
-
-  const skinShopEl=
-    document.getElementById("skinShop");
-
-  if(skinShopEl){
-    skinShopEl.style.display="none";
-  }
-
+  if(transitioning) return;
+  transitioning=true; running=false; stage++; rocks=[]; bullets=[]; boss=null; stageTime=0; spawnTime=0;
+  if(stage>30){gameClear();return;}
+  menu.style.display="flex"; shop.style.display="none";
+  const skinShopEl=document.getElementById("skinShop"); if(skinShopEl) skinShopEl.style.display="none";
   startBtn.style.display="none";
-
-  info.innerHTML=
-    `
-      🌟 <b>STAGE ${stage}</b><br><br>
-      ${stages[stage-1].name}
-    `;
-
-  setTimeout(()=>{
-
-    if(stage<=30){
-
-      startBtn.style.display="block";
-
-      startStage();
-
-    }
-
-  },1500);
-
+  ["rankingBtn","inventoryBtn","skinShopBtn"].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display="none";});
+  const mp=menu.querySelector('button[onclick*="multiplayer.html"]'); if(mp)mp.style.display="none";
+  document.getElementById("resultAd").style.display="none";
+  info.innerHTML=`<h2 style="color:#55f5ff">STAGE ${stage}/30</h2><h3>${stages[stage-1].name}</h3><p>다음 스테이지로 이동합니다...</p>`;
+  checkStageAchievements(stage);
+  setTimeout(()=>{if(stage<=30){startStage();}},1500);
 }
 
 
@@ -1472,7 +1437,7 @@ function hit(a,b){
 
 canvas.addEventListener("pointerdown",event=>{
 
-  if(!running || !laser){
+  if(!running){
     return;
   }
 
@@ -1492,6 +1457,7 @@ function activateShield(){
   }
 
   shield=true;
+  achievementStats.shieldUses++; saveAchievementStats(); checkAchievements();
 
   save();
 
@@ -1512,6 +1478,7 @@ function activateFreeze(){
   }
 
   freeze=true;
+  achievementStats.freezeUses++; saveAchievementStats(); checkAchievements();
 
   save();
 
@@ -1575,11 +1542,8 @@ function buyFreeze(){
 
 function buyLaser(){
 
-  /* 레이저는 이제 기본 제공 */
-  laser=true;
-
-  info.innerHTML=
-    "🔥 레이저는 무료로 사용할 수 있습니다!";
+  laser=false;
+  info.innerHTML="발사 기능은 기본 조작으로 사용할 수 있습니다.";
 
 }
 
@@ -1675,7 +1639,8 @@ function renderSkins(){
   list.innerHTML = "";
 
 
-  Object.entries(skinData).forEach(
+  /* 도전과제 보상 우주선은 상점에서 판매하지 않음 */
+  Object.entries(skinData).filter(([id,s])=>!s.achievement).forEach(
     ([id,s])=>{
 
       const owned=
@@ -2116,118 +2081,42 @@ async function openRanking(){
 ========================================================= */
 
 function openInventory(){
+  const modal=document.getElementById("inventoryModal");
+  const list=document.getElementById("inventoryList");
+  if(!modal || !list) return;
 
-  const modal=
-    document.getElementById(
-      "inventoryModal"
-    );
-
-  const list=
-    document.getElementById(
-      "inventoryList"
-    );
-
-  if(!modal || !list){
-    return;
-  }
-
-
-  const owned=
-    Object.entries(skinData)
-      .filter(
-        ([id])=>
-          ownedSkins.includes(id)
-      );
-
-
-  list.innerHTML=
-    `
-      <div style="
-        margin-bottom:12px;
-        text-align:center;
-      ">
-        🪙 보유 코인:
-        <b>${coins}</b>
-      </div>
-    `;
-
-
-  list.innerHTML+=
-    `
-      <h3 style="margin:10px 0 8px;">
-        🚀 보유 스킨
-        (${owned.length}/${Object.keys(skinData).length})
-      </h3>
-    `;
-
+  const owned=Object.entries(skinData).filter(([id])=>ownedSkins.includes(id));
+  list.innerHTML=`
+    <div style="margin-bottom:12px;text-align:center;">🪙 보유 코인: <b>${coins}</b></div>
+    <h3 style="margin:10px 0 8px;">🚀 보유 스킨 (${owned.length}/${Object.keys(skinData).length})</h3>
+    <div style="text-align:center;font-size:13px;color:#aaa;margin-bottom:10px;">스킨을 클릭하면 바로 착용할 수 있어.</div>
+  `;
 
   owned.forEach(([id,s])=>{
-
-    const icon=
-      getSkinIcon(id);
-
-    const equipped=
-      playerSkin===id;
-
-
-    list.innerHTML+=
-      `
-        <div style="
-          display:flex;
-          align-items:center;
-          gap:12px;
-          padding:10px;
-          margin:7px 0;
-          background:rgba(255,255,255,.08);
-          border-radius:10px;
-          border:1px solid
-          ${equipped
-            ? "#55f5ff"
-            : "rgba(255,255,255,.12)"};
-        ">
-
-          <span style="
-            font-size:28px;
-            width:38px;
-            text-align:center;
-          ">
-            ${icon}
-          </span>
-
-          <div>
-
-            <b>${s.name}</b>
-
-            <br>
-
-            <span style="
-              font-size:13px;
-              color:
-              ${equipped
-                ? "#55f5ff"
-                : "#aaa"};
-            ">
-
-              ${
-                equipped
-                ? "현재 장착 중"
-                : "보유 중"
-              }
-
-            </span>
-
-          </div>
-
-        </div>
-      `;
-
+    const icon=getSkinIcon(id);
+    const equipped=playerSkin===id;
+    const item=document.createElement("button");
+    item.type="button";
+    item.style.cssText=`display:flex;width:100%;align-items:center;gap:12px;padding:10px;margin:7px 0;background:${equipped?'rgba(20,100,145,.45)':'rgba(255,255,255,.08)'};border-radius:10px;border:1px solid ${equipped?'#55f5ff':'rgba(255,255,255,.12)'};color:inherit;text-align:left;cursor:pointer;`;
+    item.innerHTML=`
+      <span style="font-size:28px;width:38px;text-align:center;">${icon}</span>
+      <span style="flex:1;">
+        <b>${s.name}</b><br>
+        <span style="font-size:13px;color:${equipped?'#55f5ff':'#aaa'};">${equipped?'★ 현재 장착 중':'보유 중 · 클릭하여 착용'}</span>
+      </span>
+      <span style="font-size:13px;color:${equipped?'#55f5ff':'#ddd'};">${equipped?'착용됨':'착용'}</span>
+    `;
+    item.onclick=()=>{
+      if(playerSkin===id){return;}
+      playerSkin=id;
+      saveSkinData();
+      if(typeof renderSkins==='function') renderSkins();
+      openInventory();
+    };
+    list.appendChild(item);
   });
-
-
   modal.style.display="flex";
-
 }
-
 
 function closeInventory(){
 
@@ -2293,6 +2182,8 @@ function gameOver(){
 
 
   menu.style.display="flex";
+  ["rankingBtn","inventoryBtn","skinShopBtn"].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display="";});
+  const mp=menu.querySelector('button[onclick*="multiplayer.html"]'); if(mp)mp.style.display="";
 
   shop.style.display="block";
 
@@ -2383,6 +2274,8 @@ async function gameClear(){
   /* 클리어 화면 */
 
   menu.style.display="flex";
+  ["rankingBtn","inventoryBtn","skinShopBtn"].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display="";});
+  const mp=menu.querySelector('button[onclick*="multiplayer.html"]'); if(mp)mp.style.display="";
 
   shop.style.display="none";
 
@@ -2550,6 +2443,8 @@ function update(dt){
   /* 시간 */
 
   stageTime+=dt;
+  achievementStats.survival+=dt; runSurvival+=dt; saveAchievementStats();
+  checkAchievements();
 
 
   /* 운석 생성 */
@@ -2744,6 +2639,7 @@ function update(dt){
       }
 
 
+      achievementStats.stageDamage++; saveAchievementStats();
       gameOver();
 
       return;
@@ -2812,7 +2708,7 @@ function update(dt){
       if(boss.hp<=0){
 
         score+=150;
-
+        achievementStats.bosses++; if(stage===30) achievementStats.bosses=Math.max(achievementStats.bosses,6); saveAchievementStats(); checkAchievements();
         coins+=80;
 
 
@@ -3183,6 +3079,7 @@ function update(dt){
 
 
         rocks.splice(j,1);
+        achievementStats.destroyed++; saveAchievementStats(); checkAchievements();
 
         destroyed=true;
 
@@ -3290,6 +3187,7 @@ function update(dt){
     !transitioning
   ){
 
+    if(achievementStats.stageDamage===0){achievementStats.flawlessStages++;saveAchievementStats();checkAchievements();}
     nextStage();
 
     return;
@@ -3389,6 +3287,51 @@ function explode(
 /* =========================================================
    화면
 ========================================================= */
+
+
+const achievementShipImages={};
+[
+  ["achievementBlue","54img/meteor_ship_1.png"],
+  ["achievementRed","54img/meteor_ship_2.png"],
+  ["paper","54img/meteor_ship_3.png"],
+  ["cucumber","54img/meteor_ship_4.png"]
+].forEach(([id,src])=>{const im=new Image();im.src=src;achievementShipImages[id]=im;});
+
+let achievementStats=JSON.parse(localStorage.getItem("meteorAchievementStats")||'{}');
+if(!achievementStats || typeof achievementStats!=="object") achievementStats={};
+const statDefaults={destroyed:0,bosses:0,survival:0,shieldUses:0,freezeUses:0,flawlessStages:0,stageDamage:0,stageCoins:0};
+Object.keys(statDefaults).forEach(k=>{achievementStats[k]=Number(achievementStats[k]||0);});
+let runSurvival=0;
+function saveAchievementStats(){localStorage.setItem("meteorAchievementStats",JSON.stringify(achievementStats));}
+const achievementDefinitions=[
+{id:"stage5",title:"첫 관문",desc:"5스테이지 도달",stage:5},{id:"stage10",title:"전진",desc:"10스테이지 도달",stage:10},{id:"stage15",title:"숙련된 조종사",desc:"15스테이지 도달",stage:15},{id:"stage20",title:"우주 탐험가",desc:"20스테이지 도달",stage:20},{id:"stage25",title:"최후의 관문",desc:"25스테이지 도달",stage:25},{id:"stage30",title:"운석 서바이버",desc:"30스테이지 도달",stage:30},
+{id:"score100",title:"점수 기록",desc:"100점 달성",score:100},{id:"score500",title:"고득점",desc:"500점 달성",score:500},{id:"score1000",title:"점수의 제왕",desc:"1,000점 달성",score:1000},{id:"score5000",title:"전설의 기록",desc:"5,000점 달성",score:5000},
+{id:"destroy10",title:"첫 격추",desc:"운석 10개 파괴",destroyed:10},{id:"destroy100",title:"운석 청소부",desc:"운석 100개 파괴",destroyed:100},{id:"destroy500",title:"우주 청소 전문가",desc:"운석 500개 파괴",destroyed:500},{id:"destroy1000",title:"파괴의 달인",desc:"운석 1,000개 파괴",destroyed:1000},
+{id:"boss1",title:"보스 도전자",desc:"보스 1명 처치",bosses:1},{id:"boss3",title:"보스 사냥꾼",desc:"보스 3명 처치",bosses:3},{id:"boss5",title:"보스 파괴자",desc:"보스 5명 처치",bosses:5},{id:"boss6",title:"황제의 몰락",desc:"최종 보스 처치",finalBoss:true},
+{id:"time60",title:"생존 본능",desc:"총 60초 생존",survival:60},{id:"time300",title:"장기 생존",desc:"총 5분 생존",survival:300},{id:"time600",title:"끈질긴 생존자",desc:"총 10분 생존",survival:600},{id:"time1800",title:"우주 장기 체류",desc:"총 30분 생존",survival:1800},
+{id:"flawless1",title:"무사 통과",desc:"피해 없이 스테이지 1개 완료",flawlessStages:1},{id:"flawless5",title:"무결점 조종",desc:"피해 없이 스테이지 5개 완료",flawlessStages:5},
+{id:"shield1",title:"방어막 첫 사용",desc:"방어막 1회 사용",shieldUses:1},{id:"shield10",title:"방어막 숙련",desc:"방어막 10회 사용",shieldUses:10},{id:"shield50",title:"보호의 달인",desc:"방어막 50회 사용",shieldUses:50},
+{id:"freeze1",title:"시간의 틈",desc:"시간 정지 1회 사용",freezeUses:1},{id:"freeze10",title:"시간의 지배자",desc:"시간 정지 10회 사용",freezeUses:10},{id:"freeze50",title:"시공 조작자",desc:"시간 정지 50회 사용",freezeUses:50},
+{id:"coins500",title:"첫 재산",desc:"500코인 보유",coins:500},{id:"coins5000",title:"부자",desc:"5,000코인 보유",coins:5000},{id:"coins10000",title:"우주 재벌",desc:"10,000코인 보유",coins:10000},{id:"coins50000",title:"코인 황제",desc:"50,000코인 보유",coins:50000},
+{id:"skins3",title:"우주선 수집가",desc:"우주선 3종 보유",skins:3},{id:"skins5",title:"스킨 컬렉터",desc:"우주선 5종 보유",skins:5},{id:"skins8",title:"함대 수집가",desc:"우주선 8종 보유",skins:8},{id:"skins10",title:"함대의 주인",desc:"우주선 10종 보유",skins:10},
+{id:"voucher1",title:"변화의 시작",desc:"닉네임 변경권 구매",vouchers:1},{id:"voucher5",title:"이름 바꾸기 전문가",desc:"닉네임 변경권 5개 구매",vouchers:5},
+{id:"stage2",title:"초보 탈출",desc:"2스테이지 도달",stage:2},{id:"stage3",title:"우주 초입",desc:"3스테이지 도달",stage:3},{id:"stage4",title:"긴장 고조",desc:"4스테이지 도달",stage:4},{id:"stage6",title:"보스 이후",desc:"6스테이지 도달",stage:6},{id:"stage8",title:"고난의 시작",desc:"8스테이지 도달",stage:8},{id:"stage12",title:"탐험 지속",desc:"12스테이지 도달",stage:12},{id:"stage18",title:"깊은 우주",desc:"18스테이지 도달",stage:18},{id:"stage22",title:"위험 구역",desc:"22스테이지 도달",stage:22},{id:"stage28",title:"마지막 여정",desc:"28스테이지 도달",stage:28},
+{id:"score250",title:"실력 상승",desc:"250점 달성",score:250},{id:"score2000",title:"우주 기록자",desc:"2,000점 달성",score:2000},{id:"score10000",title:"만점의 길",desc:"10,000점 달성",score:10000},
+{id:"destroy25",title:"운석 사냥",desc:"운석 25개 파괴",destroyed:25},{id:"destroy250",title:"연속 파괴",desc:"운석 250개 파괴",destroyed:250},{id:"boss2",title:"보스 연속 도전",desc:"보스 2명 처치",bosses:2},{id:"boss4",title:"보스 연속 격파",desc:"보스 4명 처치",bosses:4},{id:"time120",title:"두 배 생존",desc:"총 2분 생존",survival:120},{id:"time900",title:"우주 베테랑",desc:"총 15분 생존",survival:900},{id:"flawless3",title:"정밀 조종",desc:"피해 없이 스테이지 3개 완료",flawlessStages:3}
+];
+function checkStageAchievements(reached){achievementStageBest=Math.max(achievementStageBest,reached);localStorage.setItem("meteorStageBest",achievementStageBest);checkAchievements();}
+function checkAchievements(){
+ if(coins>=50000) achievementStats.coins=coins;
+ achievementDefinitions.forEach(a=>{if(achievementClaims.includes(a.id))return;
+ const met=(a.stage&&achievementStageBest>=a.stage)||(a.score&&score>=a.score)||(a.destroyed&&achievementStats.destroyed>=a.destroyed)||(a.bosses&&achievementStats.bosses>=a.bosses)||(a.survival&&achievementStats.survival>=a.survival)||(a.shieldUses&&achievementStats.shieldUses>=a.shieldUses)||(a.freezeUses&&achievementStats.freezeUses>=a.freezeUses)||(a.flawlessStages&&achievementStats.flawlessStages>=a.flawlessStages)||(a.coins&&coins>=a.coins)||(a.skins&&ownedSkins.length>=a.skins)||(a.vouchers&&nicknameVouchers>=a.vouchers)||(a.finalBoss&&stage>=30&&achievementStats.bosses>=6);
+ if(met){achievementClaims.push(a.id);localStorage.setItem("meteorAchievements",JSON.stringify(achievementClaims));giveAchievementReward(a);}});
+}
+function giveAchievementReward(a){const roll=Math.random();let reward;if(roll<.70){const amount=50+Math.floor(Math.random()*151);coins+=amount;reward=`${amount} 코인`;save();}else if(roll<.80){reward="파란 화살표 우주선";grantAchievementSkin("achievementBlue");}else if(roll<.90){reward="빨간 화살표 우주선";grantAchievementSkin("achievementRed");}else if(roll<.96){reward="종이 비행기 우주선";grantAchievementSkin("paper");}else{reward="오이 우주선";grantAchievementSkin("cucumber");}alert(`🏅 도전과제 달성: ${a.title}\n보상: ${reward}`);}
+function grantAchievementSkin(id){if(!ownedSkins.includes(id))ownedSkins.push(id);saveSkinData();}
+function openAchievements(){const modal=document.getElementById("achievementModal"),list=document.getElementById("achievementList");list.innerHTML=achievementDefinitions.map(a=>`<div class="item"><b>${a.title}</b><br>${a.desc}<br><span>${achievementClaims.includes(a.id)?"✅ 달성":"🔒 미달성"}</span></div>`).join("");modal.style.display="flex";}
+function closeAchievements(){document.getElementById("achievementModal").style.display="none";}
+function buyNicknameVoucher(){if(coins<100){alert("코인이 부족합니다.");return;}coins-=100;nicknameVouchers++;localStorage.setItem("meteorNicknameVouchers",nicknameVouchers);checkAchievements();save();alert(`닉네임 변경권 구매 완료! 보유: ${nicknameVouchers}개`);}
+function useNicknameVoucher(){if(nicknameVouchers<=0){alert("닉네임 변경권이 없습니다.");return;}const newName=prompt("새 닉네임을 입력하세요 (최대 12자)",playerName);if(!newName||!newName.trim())return;playerName=newName.trim().slice(0,12);localStorage.setItem("meteorSurvivorPlayerName",playerName);nicknameVouchers--;localStorage.setItem("meteorNicknameVouchers",nicknameVouchers);alert("닉네임 변경 완료!");}
 
 function draw(){
 
@@ -3540,6 +3483,14 @@ function draw(){
   ctx.fillStyle="#55f5ff";
 
   ctx.shadowColor="#55f5ff";
+
+  /* 도전과제 우주선 PNG */
+  if(playerSkin.startsWith("achievement") || playerSkin==="paper" || playerSkin==="cucumber") {
+    const shipImage=achievementShipImages[playerSkin];
+    if(shipImage && shipImage.complete && shipImage.naturalWidth){
+      ctx.shadowBlur=0; ctx.drawImage(shipImage,-25,-25,50,50);
+    } else { ctx.fillStyle="#55f5ff"; ctx.beginPath();ctx.moveTo(0,-23);ctx.lineTo(22,19);ctx.lineTo(-22,19);ctx.closePath();ctx.fill(); }
+  } else
 
 
   /* =========================
@@ -5141,6 +5092,7 @@ function gameLoop(now){
    초기 화면
 ========================================================= */
 
+const voucherItem=document.getElementById("voucherUseItem"); if(voucherItem){voucherItem.innerHTML=`<b>닉네임 변경권 사용 (${nicknameVouchers}개)</b><br><button onclick="useNicknameVoucher()">사용</button>`;}
 draw();
 
 </script>
