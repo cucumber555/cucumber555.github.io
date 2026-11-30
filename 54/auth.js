@@ -1,5 +1,5 @@
 // Configure with Supabase project URL and anon key. Never put service-role keys here.
-window.SUPABASE_CONFIG={url:"YOUR_SUPABASE_URL",anonKey:"YOUR_SUPABASE_ANON_KEY"};
+window.SUPABASE_CONFIG={url:"https://aqtutjsubqplnjphinjq.supabase.co",anonKey:"sb_publishable__oSX4ddCVrL3SbHY1m_fEw_OOzfidzO"};
 (function(){
 const cfg=window.SUPABASE_CONFIG; if(!cfg.url.startsWith('http')){window.classAuth={configured:false,user:async()=>null,profile:async()=>null};return;}
 const sb=window.supabase.createClient(cfg.url,cfg.anonKey);
