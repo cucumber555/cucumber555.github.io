@@ -1,0 +1,12 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>김밥반</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f9f6;color:#17251b;font-family:"Noto Sans KR",Arial,sans-serif}
+.top{height:5px;background:#69a83f}main{max-width:980px;margin:40px auto;padding:24px}header{background:#fff;padding:18px 24px;border-bottom:1px solid #dfe8dc}
+a{color:#347b30}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #b9cdb2;background:#fff;border-radius:8px;padding:10px 14px}
+.primary{background:#277d35;color:white;border:0}.card{background:white;border:1px solid #e1e8df;border-radius:14px;padding:22px;margin:18px 0}
+input,textarea{width:100%;padding:12px;border:1px solid #cbd8c7;border-radius:8px;margin:8px 0}
+small,.muted{color:#69776a}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.post{background:white;border:1px solid #e0e8dd;border-radius:12px;padding:18px;margin:16px 0}.post-body{white-space:pre-wrap;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px}.hidden{display:none!important}
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="auth.js"></script></head><body><div class="top"></div><header><a href="index.html">← 학급 홈페이지</a></header><main><section class="card" style="max-width:480px;margin:auto"><h1>김밥반 로그인</h1><p class="muted">엑셀에 안내된 아이디와 임시 비밀번호를 사용하세요.</p><form id="loginForm"><label>아이디</label><input id="username" autocomplete="username" required><label>비밀번호</label><input id="password" type="password" autocomplete="current-password" required><button class="primary" style="width:100%">로그인</button></form><p id="msg"></p></section></main><script>
+document.querySelector('#loginForm').addEventListener('submit',async e=>{e.preventDefault();let m=document.querySelector('#msg');m.textContent='로그인 중…';try{let r=await window.classAuth.signIn(document.querySelector('#username').value.trim(),document.querySelector('#password').value);if(r.error)throw r.error;location.href='index.html'}catch(x){m.textContent='로그인에 실패했습니다. 아이디와 비밀번호를 확인하세요.'}});
+</script></body></html>
