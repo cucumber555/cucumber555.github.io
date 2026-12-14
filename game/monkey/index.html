@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#10251d">
+  <title>MONKEY HUNTER</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <header class="topbar">
+      <a class="brand" href="./index.html"><span class="brand-mark">MH</span><span>MONKEY HUNTER</span></a>
+      <div class="top-stats">
+        <span class="stat"><small>COINS</small><b id="coin-count">0</b></span>
+        <span class="stat"><small>STAGE</small><b id="stage-count">01 / 30</b></span>
+      </div>
+      <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="true">SOUND ON</button>
+    </header>
+
+    <main id="menu-screen" class="screen">
+      <div class="menu-card">
+        <div class="eyebrow">ARCADE TRAINING GROUNDS</div>
+        <h1>MONKEY<br><em>HUNTER</em></h1>
+        <p class="lead">정글 훈련장에 나타난 장난꾸러기 몽키 드론을<br>제한 시간 안에 찾아서 터치해 보세요!</p>
+        <div class="menu-actions">
+          <button id="play-button" class="primary-button">게임 시작 <span>→</span></button>
+          <button id="shop-open" class="secondary-button">무기 상점</button>
+          <button id="ranking-open" class="secondary-button">기록 보기</button>
+        </div>
+        <div class="menu-foot"><span>30 STAGES</span><span>60 SECONDS</span><span>PC & MOBILE</span></div>
+      </div>
+      <div class="menu-note">※ 몽키는 장난꾸러기 훈련용 드론입니다. 에너지 펄스로 표적을 맞히세요.</div>
+    </main>
+
+    <section id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="hud-box"><small>TIME</small><strong id="timer">60</strong></div>
+        <div class="hud-box"><small>TARGETS</small><strong><span id="hits">0</span><i> / </i><span id="goal">5</span></strong></div>
+      </div>
+      <div class="crosshair" id="crosshair"><span></span></div>
+      <div class="hud-right">
+        <button id="pause-button" class="pause-button">Ⅱ</button>
+      </div>
+      <div class="progress-track"><div id="progress-fill"></div></div>
+      <div class="hint" id="control-hint">WASD 이동 · 마우스 조준 · 클릭 발사</div>
+    </section>
+
+    <div id="mobile-controls" class="mobile-controls hidden">
+      <div id="joystick" class="joystick"><div id="stick-knob"></div></div>
+      <button id="fire-button" class="fire-button">FIRE</button>
+    </div>
+
+    <section id="result-screen" class="overlay hidden">
+      <div class="result-card">
+        <div class="eyebrow" id="result-eyebrow">MISSION COMPLETE</div>
+        <h2 id="result-title">STAGE CLEAR!</h2>
+        <p id="result-message">목표를 달성했습니다.</p>
+        <div class="reward-line"><span>획득 코인</span><strong id="result-coins">+0</strong></div>
+        <button id="next-button" class="primary-button">다음 스테이지 →</button>
+        <button id="retry-button" class="secondary-button hidden">다시 도전</button>
+        <button id="menu-button" class="text-button">메인 메뉴</button>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="overlay hidden">
+      <div class="result-card">
+        <div class="eyebrow">PAUSED</div><h2>잠깐 쉬어가기</h2>
+        <p>훈련을 잠시 멈췄어요.</p>
+        <button id="resume-button" class="primary-button">계속하기</button>
+        <button id="quit-button" class="text-button">메인 메뉴</button>
+      </div>
+    </section>
+
+    <section id="shop-screen" class="overlay hidden">
+      <div class="shop-card">
+        <button class="close-button" id="shop-close">×</button>
+        <div class="eyebrow">EQUIPMENT LAB</div>
+        <h2>무기 상점</h2>
+        <p class="shop-sub">코인을 사용해 에너지 블래스터를 강화하세요.</p>
+        <div id="weapon-list" class="weapon-list"></div>
+        <div class="shop-tip">무기를 구매한 뒤 장착 버튼을 눌러 사용하세요. 무기와 구매 내역은 이 브라우저에 저장됩니다.</div>
+        <div class="shop-balance">보유 코인 <b id="shop-coins">0</b></div>
+      </div>
+    </section>
+
+    <section id="ranking-screen" class="overlay hidden">
+      <div class="shop-card ranking-card">
+        <button class="close-button" id="ranking-close">×</button>
+        <div class="eyebrow">LOCAL RECORD</div><h2>내 기록</h2>
+        <p class="shop-sub">현재 기기에 저장된 최고 기록입니다.</p>
+        <div class="record-grid">
+          <div><small>최고 스테이지</small><b id="best-stage">0</b></div>
+          <div><small>총 명중 수</small><b id="total-hits">0</b></div>
+          <div><small>최고 점수</small><b id="best-score">0</b></div>
+        </div>
+        <p class="shop-tip">온라인 전체 랭킹은 Supabase 프로젝트 연결 후 활성화할 수 있습니다.</p>
+      </div>
+    </section>
+
+    <footer class="bottom-note">MONKEY HUNTER <span>·</span> ARCADE PROTOTYPE 0.5</footer>
+  </div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
