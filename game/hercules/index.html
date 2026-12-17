@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d0a16">
+<title>헤라클레스 · 12과업</title>
+<meta name="description" content="그리스 신화의 열두 과업을 8비트 도트 액션 게임으로. 헤라클레스가 되어 네메아의 사자부터 케르베로스까지 12 스테이지를 돌파하세요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TITLE ============ -->
+  <section id="s-title" class="screen active">
+    <div class="scanlines"></div>
+    <div class="title-scene">
+      <div class="title-sky"></div>
+      <div class="title-figures">
+        <img id="fig-lion" alt="" class="fig">
+        <img id="fig-hero" alt="" class="fig hero">
+        <img id="fig-cerb" alt="" class="fig">
+      </div>
+      <div class="title-columns"></div>
+    </div>
+    <div class="title-body">
+      <p class="eyebrow">GREEK MYTH · 8-BIT ACTION</p>
+      <h1 class="logo">HERCULES</h1>
+      <p class="logo-sub">12&nbsp;LABORS</p>
+      <p class="logo-kr">헤라클레스 · 열두 과업</p>
+      <div class="menu">
+        <button class="btn primary" id="btn-continue">이어서 하기</button>
+        <button class="btn" id="btn-map">과업 선택</button>
+        <button class="btn" id="btn-help">조작법</button>
+      </div>
+      <p class="hint">키보드 ←→ 이동 · Space 점프 · Z 공격 · X 특수</p>
+    </div>
+    <button class="sound-toggle" id="btn-sound" aria-label="소리 켜기/끄기">♪</button>
+  </section>
+
+  <!-- ============ WORLD MAP ============ -->
+  <section id="s-map" class="screen">
+    <header class="topbar">
+      <button class="btn small" id="btn-map-back">←</button>
+      <h2>열두 과업의 지도</h2>
+      <button class="btn small" id="btn-map-sound" aria-label="소리">♪</button>
+    </header>
+    <div class="map-scroll">
+      <div class="map-board" id="map-board">
+        <svg class="map-svg" viewBox="0 0 1000 460" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#16324e"/>
+              <stop offset="100%" stop-color="#0d2236"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="1000" height="460" fill="url(#sea)"/>
+          <path d="M0 120 C 120 90, 240 150, 360 120 S 600 80, 730 130 S 900 170, 1000 120 L1000 0 L0 0 Z" fill="#1d3f56" opacity="0.65"/>
+          <path d="M0 400 C 150 360, 300 430, 460 390 S 760 350, 1000 400 L1000 460 L0 460 Z" fill="#1b3a50" opacity="0.8"/>
+          <g stroke="#4c7a94" stroke-width="2" opacity="0.35">
+            <path d="M40 300 q 30 -12 60 0 t 60 0" fill="none"/>
+            <path d="M240 360 q 30 -12 60 0 t 60 0" fill="none"/>
+            <path d="M520 320 q 30 -12 60 0 t 60 0" fill="none"/>
+            <path d="M760 380 q 30 -12 60 0 t 60 0" fill="none"/>
+          </g>
+          <g id="map-land"></g>
+          <path id="map-path" d="" fill="none" stroke="#e8c060" stroke-width="3" stroke-dasharray="7 7" opacity="0.85"/>
+        </svg>
+        <div id="map-nodes"></div>
+      </div>
+    </div>
+    <footer class="mapfoot">
+      <label class="switch">
+        <input type="checkbox" id="free-mode">
+        <span>자유 모드 (모든 과업 열기)</span>
+      </label>
+      <span class="mapstat" id="mapstat"></span>
+    </footer>
+  </section>
+
+  <!-- ============ CUTSCENE ============ -->
+  <section id="s-story" class="screen">
+    <div class="story-frame">
+      <p class="story-no" id="story-no">1과업</p>
+      <h2 id="story-title">네메아의 사자</h2>
+      <div class="story-row">
+        <div class="portrait"><img id="story-face" alt=""></div>
+        <div class="bubble">
+          <p class="who" id="story-who">에우리스테우스</p>
+          <p class="line" id="story-text"></p>
+        </div>
+      </div>
+      <div class="story-actions">
+        <button class="btn small" id="btn-story-skip">건너뛰기</button>
+        <button class="btn primary" id="btn-story-next">계속 ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="s-game" class="screen">
+    <div id="hud">
+      <div class="hud-left">
+        <div class="hearts" id="hearts"></div>
+        <div class="hud-stage"><span id="hud-no">1</span> <span id="hud-name">네메아의 사자</span></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-tool" id="hud-tool">활</div>
+        <button class="iconbtn" id="btn-pause" aria-label="일시정지">II</button>
+        <button class="iconbtn" id="btn-gamesound" aria-label="소리">♪</button>
+      </div>
+      <div class="bossbar" id="bossbar" hidden>
+        <span id="bossname">보스</span>
+        <div class="bar"><i id="bosshp"></i></div>
+      </div>
+      <div class="objective" id="objective">목표</div>
+    </div>
+    <div id="stagewrap">
+      <canvas id="game" width="320" height="200" aria-label="헤라클레스 게임 화면"></canvas>
+      <div id="banner" class="banner"><b id="banner-no">1과업</b><span id="banner-name">네메아의 사자</span></div>
+      <div id="toast" class="toast"></div>
+      <div id="paused" class="paused" hidden><p>일시정지</p><button class="btn primary" id="btn-resume">계속하기</button><button class="btn" id="btn-quit">지도로</button></div>
+    </div>
+    <div id="pad">
+      <div class="dpad">
+        <button class="padbtn dir" data-act="left" aria-label="왼쪽">◀</button>
+        <button class="padbtn dir" data-act="right" aria-label="오른쪽">▶</button>
+      </div>
+      <div class="acts">
+        <button class="padbtn act atk" data-act="attack" aria-label="공격">Z<small>공격</small></button>
+        <button class="padbtn act sp" data-act="special" aria-label="특수">X<small>특수</small></button>
+        <button class="padbtn act jump" data-act="jump" aria-label="점프">▲<small>점프</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODAL ============ -->
+  <section id="s-modal" class="screen">
+    <div class="modal-card">
+      <div class="modal-art" id="modal-art"></div>
+      <h2 id="modal-title">축하합니다</h2>
+      <p id="modal-sub" class="modal-sub"></p>
+      <div id="modal-body" class="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </section>
+
+</div>
+
+<script src="js/art-core.js"></script>
+<script src="js/art-monsters.js"></script>
+<script src="js/art-world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/stages.js"></script>
+<script src="js/game.js"></script>
+<script src="js/game2.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
