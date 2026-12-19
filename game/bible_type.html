@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>성경 타자</title>
+<style>
+:root{--blue:#2457a6;--blue2:#3976ca;--ink:#202b3c;--muted:#6d7888;--line:#dce3ed;--bg:#f3f6fb;--white:#fff;--green:#18845b;--red:#d84b4b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{background:linear-gradient(110deg,#1c478c,#3976ca);color:#fff;padding:20px max(22px,calc((100% - 1100px)/2));box-shadow:0 2px 8px #17365c25}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:11px;background:#ffffff22;display:grid;place-items:center;font-size:23px}.brand h1{font-size:24px;margin:0}.brand p{margin:4px 0 0;color:#dce9ff;font-size:13px}
+nav{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}nav button{border:1px solid #ffffff55;background:#ffffff12;color:white;padding:9px 15px;border-radius:7px;cursor:pointer;font-weight:600}nav button.active,nav button:hover{background:#fff;color:var(--blue)}
+main{max-width:1100px;margin:26px auto;padding:0 20px}.welcome{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:18px}.welcome h2{margin:0;font-size:23px}.welcome p{margin:7px 0 0;color:var(--muted);font-size:14px}
+.pill{background:#e8effb;color:var(--blue);border-radius:20px;padding:7px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px}.panel{background:var(--white);border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 12px #203b6410}
+.practice{padding:22px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}.section-head h3{margin:0;font-size:17px}.small{font-size:12px;color:var(--muted)}
+.controls{display:flex;gap:8px;flex-wrap:wrap}.select,select{border:1px solid var(--line);border-radius:7px;padding:9px 11px;background:#fff;color:var(--ink);font:inherit}
+.quote{background:#f7f9fd;border:1px solid #e5ebf4;border-radius:10px;padding:22px 20px;margin-bottom:14px;min-height:128px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:25px;line-height:1.8;letter-spacing:-.4px;word-break:keep-all}
+.quote .char{white-space:pre-wrap}.char.done{color:#9aa8ba}.char.current{background:#dceaff;border-bottom:3px solid var(--blue);border-radius:3px}.char.wrong{color:var(--red);background:#ffeded}
+#typing{width:100%;min-height:105px;resize:vertical;border:2px solid #cbd7e7;border-radius:9px;padding:15px;font:18px/1.7 inherit;outline:none;transition:.15s}#typing:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2457a615}#typing:disabled{background:#f5f7fa}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0}.stat{background:#f7f9fc;border:1px solid #e8edf4;border-radius:9px;padding:12px;text-align:center}.stat b{display:block;font-size:22px;color:var(--blue);margin-bottom:3px}.stat span{font-size:12px;color:var(--muted)}
+.progress{height:8px;background:#e9eef5;border-radius:20px;overflow:hidden}.progress>div{height:100%;background:linear-gradient(90deg,#3976ca,#64a0ed);width:0%;transition:width .2s}
+.actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 15px;border-radius:7px;font-weight:700;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn:hover{filter:brightness(.97)}
+.side{padding:18px;height:max-content}.side h3{margin:0 0 14px;font-size:16px}.side-card{padding:13px 0;border-top:1px solid #edf0f5}.side-card:first-of-type{border-top:0}.side-card strong{display:block;font-size:14px}.side-card span{font-size:12px;color:var(--muted);display:block;margin-top:5px;line-height:1.5}
+.notice{background:#fff8e8;border:1px solid #f2dfb4;color:#73561c;border-radius:9px;padding:12px 14px;font-size:12px;line-height:1.6;margin-top:15px}
+.custom{margin-top:18px;padding:18px}.custom h3{margin:0 0 8px;font-size:16px}.custom p{margin:0 0 10px;color:var(--muted);font-size:12px}#customText{width:100%;min-height:75px;border:1px solid var(--line);border-radius:8px;padding:11px;font:14px/1.6 inherit;resize:vertical}
+footer{text-align:center;color:#8994a3;font-size:12px;padding:28px 15px}
+.result{display:none;background:#edf8f2;border:1px solid #cdebd9;color:#17633f;border-radius:9px;padding:12px;margin-top:14px;font-size:14px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.side{order:2}.welcome{align-items:start;flex-direction:column}.quote{font-size:21px}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="logo">✝</div><div><h1>성경 타자</h1><p>말씀을 읽고, 마음에 새기고, 손끝으로 쓰다</p></div></div>
+ <nav>
+  <button class="active" data-mode="sentence">말씀 타자</button>
+  <button data-mode="word">낱말 연습</button>
+  <button data-mode="custom">직접 입력</button>
+ </nav>
+</header>
+<main>
+ <div class="welcome"><div><h2 id="pageTitle">말씀 타자 연습</h2><p>문장을 완성하면 다음 문장으로 자동 이동합니다. 연습을 마치면 전체 타수와 정확도 통계를 보여줍니다.</p></div><span class="pill">개역개정 선택 · 첫 버전</span></div>
+ <div class="layout">
+  <section>
+   <div class="panel practice">
+    <div class="section-head"><h3 id="practiceTitle">오늘의 말씀</h3><div class="controls"><select id="level"><option value="all">전체 난이도</option><option value="easy">짧은 문장</option><option value="normal">보통 문장</option></select><select id="duration"><option value="0">시간 제한 없음</option><option value="60">1분 타자</option><option value="120">2분 타자</option></select></div></div>
+    <div class="quote" id="quote" aria-label="입력할 문장"></div>
+    <textarea id="typing" placeholder="위 문장을 여기에 입력하세요. 입력을 시작하면 타이머가 작동합니다." spellcheck="false" autocomplete="off"></textarea>
+    <div class="stats">
+     <div class="stat"><b id="speed">0</b><span>분당 타수(타/분)</span></div>
+     <div class="stat"><b id="accuracy">100%</b><span>정확도</span></div>
+     <div class="stat"><b id="elapsed">0초</b><span>경과 시간</span></div>
+     <div class="stat"><b id="progressText">0%</b><span>진행률</span></div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div class="actions"><button class="btn primary" id="restart">다시 연습</button><button class="btn" id="next" title="자동으로 넘어가지만 원하면 건너뛸 수 있어요">문장 건너뛰기</button><button class="btn" id="clear">입력 지우기</button></div>
+    <div class="result" id="result"></div>
+   </div>
+   <div class="panel custom">
+    <h3>나만의 말씀으로 연습하기</h3><p>사용 권한이 있는 성경 본문이나 직접 준비한 문장을 붙여넣어 연습할 수 있습니다.</p>
+    <textarea id="customText" placeholder="연습할 문장을 입력하세요."></textarea>
+    <div class="actions"><button class="btn primary" id="useCustom">이 문장으로 연습</button></div>
+   </div>
+  </section>
+  <aside class="panel side">
+   <h3>나의 연습 현황</h3>
+   <div class="side-card"><strong>오늘 완료한 문장</strong><span id="todayCount">0개</span></div>
+   <div class="side-card"><strong>최고 타수</strong><span id="bestSpeed">0 타/분</span></div>
+   <div class="side-card"><strong>평균 정확도</strong><span id="avgAccuracy">-</span></div>
+   <div class="side-card"><strong>누적 연습 횟수</strong><span id="totalCount">0회</span></div>
+   <div class="notice"><b>본문 이용 안내</b><br>개역개정 본문 전체를 서비스에 싣거나 배포하려면 권리자의 이용 허락이 필요할 수 있습니다. 이 첫 버전에는 짧은 시연 문장과 직접 입력 기능을 넣었습니다.</div>
+  </aside>
+ </div>
+</main>
+<footer>성경 타자 · 개인 연습용 첫 버전 · 기록은 이 브라우저에 저장됩니다.</footer>
+<script>
+const sentenceItems=[
+ {text:"태초에 하나님이 천지를 창조하시니라",ref:"창세기 1:1 · 시연 문장",level:"easy"},
+ {text:"주의 말씀은 내 발에 등이요 내 길에 빛이니이다",ref:"시편 119:105 · 시연 문장",level:"normal"},
+ {text:"항상 기뻐하라 쉬지 말고 기도하라 범사에 감사하라",ref:"데살로니가전서 5장 · 시연 문장",level:"normal"},
+ {text:"믿음 소망 사랑 이 세 가지는 항상 있을 것인데",ref:"고린도전서 13장 · 시연 문장",level:"normal"}
+];
+const wordItems=["은혜","믿음","소망","사랑","기도","말씀","평안","감사","구원","창조","생명","지혜","순종","찬양","진리"];
+let mode="sentence",items=sentenceItems,index=0,startedAt=null,timer=null,finished=false,customMode=false;
+let sessionStartedAt=null,sessionTyped=0,sessionCorrect=0,sessionCompleted=0;
+const $=id=>document.getElementById(id);
+const typing=$("typing");
+function current(){return items[index%items.length]}
+function renderQuote(){
+ const item=current(),text=item.text,input=typing.value;
+ $("quote").innerHTML="";
+ [...text].forEach((ch,i)=>{
+  const span=document.createElement("span");span.className="char";
+  if(i<input.length){span.classList.add(input[i]===ch?"done":"wrong")}
+  else if(i===input.length)span.classList.add("current");
+  span.textContent=ch;$("quote").appendChild(span);
+ });
+ $("practiceTitle").textContent=mode==="word"?"성경 낱말 연습":customMode?"직접 입력 문장":"오늘의 말씀";
+ $("pageTitle").textContent=mode==="word"?"낱말 타자 연습":customMode?"나만의 말씀 타자":"말씀 타자 연습";
+}
+function stats(){
+ const target=current().text,input=typing.value;
+ let correct=0;for(let i=0;i<Math.min(target.length,input.length);i++)if(target[i]===input[i])correct++;
+ const typed=[...input].length,accuracy=typed?Math.round(correct/typed*100):100;
+ const elapsed=startedAt?Math.max(1,Math.floor((Date.now()-startedAt)/1000)):0;
+ const speed=elapsed?Math.round(typed*60/elapsed):0,progress=Math.min(100,Math.round(correct/target.length*100));
+ $("speed").textContent=speed;$("accuracy").textContent=accuracy+"%";$("elapsed").textContent=elapsed+"초";$("progressText").textContent=progress+"%";$("progressBar").style.width=progress+"%";
+ return {speed,accuracy,elapsed,progress,correct,typed};
+}
+function update(){renderQuote();const s=stats();if(typing.value===current().text&&!finished){finish(s)}}
+function startTimer(){if(startedAt===null){startedAt=Date.now();if(sessionStartedAt===null)sessionStartedAt=Date.now();timer=setInterval(()=>{const s=stats();$("elapsed").textContent=s.elapsed+"초";$("speed").textContent=s.speed;if(+$("duration").value>0&&s.elapsed>=+$("duration").value){finish(s,true)}},250)}}
+function finish(s,timeUp=false){
+ if(finished)return;
+ finished=true;clearInterval(timer);
+ sessionTyped+=s.typed;
+ sessionCorrect+=s.correct;
+ sessionCompleted++;
+ const isLast = mode==="custom" || sessionCompleted>=items.length || timeUp;
+ if(isLast){
+   typing.disabled=true;
+   const totalSeconds=Math.max(1,Math.floor((Date.now()-sessionStartedAt)/1000));
+   const totalSpeed=Math.round(sessionTyped*60/totalSeconds);
+   const totalAccuracy=sessionTyped?Math.round(sessionCorrect/sessionTyped*100):100;
+   const totalProgress=Math.round(sessionCompleted/items.length*100);
+   const msg=timeUp?"시간이 종료되었습니다.":"연습을 완료했습니다!";
+   $("result").style.display="block";
+   $("result").innerHTML=`<strong>${msg}</strong><br><br>
+     완료한 항목: ${sessionCompleted} / ${items.length}<br>
+     평균 타수: ${totalSpeed}타/분<br>
+     전체 정확도: ${totalAccuracy}%<br>
+     총 연습 시간: ${totalSeconds}초<br>
+     입력한 글자: ${sessionTyped}자`;
+   saveRecord({speed:totalSpeed,accuracy:totalAccuracy});
+   $("result").innerHTML += `<br><br><button class="btn primary" id="sessionRestart">다시 연습하기</button>`;
+   $("sessionRestart").onclick=()=>{index=0;resetSession()};
+ }else{
+   $("result").style.display="block";
+   $("result").textContent=`문장 ${sessionCompleted}개 완료! 다음 문장으로 넘어갑니다.`;
+   typing.disabled=true;
+   setTimeout(()=>{
+     index++;
+     resetCurrent();
+   },650);
+ }
+}
+function resetCurrent(){clearInterval(timer);startedAt=null;finished=false;typing.disabled=false;typing.value="";$("result").style.display="none";$("result").textContent="";update();typing.focus()}
+function resetSession(){sessionStartedAt=null;sessionTyped=0;sessionCorrect=0;sessionCompleted=0;index=0;resetCurrent()}
+function reset(){resetSession()}
+function chooseMode(m){
+ mode=m;customMode=false;index=0;
+ if(m==="word"){items=wordItems.map(w=>({text:w,ref:"성경 낱말",level:"easy"}));$("level").value="all"}
+ else items=sentenceItems;
+ reset();document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.mode===m));
+}
+function saveRecord(s){
+ const key="bibleTypeRecordsV1";let records=[];try{records=JSON.parse(localStorage.getItem(key)||"[]")}catch(e){}
+ records.push({date:new Date().toISOString().slice(0,10),speed:s.speed,accuracy:s.accuracy});localStorage.setItem(key,JSON.stringify(records));loadRecords();
+}
+function loadRecords(){
+ let records=[];try{records=JSON.parse(localStorage.getItem("bibleTypeRecordsV1")||"[]")}catch(e){}
+ const today=new Date().toISOString().slice(0,10),todays=records.filter(r=>r.date===today);
+ $("todayCount").textContent=todays.length+"개";$("totalCount").textContent=records.length+"회";
+ $("bestSpeed").textContent=(records.length?Math.max(...records.map(r=>r.speed)):0)+" 타/분";
+ $("avgAccuracy").textContent=records.length?Math.round(records.reduce((a,r)=>a+r.accuracy,0)/records.length)+"%":"-";
+}
+typing.addEventListener("input",()=>{if(typing.value.length&&!finished)startTimer();update()});
+$("restart").onclick=()=>reset();
+$("clear").onclick=()=>reset();
+$("next").onclick=()=>{index=(index+1)%items.length;resetSession()};
+$("duration").onchange=()=>reset();
+$("level").onchange=()=>{if(mode==="sentence"&&!customMode){const level=$("level").value;items=level==="all"?sentenceItems:sentenceItems.filter(x=>x.level===level);index=0;reset()}};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>chooseMode(b.dataset.mode));
+$("useCustom").onclick=()=>{
+ const text=$("customText").value.trim();if(!text){alert("연습할 문장을 먼저 입력해 주세요.");return}
+ items=[{text,ref:"직접 입력",level:"normal"}];index=0;mode="custom";customMode=true;
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.mode==="custom"));reset();
+};
+loadRecords();reset();
+</script>
+</body>
+</html>
