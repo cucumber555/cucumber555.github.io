@@ -24,7 +24,78 @@
     </a>
 
 </div>
+<body>
+    <!-- 팝업 스타일 -->
+<style>
+  .layer-popup-bg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5); /* 배경 어둡게 처리 */
+    display: flex; /* 페이지 열릴 때 바로 표시 (숨기려면 none으로 변경) */
+    align-items: center;
+    justify-content: center;
+    z-index: 9999; /* 기존 요소들보다 맨 위에 오도록 설정 */
+  }
+  .layer-popup-box {
+    width: 360px;
+    max-width: 90%;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 24px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    text-align: center;
+  }
+  .layer-popup-box h3 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    color: #222;
+  }
+  .layer-popup-box p {
+    margin: 0 0 20px;
+    font-size: 14px;
+    color: #555;
+    line-height: 1.5;
+  }
+  .layer-popup-close {
+    padding: 8px 20px;
+    background: #222;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+</style>
 
+<!-- 팝업 HTML -->
+<div class="layer-popup-bg" id="myLayerPopup">
+  <div class="layer-popup-box">
+    <h3>화학 실험실</h3>
+    <p>아래 링크로 들어가 보일, 샤를 법칙등<br>다양한 화학 이론을 모형으로 쉽게 배워보세요!</p>
+    <a href="https://pickle.com/m/sTEstIhZ5-g8P1NXuUUEEw" target="_blank" rel="noopener noreferrer">화학 실험실</a>
+    
+    <button type="button" class="layer-popup-close" onclick="closeLayerPopup()">닫기</button>
+  </div>
+</div>
+
+<!-- 팝업 닫기 스크립트 -->
+<script>
+  function closeLayerPopup() {
+    document.getElementById('myLayerPopup').style.display = 'none';
+  }
+
+  // 팝업 바깥 어두운 배경 클릭 시 닫기
+  document.getElementById('myLayerPopup').addEventListener('click', function (e) {
+    if (e.target === this) {
+      closeLayerPopup();
+    }
+  });
+</script>
+
+</body>
 nothing.../
 
 Four score and seven years ago our fathers brought forth on this continent a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal. Now we are engaged in a great civil war, testing whether that nation, or any nation, so conceived and so dedicated, can long endure.
