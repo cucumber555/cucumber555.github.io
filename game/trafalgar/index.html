@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#050b1e">
+<title>트라팔가 해전 1805</title>
+<meta name="description" content="트라팔가 해전과 대항해시대를 배경으로 한 8비트 2D 도트 해상 포격 게임. 돛을 조절하고 현측 포격으로 4개 해역을 제압하라!">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TITLE ============ -->
+  <section id="s-title" class="screen active">
+    <canvas id="title-canvas" width="480" height="270" aria-hidden="true"></canvas>
+    <div class="title-shade"></div>
+    <div class="title-ui">
+      <p class="eyebrow">NAPOLEONIC NAVAL WAR · 8-BIT</p>
+      <h1 class="logo"><span class="logo-main">TRAFALGAR</span><span class="logo-year">1805</span></h1>
+      <p class="logo-kr">트라팔가 해전 · 8비트 해상전</p>
+      <p class="tagline">대항해시대의 해상 포격전 — 4개 해역 캠페인</p>
+      <nav class="menu">
+        <button class="btn primary" id="btn-continue" type="button">새 항해 시작</button>
+        <button class="btn" id="btn-new" type="button" hidden>새 항해 시작</button>
+        <button class="btn" id="btn-stage-select" type="button">해역 선택</button>
+        <button class="btn" id="btn-help" type="button">조작법</button>
+      </nav>
+      <p class="title-hint">PC: WASD / 방향키 · Q/E 포격 · Space 일제사격 · 1/2/3 탄종 · Esc 일시정지</p>
+    </div>
+    <button class="iconbtn sound-toggle" id="btn-title-sound" type="button" aria-label="소리 켜기/끄기">♪</button>
+    <footer class="title-foot">8-bit pixel naval battle · Canvas 2D + Web Audio · 오프라인 실행 가능</footer>
+  </section>
+
+  <!-- ============ HELP ============ -->
+  <section id="s-help" class="screen">
+    <div class="panel help-panel">
+      <header class="panel-head">
+        <div>
+          <p class="card-kicker">HOW TO SAIL</p>
+          <h2>조작법 &amp; 항해 안내</h2>
+        </div>
+        <button class="btn small" id="btn-help-close" type="button">닫기 ✕</button>
+      </header>
+      <div class="help-grid">
+        <section>
+          <h3>키보드</h3>
+          <ul>
+            <li><kbd>W</kbd> / <kbd>↑</kbd> — 돛 펼치기 (반돛 → 전개)</li>
+            <li><kbd>S</kbd> / <kbd>↓</kbd> — 돛 접기 (전개 → 반돛 → 접기)</li>
+            <li><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> — 좌·우 조타</li>
+            <li><kbd>Q</kbd>·<kbd>Z</kbd> — 좌현(왼쪽) 포격</li>
+            <li><kbd>E</kbd>·<kbd>X</kbd> — 우현(오른쪽) 포격</li>
+            <li><kbd>Space</kbd> — 일제사격 (장전된 양현 발사)</li>
+            <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> — 일반탄 · 사슬탄 · 폭열탄</li>
+            <li><kbd>Esc</kbd> / <kbd>P</kbd> — 일시정지 · <kbd>M</kbd> — 음소거</li>
+          </ul>
+        </section>
+        <section>
+          <h3>모바일 터치</h3>
+          <ul>
+            <li>왼쪽 조이스틱 — 좌우로 밀어 조타</li>
+            <li>조이스틱 위로 밀기 — 돛 펼치기 / 아래로 — 돛 접기</li>
+            <li><b>좌현</b> · <b>우현</b> 버튼 — 현측 포격</li>
+            <li><b>일제</b> — 장전된 양현 일괄 발사</li>
+            <li><b>탄종</b> — 일반 → 사슬 → 폭열 순환</li>
+          </ul>
+        </section>
+        <section>
+          <h3>항해의 기본</h3>
+          <ul>
+            <li>돛 단계(접기·반돛·전개)에 따라 선속이 달라진다.</li>
+            <li>바람을 등지면 빠르고, 맞바람이면 느려진다. HUD의 풍향계를 보라.</li>
+            <li>적이 사격 범위와 현측 각도 안에 있으면 자동 조준된다. 노란 점선과 조준표를 확인하라.</li>
+            <li>재장전 게이지가 가득 차면(노란색) 발사 준비 완료!</li>
+            <li>암초와 육지에 부딪히면 선속이 크게 떨어진다.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>전투 팁</h3>
+          <ul>
+            <li><b>사슬탄</b>: 피해는 적지만 적의 돛을 묶어 4.8초간 느리게 만든다. 보급선 나포에 유용.</li>
+            <li><b>폭열탄</b>: 폭발로 주변 적 함선까지 피해를 준다. 밀집한 적에게 효과적.</li>
+            <li><b>나포</b>: 보급선 선체를 50% 이하로 약화시킨 뒤 86px 이내로 접현해 2.2초 머무르면 나포 완료(금화 90).</li>
+            <li><b>화선</b>: 가까이 오면 폭발한다. 원거리에서 격추하라.</li>
+            <li><b>T자 돌파</b>: 트라팔가 해전에서 적 횡대를 직각으로 가로지르면 8초간 화력 1.5배 · 장전 속도 증가!</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STAGE SELECT ============ -->
+  <section id="s-stages" class="screen">
+    <header class="topbar">
+      <button class="btn small" id="btn-stages-back" type="button">←</button>
+      <h2>해역 선택</h2>
+      <button class="iconbtn sound-toggle" type="button" aria-label="소리 켜기/끄기">♪</button>
+    </header>
+    <div class="stage-list" id="stage-list"></div>
+  </section>
+
+  <!-- ============ PORT / REFIT ============ -->
+  <section id="s-port" class="screen">
+    <header class="topbar">
+      <button class="btn small" id="btn-port-back" type="button">← 타이틀</button>
+      <h2>항구 정비</h2>
+      <div class="top-right">
+        <span class="gold-big">금화 <b id="port-gold">0</b> G</span>
+        <button class="iconbtn sound-toggle" type="button" aria-label="소리 켜기/끄기">♪</button>
+      </div>
+    </header>
+    <div class="port-body">
+      <div class="port-left">
+        <div class="brief-card">
+          <div class="brief-head">
+            <span class="chip" id="port-chapter">제1해역</span>
+            <span class="place" id="port-place"></span>
+            <span class="state-tag" id="port-state"></span>
+          </div>
+          <h3 id="port-name">지브롤터 해협 초계전</h3>
+          <div id="port-brief" class="brief-text"></div>
+          <div class="brief-obj"><span>목표</span><b id="port-objective"></b></div>
+          <p class="tip" id="port-tip"></p>
+          <canvas id="port-map" width="240" height="135" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="port-right">
+        <div class="right-head">
+          <h3>함선 개조</h3>
+          <p>금화로 HMS 빅토리를 업그레이드하세요</p>
+        </div>
+        <div class="upgrade-list" id="upgrade-list"></div>
+        <div class="ship-stats" id="ship-stats"></div>
+        <p class="ammo-note">탄종 보급 — 일반탄 ∞ · 사슬탄 ×6 · 폭열탄 ×4 (매 출항 시 보급)</p>
+      </div>
+    </div>
+    <footer class="port-foot">
+      <button class="btn" id="btn-port-stages" type="button">해역 선택</button>
+      <button class="btn primary" id="btn-sail" type="button">출항 ▶</button>
+    </footer>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="s-game" class="screen">
+    <div id="stagewrap">
+      <canvas id="game" width="480" height="270" aria-label="트라팔가 해전 게임 화면"></canvas>
+      <div id="hud">
+        <div class="hud-left">
+          <div class="ship-tag">HMS 빅토리</div>
+          <div class="bar hp" id="hp-bar"><i id="hp-fill"></i><span id="hp-text">100/100</span></div>
+          <div class="guns">
+            <div class="gun" id="gun-port"><span class="gun-name">좌현 <kbd>Q</kbd></span><div class="rbar"><i id="rl-port"></i></div></div>
+            <div class="gun" id="gun-star"><span class="gun-name">우현 <kbd>E</kbd></span><div class="rbar"><i id="rl-star"></i></div></div>
+          </div>
+          <div class="ammo-bar" id="ammo-bar">
+            <button class="ammo-chip active" data-ammo="round" type="button">일반 <b>∞</b><kbd>1</kbd></button>
+            <button class="ammo-chip" data-ammo="chain" type="button">사슬 <b id="ammo-chain">6</b><kbd>2</kbd></button>
+            <button class="ammo-chip" data-ammo="explosive" type="button">폭열 <b id="ammo-explosive">4</b><kbd>3</kbd></button>
+          </div>
+        </div>
+        <div class="hud-center">
+          <div class="stage-chip"><b id="hud-stage-no">제1해역</b><span id="hud-stage-name">지브롤터 해협 초계전</span></div>
+          <div class="objective" id="objective">목표</div>
+          <div class="buff" id="buff" hidden>◆ T자 돌파! 화력 1.5배 · <span id="buff-time">8.0</span>s</div>
+        </div>
+        <div class="hud-right">
+          <div class="hud-right-top">
+            <div class="wind-box" title="바람이 부는 방향">
+              <div class="compass"><span class="n">N</span><i id="wind-arrow"></i></div>
+              <span class="wind-label">풍향</span>
+            </div>
+          </div>
+          <div class="sail-box"><span class="mini-label">돛</span><div class="sail-pips" id="sail-pips"><i></i><i></i><i></i></div><span id="sail-name">반돛</span></div>
+          <div class="hud-rightrow">
+            <div class="gold-box">금화 <b id="hud-gold">0</b></div>
+            <button class="iconbtn" id="btn-pause" type="button" aria-label="일시정지">II</button>
+            <button class="iconbtn sound-toggle" type="button" aria-label="소리 켜기/끄기">♪</button>
+          </div>
+        </div>
+        <div id="bossbar" hidden>
+          <span id="bossname">부상당트</span>
+          <div class="bar boss"><i id="bosshp"></i></div>
+        </div>
+        <div id="tutorial" hidden>
+          <div class="tut-title">첫 항해 안내</div>
+          <div class="tut-item" data-tut="sail"><i></i>W / S · 돛 펼치기 · 접기</div>
+          <div class="tut-item" data-tut="turn"><i></i>A / D · 좌우 조타</div>
+          <div class="tut-item" data-tut="fire"><i></i>Q / E · 좌현 · 우현 포격</div>
+          <div class="tut-item" data-tut="hit"><i></i>적 함선에 명중시키기</div>
+          <div class="tut-foot">Space 일제사격 · 1/2/3 탄종 · Esc 일시정지</div>
+        </div>
+        <div id="banner" class="banner" hidden><b id="banner-no">제1해역</b><span id="banner-name">지브롤터 해협 초계전</span></div>
+        <div id="toast" class="toast"></div>
+      </div>
+    </div>
+
+    <div id="paused" class="overlay" hidden>
+      <div class="card small-card">
+        <p class="card-kicker">PAUSED</p>
+        <h2>일시정지</h2>
+        <p class="paused-tip">HMS 빅토리 정박 중…</p>
+        <div class="card-actions">
+          <button class="btn primary" id="btn-resume" type="button">계속하기</button>
+          <button class="btn" id="btn-restart" type="button">다시 시작</button>
+          <button class="btn" id="btn-quit" type="button">항구로 돌아가기</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="result" class="overlay" hidden>
+      <div class="card result-card">
+        <p class="card-kicker" id="result-kicker">VICTORY</p>
+        <h2 id="result-title">해역 제압!</h2>
+        <p id="result-sub" class="result-sub"></p>
+        <div id="result-stats" class="stats"></div>
+        <div id="result-actions" class="card-actions"></div>
+      </div>
+    </div>
+
+    <div id="touch" aria-label="터치 조작">
+      <div id="stick" aria-label="조타·돛 조이스틱">
+        <span class="stick-hint">좌우 조타 · 위아래 돛</span>
+        <div class="stick-ring"></div>
+        <div id="knob"></div>
+      </div>
+      <div class="touch-actions">
+        <button class="tbtn small" id="tbtn-ammo" type="button">탄종</button>
+        <button class="tbtn fire" id="tbtn-port" type="button">좌현</button>
+        <button class="tbtn fire" id="tbtn-star" type="button">우현</button>
+        <button class="tbtn fire wide" id="tbtn-broad" type="button">일제</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONFIRM ============ -->
+  <div id="confirm" class="overlay" hidden>
+    <div class="card small-card">
+      <p class="card-kicker">NEW VOYAGE</p>
+      <h2 id="confirm-title">새 항해</h2>
+      <p id="confirm-text"></p>
+      <div class="card-actions">
+        <button class="btn" id="btn-confirm-no" type="button">취소</button>
+        <button class="btn primary" id="btn-confirm-yes" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
