@@ -1,0 +1,13 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.swp
+.vscode/
+.idea/
+
+# dependencies & caches (this project needs none to run)
+node_modules/
+__pycache__/
+*.pyc
