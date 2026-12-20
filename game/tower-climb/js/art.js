@@ -335,6 +335,91 @@
       rect(ctx, bx, by + 4, w, 6, '#e8a81a');
       rect(ctx, bx, by + 10, w, 2, '#8a5a10');
       for (let i = 4; i < w - 4; i += 10) rect(ctx, bx + i, by + 5, 6, 1, '#fff2b8');
+    } else if (kind === 'bamboo') {
+      // Taipei 101 jade bamboo-node ledge
+      rect(ctx, bx, by, w, 3, '#c8ffd0');
+      rect(ctx, bx, by + 3, w, 6, '#2e8a5e');
+      rect(ctx, bx, by + 9, w, 2, '#164832');
+      for (let i = 6; i < w - 4; i += 15) {
+        rect(ctx, bx + i, by + 1, 2, 9, '#ffd66a');
+        rect(ctx, bx + i, by, 2, 1, '#fff2b8');
+      }
+      rect(ctx, bx + 2, by + 4, 3, 1, '#7ee0a6');
+      rect(ctx, bx + w - 7, by + 5, 4, 1, '#1e6a48');
+    } else if (kind === 'damper') {
+      // gold tuned-mass-damper pendulum carriage
+      rect(ctx, bx + Math.floor(w / 2) - 1, by - 13, 2, 13, '#9a6a18');
+      rect(ctx, bx + Math.floor(w / 2) - 4, by - 14, 8, 2, '#ffd66a');
+      rect(ctx, bx, by, w, 3, '#fff2b0');
+      rect(ctx, bx, by + 3, w, 7, '#e0a020');
+      rect(ctx, bx, by + 10, w, 2, '#8a5a10');
+      rect(ctx, bx + 3, by + 4, w - 6, 1, '#ffdf70');
+      const gl = Math.floor((t || 0) * 2 + p.id) % 2 === 0;
+      disc(ctx, bx + w / 2, by + 6, 3, gl ? '#fff6cf' : '#ffcf4a');
+      rect(ctx, bx + 4, by + 6, 2, 2, '#fff2b0');
+      rect(ctx, bx + w - 6, by + 6, 2, 2, '#fff2b0');
+    } else if (kind === 'sandstone') {
+      // Makkah warm carved sandstone ledge
+      rect(ctx, bx, by, w, 3, '#ffedc4');
+      rect(ctx, bx, by + 3, w, 7, '#c89454');
+      rect(ctx, bx, by + 10, w, 2, '#7a5228');
+      rect(ctx, bx + 2, by + 5, w - 4, 1, '#e8bd7e');
+      for (let i = 9; i < w - 5; i += 16) {
+        rect(ctx, bx + i, by + 4, 4, 4, '#a6743c');
+        rect(ctx, bx + i + 1, by + 3, 2, 5, '#ffd66a');
+      }
+      rect(ctx, bx + 2, by + 1, 4, 1, '#fff8e0');
+    } else if (kind === 'gear') {
+      // bronze clockwork cog slab
+      rect(ctx, bx, by, w, 3, '#fff0b8');
+      rect(ctx, bx, by + 3, w, 7, '#a8641e');
+      rect(ctx, bx, by + 10, w, 2, '#5e3410');
+      for (let i = 2; i < w - 4; i += 8) rect(ctx, bx + i, by + 10, 4, 2, '#d09038');
+      for (let i = 7; i < w - 3; i += 14) {
+        const rr = Math.floor((t || 0) * 1.5 + p.id + i) % 4;
+        rect(ctx, bx + i, by + 4, 5, 1, '#ffd66a');
+        rect(ctx, bx + i + 2, by + 2, 1, 5, '#ffd66a');
+        rect(ctx, bx + i - 1 + rr * 0.0, by + 5, 1, 3, '#ffe9a6');
+      }
+      rect(ctx, bx + w - 6, by + 4, 3, 3, '#ffd66a');
+    } else if (kind === 'pendulum') {
+      // emerald & gold pendulum platform
+      rect(ctx, bx + Math.floor(w / 2) - 1, by - 12, 2, 12, '#b8862a');
+      rect(ctx, bx + 4, by - 14, w - 8, 2, '#ffd66a');
+      rect(ctx, bx, by, w, 3, '#fff2b0');
+      rect(ctx, bx, by + 3, w, 7, '#167a5c');
+      rect(ctx, bx, by + 10, w, 2, '#0a4a38');
+      rect(ctx, bx + 4, by + 4, w - 8, 1, '#3fc894');
+      rect(ctx, bx + 3, by + 3, 2, 7, '#ffd66a');
+      rect(ctx, bx + w - 5, by + 3, 2, 7, '#ffd66a');
+      const sw = Math.round(Math.sin((t || 0) * 3 + p.id) * 2);
+      rect(ctx, bx + Math.floor(w / 2) - 2 + sw, by + 12, 5, 4, '#ffd66a');
+      rect(ctx, bx + Math.floor(w / 2) - 1 + sw, by + 12, 2, 2, '#fff6cf');
+    } else if (kind === 'elevator') {
+      // high-speed glass sky elevator cabin
+      rect(ctx, bx + Math.floor(w / 2) - 1, by - 13, 2, 13, '#a8d8ff');
+      rect(ctx, bx + 4, by - 14, w - 8, 2, '#e8f8ff');
+      rect(ctx, bx, by, w, 3, '#e8fbff');
+      rect(ctx, bx, by + 3, w, 11, '#173a7a');
+      rect(ctx, bx, by + 12, w, 2, '#ffd66a');
+      rect(ctx, bx + 3, by + 5, Math.max(4, w - 16), 6, '#bff2ff');
+      rect(ctx, bx + w - 10, by + 5, 6, 6, '#6fd8ff');
+      rect(ctx, bx + Math.floor(w / 2) - 1, by + 5, 2, 6, '#173a7a');
+      rect(ctx, bx + 2, by + 1, 4, 1, '#ffffff');
+      rect(ctx, bx + w - 8, by + 1, 4, 1, '#ffffff');
+      const up = Math.floor((t || 0) * 5 + p.id) % 2 === 0;
+      rect(ctx, bx + w / 2 - 1, by + 7, 2, 1, up ? '#ff5a6a' : '#38d888');
+    } else if (kind === 'cloud') {
+      // summit cloud ledge above the cloud sea
+      rect(ctx, bx, by, w, 4, '#ffffff');
+      rect(ctx, bx + 1, by + 4, w - 2, 6, '#d8e8ff');
+      for (let i = 2; i < w - 6; i += 11) {
+        const rr = 4 + ((i * 7 + p.id) % 4);
+        rect(ctx, bx + i - 2, by + 8, rr * 2 + 2, 4, '#bcd4fa');
+        rect(ctx, bx + i, by + 11, rr * 2 - 4, 3, '#8fb0ea');
+      }
+      rect(ctx, bx + 3, by + 1, 7, 1, '#ffffff');
+      rect(ctx, bx + w - 12, by + 4, 4, 1, '#ffffff');
     } else {
       // fallback (unknown kind): plain plank
       rect(ctx, bx, by, w, 3, '#f4f0e4');
@@ -467,7 +552,11 @@
     namsan: makeStars(11, 42, 0, 150),
     eiffel: makeStars(22, 26, 0, 80),
     tokyo: makeStars(33, 70, 0, 190),
-    lotte: makeStars(44, 90, 0, 200)
+    lotte: makeStars(44, 90, 0, 200),
+    taipei: makeStars(55, 84, 0, 190),
+    makkah: makeStars(66, 80, 0, 180),
+    shanghai: makeStars(77, 78, 0, 190),
+    burj: makeStars(88, 190, 0, 270)
   };
   function drawStars(ctx, list, t, maxY) {
     for (let i = 0; i < list.length; i++) {
@@ -532,7 +621,11 @@
     namsan: buildSkyline(101, 22, { minH: 26, maxH: 86 }),
     eiffel: buildSkyline(202, 24, { minH: 20, maxH: 60 }),
     tokyo: buildSkyline(303, 30, { minH: 30, maxH: 110 }),
-    lotte: buildSkyline(404, 26, { minH: 26, maxH: 96 })
+    lotte: buildSkyline(404, 26, { minH: 26, maxH: 96 }),
+    taipei: buildSkyline(505, 26, { minH: 24, maxH: 98 }),
+    makkah: buildSkyline(606, 22, { minH: 16, maxH: 52 }),
+    shanghai: buildSkyline(707, 28, { minH: 28, maxH: 120 }),
+    burj: buildSkyline(808, 30, { minH: 28, maxH: 112 })
   };
 
   function drawSkyline(ctx, list, cam, cfg) {
@@ -1045,6 +1138,667 @@
     }
   }
 
+  /* blend two #rrggbb colours (used for the Burj Khalifa altitude sky) */
+  function mixCol(a, b, t) {
+    const ar = parseInt(a.slice(1, 3), 16), ag = parseInt(a.slice(3, 5), 16), ab = parseInt(a.slice(5, 7), 16);
+    const br = parseInt(b.slice(1, 3), 16), bg = parseInt(b.slice(3, 5), 16), bb = parseInt(b.slice(5, 7), 16);
+    const u = Math.max(0, Math.min(1, t));
+    const h = function (v) { const s = Math.round(v).toString(16); return s.length < 2 ? '0' + s : s; };
+    return '#' + h(ar + (br - ar) * u) + h(ag + (bg - ag) * u) + h(ab + (bb - ab) * u);
+  }
+
+  /* ---------- STAGE 4 — Taipei 101 ---------- */
+  function backdropTaipei(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#071226', '#0a1c3c', '#0f2852', '#153468', '#1d4078', '#2a447e', '#3a3c78', '#533670'], dim);
+    drawStars(ctx, STARS.taipei, t, 190);
+    drawMoon(ctx, 408, 42, 12, '#fff2c0', '#0f2852', true);
+    drawSkyline(ctx, SKYLINES.taipei, cam, {
+      p: 0.3, col: '#0e1c40', roofCol: '#182c5c', litChance: 0.44,
+      winWarm: '#ffd98a', winCool: '#6fe0ff', t: t, neon: true
+    });
+    // low Taipei basin hills
+    const hb = VH + cam * 0.42;
+    if (hb > -40) {
+      for (let x = 0; x < VW; x += 4) {
+        const h = 34 + Math.sin(x * 0.017 + 2.1) * 16 + Math.sin(x * 0.041) * 7;
+        const ty = Math.round(hb - h);
+        rect(ctx, x, ty, 4, hb - ty + 4, '#102b36');
+        rect(ctx, x, ty, 4, 2, '#1a4048');
+      }
+    }
+    const clouds = [[36, 190, 4, 1.3], [300, 154, 2.6, 1.1], [414, 232, 3.4, 1.2]];
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i];
+      const sx = ((c[0] + t * c[2]) % (VW + 160)) - 80;
+      drawCloud(ctx, sx, VH - (c[1] - cam * 0.5), c[3], '#1e3c66', '#122648');
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+
+    if (vis(0, 1580)) {
+      // mall podium 0..92
+      if (vis(0, 96)) {
+        for (let a = 0; a <= 92; a += 2) {
+          const w = 142 + (92 - a) * 0.35;
+          rect(ctx, cx - w / 2, SY(a), w, 2, '#1d4456');
+          rect(ctx, cx + w / 6, SY(a), w / 3, 2, '#123044');
+        }
+        for (let i = -5; i <= 5; i++) {
+          rect(ctx, cx + i * 11 - 3, SY(22), 6, 8, i % 2 ? '#ffe9a6' : '#7fe6ff');
+          rect(ctx, cx + i * 11 - 3, SY(52), 6, 6, i % 3 ? '#ffd98a' : '#8affc0');
+        }
+        rect(ctx, cx - 70, SY(92), 140, 3, '#ffd66a');
+        rect(ctx, cx - 15, SY(36), 30, 14, '#ffe9a6');
+        rect(ctx, cx - 4, SY(36), 8, 14, '#123044');
+      }
+
+      // 8 flared bamboo segments 92..1340
+      if (vis(80, 1380)) {
+        const a0 = Math.max(92, Math.floor((cam - 24) / 2) * 2);
+        const a1 = Math.min(1340, cam + VH + 24);
+        const segH = 156;
+        for (let a = a0; a <= a1; a += 2) {
+          const si = Math.min(7, Math.floor((a - 92) / segH));
+          const u = Math.max(0, Math.min(1, ((a - 92) - si * segH) / segH));
+          const maxHalf = 76 - (a / 1340) * 15;
+          const hw = maxHalf * (0.64 + 0.36 * u);
+          rect(ctx, cx - hw, SY(a), hw * 2, 2, '#1a5266');
+          rect(ctx, cx + hw * 0.25, SY(a), hw * 0.75, 2, '#0e3448');
+          rect(ctx, cx - hw, SY(a), 2, 2, '#ffd66a');
+          rect(ctx, cx + hw - 2, SY(a), 2, 2, '#ffd66a');
+          // glass window slots (emerald / gold lights)
+          const row = Math.floor(a / 4);
+          for (let c = 0; c < 6; c++) {
+            const v = hash2(row * 13 + si * 7, c * 19 + 3);
+            if (v < 0.23) {
+              const wx = cx - hw + 3 + (hw * 2 - 6) * (c / 6);
+              rect(ctx, wx, SY(a), Math.max(1, (hw * 2 - 6) / 6 - 1), 2, v < 0.1 ? '#ffe9a6' : '#5ad8c0');
+            }
+          }
+          // vertical ribs
+          for (let j = 1; j < 5; j++) px(ctx, cx - hw + (hw * 2) * (j / 5), SY(a), '#2d7e8e');
+        }
+        // projecting gold-trimmed bamboo node rims
+        for (let si = 1; si <= 7; si++) {
+          const ra = 92 + si * segH;
+          if (!vis(ra - 8, ra + 8)) continue;
+          const rh = (76 - (ra / 1340) * 15) + 8;
+          rect(ctx, cx - rh, SY(ra), rh * 2, 4, '#ffd66a');
+          rect(ctx, cx - rh, SY(ra) + 4, rh * 2, 3, '#16786c');
+          rect(ctx, cx - rh + 4, SY(ra), rh * 2 - 8, 1, '#fff6cf');
+          rect(ctx, cx - rh + 6, SY(ra) + 7, rh * 2 - 12, 2, '#0c4a44');
+        }
+      }
+
+      // crown + spire 1340..1532
+      if (vis(1336, 1545)) {
+        rect(ctx, cx - 48, SY(1356), 96, 5, '#ffd66a');
+        rect(ctx, cx - 40, SY(1351), 80, 5, '#1e8a74');
+        for (let a = 1360; a <= 1452; a += 2) {
+          const hw = 30 - (a - 1360) / 92 * 22;
+          rect(ctx, cx - hw, SY(a), hw * 2, 2, '#175666');
+          rect(ctx, cx + hw * 0.3, SY(a), hw * 0.7, 2, '#0d3648');
+          rect(ctx, cx - hw, SY(a), 1, 2, '#ffd66a');
+          rect(ctx, cx + hw - 1, SY(a), 1, 2, '#ffd66a');
+        }
+        for (let a = 1452; a <= 1532; a += 2) {
+          const w = 10 - (a - 1452) / 80 * 7;
+          rect(ctx, cx - w / 2, SY(a), Math.max(1, w), 2, a % 20 < 10 ? '#ffd66a' : '#e8f2e8');
+        }
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.4);
+        disc(ctx, cx, SY(1538), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5a4a' : '#8a2a22');
+      }
+
+      // giant tuned mass damper chamber 800..1100
+      if (vis(780, 1120)) {
+        // glass chamber / support frame
+        ctx.fillStyle = 'rgba(120, 220, 235, 0.12)';
+        ctx.fillRect(cx - 76, SY(1090), 152, 280);
+        for (let a = 804; a <= 1088; a += 4) {
+          px(ctx, cx - 78, SY(a), '#78d8e0');
+          px(ctx, cx + 78, SY(a), '#78d8e0');
+        }
+        rect(ctx, cx - 80, SY(1092), 160, 4, '#ffd66a');
+        rect(ctx, cx - 80, SY(806), 160, 4, '#ffd66a');
+        rect(ctx, cx - 76, SY(1088), 4, 282, '#c89a3a');
+        rect(ctx, cx + 72, SY(1088), 4, 282, '#c89a3a');
+        // pendulum cables + giant golden sphere
+        const sw = Math.sin(t * 0.8) * 17;
+        const ballX = cx + sw, ballAlt = 951;
+        for (let a = 1090; a >= ballAlt + 36; a -= 2) {
+          const u = (1090 - a) / (1090 - ballAlt - 36);
+          px(ctx, cx - 24 + (ballX - 24 - cx) * u, SY(a), '#b8862a');
+          px(ctx, cx + 24 + (ballX + 24 - cx) * u, SY(a), '#b8862a');
+        }
+        const r = 40;
+        disc(ctx, ballX, SY(ballAlt), r + 3, '#7a5210');
+        disc(ctx, ballX, SY(ballAlt), r, '#e8a81a');
+        disc(ctx, ballX - 4, SY(ballAlt) + 3, r - 6, '#ffd23e');
+        disc(ctx, ballX - 11, SY(ballAlt) - 6, 10, '#fff2b0');
+        // meridian bands around the sphere
+        rect(ctx, ballX - r + 4, SY(ballAlt), r * 2 - 8, 2, '#b87818');
+        rect(ctx, ballX - r + 8, SY(ballAlt) + 13, r * 2 - 16, 2, '#ffe9a6');
+        rect(ctx, ballX - r + 8, SY(ballAlt) - 13, r * 2 - 16, 2, '#ffe9a6');
+        rect(ctx, ballX - 2, SY(ballAlt + r), 4, r * 2, '#c88a1e');
+        rect(ctx, ballX - 1, SY(ballAlt + r), 1, r * 2, '#fff2b0');
+        // twinkle
+        const tw = Math.floor(t * 2) % 2 === 0;
+        if (tw) { rect(ctx, ballX + 18, SY(ballAlt) - 20, 3, 1, '#ffffff'); rect(ctx, ballX + 19, SY(ballAlt) - 21, 1, 3, '#ffffff'); }
+      }
+    }
+
+    // drifting cloud wisps around the tower
+    const wisps = [[24, 620, 3, 1.3], [330, 760, 4, 1.2], [60, 1120, 3.4, 1.3], [290, 1280, 3, 1.2]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.55;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#356a8a', '#1c3e5c');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- STAGE 6 — Makkah Clock Royal Tower ---------- */
+  function backdropMakkah(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#150a28', '#22103a', '#341848', '#4e2250', '#6e3050', '#94424c', '#ba5c48', '#d87a4c'], dim);
+    drawStars(ctx, STARS.makkah, t, 180);
+    // glowing golden crescent moon
+    disc(ctx, 398, 42, 16, '#ffe6a0');
+    disc(ctx, 406, 36, 15, '#2a143c');
+    const tw = 0.5 + 0.5 * Math.sin(t * 2.2);
+    disc(ctx, 414, 35, 1 + Math.round(tw), '#fff6cf');
+
+    // desert dunes on the horizon (parallax)
+    const db = VH + cam * 0.34;
+    if (db > -30) {
+      for (let x = 0; x < VW; x += 4) {
+        const h = 42 + Math.sin(x * 0.016 + 1.2) * 20 + Math.sin(x * 0.037) * 8;
+        const ty = Math.round(db - h);
+        rect(ctx, x, ty, 4, db - ty + 4, '#4a2438');
+        rect(ctx, x, ty, 4, 2, '#6a3448');
+      }
+    }
+    // low mosque courtyard arcade + minarets near ground
+    const mb = VH + cam * 0.34;
+    if (mb > -30 && mb < VH + 120) {
+      const ax = 24;
+      rect(ctx, ax, mb - 26, 128, 8, '#3a1e34');
+      for (let i = 0; i < 7; i++) {
+        rect(ctx, ax + 6 + i * 17, mb - 22, 8, 14, '#2a142a');
+        rect(ctx, ax + 9 + i * 17, mb - 20, 2, 10, '#ffd98a');
+      }
+      for (let i = 0; i < 3; i++) {
+        const mx = 40 + i * 44;
+        rect(ctx, mx, mb - 46, 4, 28, '#4a2840');
+        rect(ctx, mx - 2, mb - 51, 8, 5, '#5c3450');
+        rect(ctx, mx + 1, mb - 57, 2, 6, '#ffd66a');
+      }
+      rect(ctx, 330, mb - 32, 122, 8, '#3a1e34');
+      for (let i = 0; i < 6; i++) rect(ctx, 337 + i * 18, mb - 28, 8, 14, '#2a142a');
+    }
+    drawSkyline(ctx, SKYLINES.makkah, cam, {
+      p: 0.3, col: '#2a1638', roofCol: '#44244a', litChance: 0.36,
+      winWarm: '#ffd27a', winCool: '#ffab5a', t: t
+    });
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+
+    // drifting sand dust in the night air
+    for (let i = 0; i < 26; i++) {
+      const sy = VH - ((hash2(i, 5) * (VH + 80)) - 40);
+      const sx = ((i * 53 + t * (16 + (i % 5) * 4)) % (VW + 40)) - 20;
+      ctx.globalAlpha = 0.22 + (i % 3) * 0.07;
+      rect(ctx, sx, sy, 2 + (i % 3), 1, '#ffd27a');
+    }
+    ctx.globalAlpha = 1;
+
+    if (vis(0, 1790)) {
+      // grand base complex 0..132
+      if (vis(0, 136)) {
+        for (let a = 0; a <= 130; a += 2) {
+          const w = 186 + (130 - a) * 0.22;
+          rect(ctx, cx - w / 2, SY(a), w, 2, '#c8ac84');
+          rect(ctx, cx + w / 6, SY(a), w / 3, 2, '#9c8060');
+        }
+        for (let i = -6; i <= 6; i++) {
+          rect(ctx, cx + i * 13 - 4, SY(28), 8, 14, '#6a5038');
+          rect(ctx, cx + i * 13 - 2, SY(28), 4, 11, '#ffd98a');
+        }
+        rect(ctx, cx - 94, SY(130), 188, 5, '#ffd66a');
+        rect(ctx, cx - 86, SY(136), 172, 4, '#167a5c');
+      }
+
+      // limestone shaft 132..1350
+      if (vis(120, 1390)) {
+        const a0 = Math.max(132, Math.floor((cam - 24) / 2) * 2);
+        const a1 = Math.min(1350, cam + VH + 22);
+        for (let a = a0; a <= a1; a += 2) {
+          const hw = 62 - (a - 132) / 1218 * 15;
+          rect(ctx, cx - hw, SY(a), hw * 2, 2, '#d8c4a0');
+          rect(ctx, cx + hw * 0.28, SY(a), hw * 0.72, 2, '#b09470');
+          rect(ctx, cx - hw, SY(a), 2, 2, '#ffe9ba');
+          rect(ctx, cx + hw - 2, SY(a), 2, 2, '#8a6e50');
+          // emerald belt bands
+          if ((a - 132) % 130 === 0) {
+            rect(ctx, cx - hw, SY(a), hw * 2, 4, '#16806a');
+            rect(ctx, cx - hw, SY(a), hw * 2, 1, '#ffd66a');
+            rect(ctx, cx - hw, SY(a) + 3, hw * 2, 1, '#0c5648');
+          }
+          // tall lit arched windows
+          const row = Math.floor(a / 10);
+          for (let c = -2; c <= 2; c++) {
+            const v = hash2(row * 11 + 3, c * 17 + 9);
+            if (v < 0.33) {
+              const wx = cx + c * hw * 0.34 - 2;
+              rect(ctx, wx, SY(a), 4, 5, v < 0.13 ? '#ffe9a6' : '#ffc86a');
+            }
+          }
+        }
+        // corner gold finials
+        for (let a = 140; a <= 1330; a += 120) {
+          if (!vis(a - 6, a + 6)) continue;
+          const hw = (62 - (a - 132) / 1218 * 15) + 4;
+          rect(ctx, cx - hw, SY(a), hw * 2, 3, '#ffd66a');
+          rect(ctx, cx - hw, SY(a) + 3, 3, 3, '#1a8a70');
+          rect(ctx, cx + hw - 3, SY(a) + 3, 3, 3, '#1a8a70');
+        }
+      }
+
+      // giant clock block 1350..1670
+      if (vis(1340, 1685)) {
+        for (let a = 1350; a <= 1670; a += 2) {
+          let hw = 80;
+          if (a >= 1390 && a <= 1630) hw = 86;
+          rect(ctx, cx - hw, SY(a), hw * 2, 2, '#e2d0b0');
+          rect(ctx, cx + hw * 0.3, SY(a), hw * 0.7, 2, '#b89c78');
+          rect(ctx, cx - hw, SY(a), 2, 2, '#ffd66a');
+          rect(ctx, cx + hw - 2, SY(a), 2, 2, '#ffd66a');
+        }
+        // emerald corner panels
+        rect(ctx, cx - 86, SY(1630), 14, 62, '#167a5c');
+        rect(ctx, cx + 72, SY(1630), 14, 62, '#167a5c');
+        rect(ctx, cx - 86, SY(1630), 14, 5, '#ffd66a');
+        rect(ctx, cx + 72, SY(1630), 14, 5, '#ffd66a');
+        // clock face centred at alt 1508, radius 67
+        const cyAlt = 1508, r = 67;
+        disc(ctx, cx, SY(cyAlt), r + 5, '#7a5a1e');
+        disc(ctx, cx, SY(cyAlt), r + 2, '#ffd66a');
+        disc(ctx, cx, SY(cyAlt), r - 4, '#16806a');
+        disc(ctx, cx, SY(cyAlt), r - 10, '#f6e8c2');
+        disc(ctx, cx, SY(cyAlt), r - 20, '#fff6dc');
+        // 12 hour ticks
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const rr = r - 16, big = i % 3 === 0;
+          const tx = cx + Math.sin(ang) * rr, ty = SY(cyAlt) - Math.cos(ang) * rr;
+          rect(ctx, tx - (big ? 2 : 1), ty - 2, big ? 4 : 2, big ? 4 : 3, big ? '#8a4a10' : '#b07828');
+        }
+        // clock hands (real-time-ish, minute hand sweeps visibly)
+        const hourAng = ((t * 0.006) + 0.8) * Math.PI * 2;
+        const minAng = ((t * 0.07) + 0.2) * Math.PI * 2;
+        for (let k = 0; k < 18; k++) {
+          px(ctx, cx + Math.sin(hourAng) * k, SY(cyAlt) - Math.cos(hourAng) * k, '#3a2410');
+          if (k < 2) rect(ctx, cx + Math.sin(hourAng) * k - 1, SY(cyAlt) - Math.cos(hourAng) * k - 1, 3, 3, '#3a2410');
+        }
+        for (let k = 0; k < 30; k++) {
+          px(ctx, cx + Math.sin(minAng) * k, SY(cyAlt) - Math.cos(minAng) * k, '#1a1208');
+        }
+        disc(ctx, cx, SY(cyAlt), 4, '#ffd66a');
+        disc(ctx, cx, SY(cyAlt), 2, '#8a4a10');
+        // golden glow corners
+        const gl = 0.5 + 0.5 * Math.sin(t * 2.6);
+        disc(ctx, cx, SY(cyAlt), 2 + Math.round(gl * 2), 'rgba(255, 246, 207, 0.7)');
+      }
+
+      // crescent spire 1670..1778
+      if (vis(1664, 1810)) {
+        rect(ctx, cx - 34, SY(1680), 68, 5, '#ffd66a');
+        rect(ctx, cx - 26, SY(1687), 52, 4, '#167a5c');
+        for (let a = 1690; a <= 1762; a += 2) {
+          const w = 14 - (a - 1690) / 72 * 10;
+          rect(ctx, cx - w / 2, SY(a), Math.max(1, w), 2, a % 16 < 8 ? '#ffd66a' : '#f2e6c8');
+        }
+        // crescent finial at 1778
+        const cy = SY(1778);
+        disc(ctx, cx, cy, 12, '#ffd66a');
+        disc(ctx, cx + 5, cy - 4, 10, cam > 1550 ? '#141838' : '#3a1848');
+        disc(ctx, cx, cy + 2, 2, '#fff6cf');
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.1);
+        if (bl > 0.5) { rect(ctx, cx + 13, cy - 12, 2, 2, '#ffffff'); rect(ctx, cx + 15, cy - 14, 1, 1, '#fff6cf'); }
+      }
+
+      // giant decorative clockwork gears behind the mid tower
+      if (vis(690, 1040)) {
+        const gearAt = function (gx, galt, gr, teeth, col, dark, sp) {
+          const gy = SY(galt);
+          disc(ctx, gx, gy, gr, dark);
+          disc(ctx, gx, gy, gr - 3, col);
+          disc(ctx, gx, gy, gr - 10, dark);
+          disc(ctx, gx, gy, gr - 14, col);
+          for (let i = 0; i < teeth; i++) {
+            const ang = (i / teeth) * Math.PI * 2 + t * sp;
+            rect(ctx, gx + Math.cos(ang) * (gr + 2) - 2, gy + Math.sin(ang) * (gr + 2) - 2, 4, 4, col);
+          }
+          for (let i = 0; i < 4; i++) {
+            const ang = (i / 4) * Math.PI * 2 + t * sp;
+            for (let k = 3; k < gr - 10; k += 2) px(ctx, gx + Math.cos(ang) * k, gy + Math.sin(ang) * k, dark);
+          }
+          disc(ctx, gx, gy, 5, '#ffd66a');
+        };
+        gearAt(cx - 84, 884, 34, 16, '#b88432', '#5a3a12', 0.5);
+        gearAt(cx + 80, 934, 26, 12, '#d09a42', '#6a4418', -0.7);
+        gearAt(cx + 58, 842, 18, 10, '#a06e26', '#4a2e0c', 0.9);
+      }
+    }
+
+    // warm sand haze wisps
+    const wisps = [[20, 520, 4, 1.3], [320, 700, 3, 1.2], [80, 1020, 4, 1.3], [290, 1280, 3.2, 1.2]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.42;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#7a4a48', '#4e2a3a');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- STAGE 7 — Shanghai Tower ---------- */
+  function backdropShanghai(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#070a24', '#0b1038', '#101a50', '#162468', '#1e2c7e', '#2a2478', '#3c2472', '#52286e'], dim);
+    drawStars(ctx, STARS.shanghai, t, 190);
+    drawSkyline(ctx, SKYLINES.shanghai, cam, {
+      p: 0.3, col: '#101a48', roofCol: '#1c2a64', litChance: 0.46,
+      winWarm: '#ffd98a', winCool: '#5fe0ff', t: t, neon: true
+    });
+    // Huangpu river reflections
+    const ry = VH + cam * 0.3;
+    if (ry < VH + 40) {
+      rect(ctx, 0, ry - 18, VW, 42, '#0a1c4a');
+      for (let i = 0; i < 30; i++) {
+        const yy = ry - 16 + (i % 6) * 4;
+        const xx = ((i * 47 + t * 12) % (VW + 40)) - 20;
+        rect(ctx, xx, yy, 12 + (i % 3) * 4, 1, i % 3 === 0 ? '#ff5ab8' : (i % 3 === 1 ? '#5fe0ff' : '#ffd98a'));
+      }
+    }
+    // Pudong landmarks near ground: Oriental Pearl + SWFC bottle opener
+    const lb = VH + cam * 0.36;
+    if (lb > -210 && lb < VH + 40) {
+      // Oriental Pearl Tower (left)
+      const ox = 62;
+      rect(ctx, ox - 2, lb - 96, 5, 96, '#6a3a86');
+      rect(ctx, ox - 7, lb - 58, 15, 5, '#8a4aa8');
+      disc(ctx, ox, lb - 64, 13, '#ff6ab8');
+      disc(ctx, ox - 3, lb - 67, 6, '#ffc0e8');
+      disc(ctx, ox, lb - 100, 9, '#ff6ab8');
+      disc(ctx, ox - 2, lb - 102, 4, '#ffe0f4');
+      rect(ctx, ox - 1, lb - 126, 3, 28, '#9a6ab8');
+      rect(ctx, ox - 1, lb - 132, 2, 8, '#ffd66a');
+      // SWFC (right)
+      const sx = 414;
+      rect(ctx, sx - 14, lb - 144, 30, 144, '#122a5e');
+      rect(ctx, sx - 12, lb - 144, 10, 144, '#1e427e');
+      rect(ctx, sx - 5, lb - 138, 12, 22, '#0a1838');
+      rect(ctx, sx - 8, lb - 138, 18, 3, '#5fe0ff');
+      for (let r = 0; r < 12; r++) {
+        if (hash2(r, 5) > 0.35) rect(ctx, sx - 10 + (r % 3), lb - 112 + r * 8, 3, 3, r % 2 ? '#ffd98a' : '#5fe0ff');
+      }
+      rect(ctx, sx - 1, lb - 164, 2, 20, '#8a9ad8');
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+    const half = function (alt) {
+      const u = Math.max(0, 1 - alt / 1840);
+      return 20 + 116 * Math.pow(u, 1.22);
+    };
+
+    if (vis(0, 1930)) {
+      const a0 = Math.max(0, Math.floor((cam - 22) / 2) * 2), a1 = Math.min(1840, cam + VH + 22);
+      // twisted glass body
+      for (let a = a0; a <= a1; a += 2) {
+        const w = half(a);
+        rect(ctx, cx - w, SY(a), w * 2, 2, '#102858');
+        rect(ctx, cx + w * 0.3, SY(a), w * 0.7, 2, '#0a1c40');
+        rect(ctx, cx - w, SY(a), 2, 2, '#5fd8ff');
+        rect(ctx, cx + w - 2, SY(a), 2, 2, '#3fa8e0');
+        // spiral glass mullion wrapping around the cylinder
+        const u1 = ((a * 0.0048 + 0.12) % 1);
+        const u2 = ((u1 + 0.5) % 1);
+        rect(ctx, cx - w + w * 2 * u1, SY(a), 2, 2, '#8fe8ff');
+        rect(ctx, cx - w + w * 2 * u2, SY(a), 1, 2, '#3a9ad8');
+      }
+      // floor cells with lit windows
+      const fH = 13;
+      const f0 = Math.max(0, Math.floor((cam - 20) / fH)), f1 = Math.min(141, Math.ceil((cam + VH + 20) / fH));
+      for (let f = f0; f <= f1; f++) {
+        const aTop = f * fH, aBot = aTop + fH;
+        const wTop = half(aTop), wBot = half(aBot);
+        const nCol = 9;
+        for (let c = 0; c < nCol; c++) {
+          const v = hash2(f * 29 + 11, c * 23 + 7);
+          if (v > 0.34) continue;
+          const u0 = c / nCol, u1 = (c + 0.6) / nCol;
+          const x0 = cx - wBot + wBot * 2 * u0, x1 = cx - wTop + wTop * 2 * u0;
+          const ww = Math.max(1, (wTop * 2 / nCol) * 0.62);
+          const col = v < 0.1 ? '#ffd98a' : (v < 0.22 ? '#8fe8ff' : '#2a5a9e');
+          rect(ctx, x1 + 1, SY(aTop) + 2, ww, 4, col);
+          if (col !== '#2a5a9e') rect(ctx, x1 + 1, SY(aTop) + 2, ww, 1, '#ffffff');
+        }
+        // floor line
+        const w2 = half(aTop);
+        rect(ctx, cx - w2, SY(aTop), w2 * 2, 1, f % 12 === 0 ? '#6fb8ff' : '#25508c');
+      }
+      // moving glass sheen climbing the spiral
+      const sa = ((t * 42) % 620) + cam - 80;
+      if (sa > 0 && sa < 1840) {
+        const sw = half(sa);
+        const sxl = cx - sw + sw * 2 * (((sa * 0.0048 + 0.12) % 1));
+        ctx.fillStyle = 'rgba(200, 240, 255, 0.25)';
+        ctx.fillRect(sxl - 8, SY(sa), 20, 5);
+      }
+      // crown 1800..1840 + spire
+      if (vis(1790, 1940)) {
+        rect(ctx, cx - 36, SY(1836), 72, 4, '#5fd8ff');
+        rect(ctx, cx - 28, SY(1831), 56, 5, '#e8f8ff');
+        for (let i = -20; i <= 14; i += 9) rect(ctx, cx + i, SY(1826), 6, 5, Math.floor(t * 2 + i) % 2 ? '#ff5ab8' : '#5fe0ff');
+        rect(ctx, cx - 20, SY(1840), 40, 4, '#1e3c78');
+        rect(ctx, cx - 9, SY(1880), 18, 6, '#8fe8ff');
+        rect(ctx, cx - 1, SY(1912), 2, 34, '#ffd66a');
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.2);
+        disc(ctx, cx, SY(1916), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5ab8' : '#7a2a6a');
+      }
+    }
+
+    const wisps = [[20, 640, 4, 1.3], [320, 860, 3, 1.2], [70, 1220, 4, 1.3], [300, 1540, 3, 1.2]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.5;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#35508a', '#1e2e60');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- STAGE 8 — Burj Khalifa ---------- */
+  function backdropBurj(ctx, cam, t, dim) {
+    const u = Math.max(0, Math.min(1, (cam - 820) / 900));
+    const night = ['#060a22', '#0a1238', '#101c50', '#18296a', '#203878', '#2a4a86', '#3a5c94'];
+    const space = ['#01020c', '#03051a', '#060b2c', '#0a1240', '#101a58', '#18246e', '#222c80'];
+    const cols = [];
+    for (let i = 0; i < night.length; i++) cols.push(mixCol(night[i], space[i], u));
+    bandedSky(ctx, cols, dim);
+    drawStars(ctx, STARS.burj, t, 270);
+    drawMoon(ctx, 404, 46 - u * 18, 15, '#f4f8ff', cols[2], false);
+    // Milky Way / nebula glow high in the stratosphere
+    if (u > 0.18) {
+      ctx.globalAlpha = (u - 0.18) * 0.5;
+      for (let i = 0; i < 130; i++) {
+        const sx = (i * 37 + 11) % VW;
+        const sy = ((i * 19) % 150) + 18 + Math.round(Math.sin(sx * 0.018) * 22);
+        rect(ctx, sx, sy, i % 7 === 0 ? 2 : 1, 1, i % 5 === 0 ? '#cfe0ff' : '#9fb8ff');
+      }
+      for (let i = 0; i < 5; i++) {
+        rect(ctx, 40 + i * 76, 64 + i * 10, 80, 3, 'rgba(90, 130, 240, 0.10)');
+        rect(ctx, 130 + i * 52, 120 + i * 7, 100, 2, 'rgba(140, 100, 240, 0.08)');
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (u > 0.35) {
+      // faint aurora ribbons
+      ctx.globalAlpha = (u - 0.35) * 0.38;
+      for (let x = 0; x < VW; x += 4) {
+        const yy = 38 + Math.sin(x * 0.021 + t * 0.25) * 20 + Math.sin(x * 0.052) * 8;
+        rect(ctx, x, yy, 4, 16, '#4ae0c8');
+        rect(ctx, x, yy + 2, 4, 4, '#80f0ff');
+      }
+      ctx.globalAlpha = 1;
+    }
+    // low Dubai skyline (scrolls away as you climb)
+    drawSkyline(ctx, SKYLINES.burj, cam, {
+      p: 0.3, col: '#0e173c', roofCol: '#1a2860', litChance: 0.46,
+      winWarm: '#ffd98a', winCool: '#8fd8ff', t: t, neon: true, beacon: true
+    });
+    // city glow + desert horizon strip
+    const gy = VH + cam * 0.3;
+    if (gy < VH + 26) {
+      rect(ctx, 0, gy - 6, VW, 26, '#1a2a5c');
+      rect(ctx, 0, gy - 8, VW, 2, '#3a4e90');
+      for (let i = 0; i < 20; i++) {
+        const xx = ((i * 63 + t * 5) % (VW + 30)) - 15;
+        rect(ctx, xx, gy - 14 + (i % 3) * 4, 10, 1, i % 2 ? '#ffd98a' : '#8fd8ff');
+      }
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 28 || y0 > cam + VH + 28); };
+
+    // world-attached cloud sea (behind tower) around alt 900..1080
+    if (vis(830, 1250)) {
+      const cloudSea = [880, 935, 915, 990, 960, 1040, 1005, 1075];
+      for (let i = 0; i < cloudSea.length; i++) {
+        const c = cloudSea[i];
+        const sx = ((i * 72 + t * (2 + (i % 3))) % (VW + 220)) - 110;
+        ctx.globalAlpha = 0.78;
+        drawCloud(ctx, sx, SY(c), 2.6 + (i % 3) * 0.45, '#a8c2e8', '#5876a8');
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // stepped glass tower with spire up to 2710
+    if (vis(0, 2750)) {
+      const tier = function (a) {
+        if (a < 170) return 108;
+        if (a < 430) return 90;
+        if (a < 690) return 75;
+        if (a < 940) return 62;
+        if (a < 1180) return 51;
+        if (a < 1400) return 42;
+        if (a < 1600) return 34;
+        if (a < 1785) return 27;
+        if (a < 1950) return 21;
+        if (a < 2110) return 16;
+        if (a < 2250) return 11.5;
+        if (a < 2380) return 7.5;
+        return 4;
+      };
+      if (vis(0, 180)) {
+        // base hotel podium
+        for (let a = 0; a <= 168; a += 2) {
+          const w = 224 + (168 - a) * 0.18;
+          rect(ctx, cx - w / 2, SY(a), w, 2, '#1a3058');
+          rect(ctx, cx + w / 6, SY(a), w / 3, 2, '#102040');
+        }
+        for (let i = -8; i <= 8; i++) {
+          rect(ctx, cx + i * 11 - 3, SY(24), 6, 10, i % 2 ? '#ffe9a6' : '#8fe0ff');
+          rect(ctx, cx + i * 11 - 3, SY(58), 6, 8, i % 3 ? '#ffd98a' : '#8fe0ff');
+        }
+        rect(ctx, cx - 112, SY(168), 224, 4, '#ffd66a');
+        rect(ctx, cx - 14, SY(70), 28, 20, '#ffe9a6');
+        rect(ctx, cx - 4, SY(70), 8, 20, '#102040');
+      }
+
+      if (vis(160, 2490)) {
+        const a0 = Math.max(170, Math.floor((cam - 24) / 2) * 2), a1 = Math.min(2480, cam + VH + 24);
+        for (let a = a0; a <= a1; a += 2) {
+          const hw = tier(a);
+          const shade = 0.22 + (a / 2480) * 0.18;
+          rect(ctx, cx - hw, SY(a), hw * 2, 2, '#152c58');
+          rect(ctx, cx + hw * shade, SY(a), hw * (1 - shade), 2, '#0d1e40');
+          rect(ctx, cx - hw, SY(a), 2, 2, '#9fdcff');
+          rect(ctx, cx + hw - 2, SY(a), 2, 2, '#7ab8e8');
+          // vertical silver mullions
+          for (let j = 1; j < 4; j++) px(ctx, cx - hw + (hw * 2) * (j / 4), SY(a), '#3a6aa8');
+          // lit window cells
+          const row = Math.floor(a / 5);
+          for (let c = 0; c < 5; c++) {
+            const v = hash2(row * 17 + 5, c * 31 + 2);
+            if (v < 0.27) {
+              const wx = cx - hw + 3 + (hw * 2 - 6) * (c / 5);
+              rect(ctx, wx, SY(a), Math.max(1, (hw * 2 - 6) / 5 - 1), 2, v < 0.1 ? '#ffe9a6' : '#8fdcff');
+            }
+          }
+        }
+        // stepped tier ledges
+        const ledges = [170, 430, 690, 940, 1180, 1400, 1600, 1785, 1950, 2110, 2250, 2380];
+        for (let i = 0; i < ledges.length; i++) {
+          const la = ledges[i];
+          if (!vis(la - 6, la + 8)) continue;
+          const lw = tier(la) + 5;
+          rect(ctx, cx - lw, SY(la), lw * 2, 4, '#d8f2ff');
+          rect(ctx, cx - lw + 3, SY(la) + 4, lw * 2 - 6, 2, '#4a86c8');
+          rect(ctx, cx - lw, SY(la), lw * 2, 1, '#ffffff');
+          rect(ctx, cx - lw - 3, SY(la) + 1, 3, 3, '#ffd66a');
+          rect(ctx, cx + lw, SY(la) + 1, 3, 3, '#ffd66a');
+        }
+      }
+
+      // spire 2480..2735 + beacon
+      if (vis(2468, 2750)) {
+        rect(ctx, cx - 16, SY(2492), 32, 4, '#ffd66a');
+        for (let a = 2492; a <= 2728; a += 2) {
+          const w = 6 - (a - 2492) / 236 * 4.2;
+          rect(ctx, cx - w / 2, SY(a), Math.max(1, w), 2, a % 18 < 9 ? '#dfe8f6' : '#a8c8e8');
+          px(ctx, cx - w / 2 - 1, SY(a), '#7fb8ff');
+          px(ctx, cx + w / 2 + 1, SY(a), '#7fb8ff');
+        }
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.0);
+        disc(ctx, cx, SY(2732), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5a5a' : '#8a2a2a');
+        if (bl > 0.6) { rect(ctx, cx - 8, SY(2734), 2, 2, '#ffffff'); rect(ctx, cx + 8, SY(2730), 2, 2, '#ffffff'); }
+      }
+    }
+
+    // high cloud wisps in front of the facia (above cloud checkpoint)
+    const wisps = [[20, 1130, 3, 1.1], [310, 1210, 3.4, 1.2], [60, 1470, 4, 1.1], [280, 1870, 3, 1.0]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.42;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#b8d2f6', '#6a88bc');
+      ctx.globalAlpha = 1;
+    }
+    // shooting star in the thin upper air
+    if (u > 0.45) {
+      const ph = (t * 0.16 + 0.3) % 1;
+      if (ph < 0.18) {
+        const k = ph / 0.18;
+        const sx = 90 + k * 180, sy = 26 + k * 54;
+        ctx.globalAlpha = (u - 0.45) * 1.6;
+        for (let j = 0; j < 12; j++) px(ctx, sx - j * 2, sy - j, j < 5 ? '#ffffff' : '#9fb8ff');
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
   function drawBackdrop(ctx, stage, camBottom, t) {
     const prog = stage.heightPx ? Math.max(0, Math.min(1, camBottom / stage.heightPx)) : 0;
     const dim = Math.max(0, (prog - 0.22) / 0.78);
@@ -1052,6 +1806,10 @@
     else if (stage.id === 'eiffel') backdropEiffel(ctx, camBottom, t, dim);
     else if (stage.id === 'tokyo') backdropTokyo(ctx, camBottom, t, dim);
     else if (stage.id === 'lotte') backdropLotte(ctx, camBottom, t, dim);
+    else if (stage.id === 'taipei') backdropTaipei(ctx, camBottom, t, dim);
+    else if (stage.id === 'makkah') backdropMakkah(ctx, camBottom, t, dim);
+    else if (stage.id === 'shanghai') backdropShanghai(ctx, camBottom, t, dim);
+    else if (stage.id === 'burj') backdropBurj(ctx, camBottom, t, dim);
     else bandedSky(ctx, ['#0b1030', '#14205a', '#1e3480', '#2a4aa0'], dim);
   }
 
@@ -1060,7 +1818,7 @@
      ========================================================= */
   function drawTitleScene(ctx, t) {
     bandedSky(ctx, ['#060a24', '#0a1238', '#0f1c50', '#16286a', '#1f3884', '#2c4a98', '#3c5ca8']);
-    const stars = STARS.lotte;
+    const stars = STARS.burj;
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       const b = 0.5 + 0.5 * Math.sin(t * s.sp + s.ph);
@@ -1089,11 +1847,15 @@
         }
       }
     }
-    // four towers silhouette showcase
-    drawMiniTower(ctx, 'namsan', 122, gy, 120, t);
-    drawMiniTower(ctx, 'eiffel', 196, gy, 158, t);
-    drawMiniTower(ctx, 'tokyo', 270, gy, 166, t);
-    drawMiniTower(ctx, 'lotte', 360, gy, 228, t);
+    // eight towers silhouette showcase — in real height order
+    const showcase = [
+      ['namsan', 52, 92], ['eiffel', 104, 118], ['tokyo', 154, 126],
+      ['taipei', 204, 152], ['lotte', 252, 176], ['makkah', 302, 190],
+      ['shanghai', 352, 204], ['burj', 414, 232]
+    ];
+    for (let i = 0; i < showcase.length; i++) {
+      drawMiniTower(ctx, showcase[i][0], showcase[i][1], gy, showcase[i][2], t);
+    }
     // ground mist
     rect(ctx, 0, gy - 2, VW, 3, '#16285c');
     // shooting star
@@ -1169,6 +1931,111 @@
       rect(ctx, cx - 10, baseY - h * 0.88, 20, 4, '#ffe6a0');
       rect(ctx, cx - 1, baseY - h * 1.01, 2, h * 0.13, '#ffd66a');
       rect(ctx, cx - 1, baseY - h * 1.04, 2, 3, ((Math.sin(t * 3) + 1) / 2 > 0.4) ? '#ff5a4a' : '#a02a22');
+    } else if (id === 'taipei') {
+      // 8 flared jade bamboo segments + gold spire
+      const bodyH = h * 0.8;
+      rect(ctx, cx - h * 0.12, baseY - h * 0.07, h * 0.24, h * 0.07, '#1d4456');
+      for (let i = 0; i < bodyH; i += 2) {
+        const u = i / bodyH, seg = Math.min(7, Math.floor(u * 8)), su = u * 8 - seg;
+        const ww = (3 + h * 0.072 * Math.pow(1 - u * 0.22, 1)) * (0.64 + 0.36 * su);
+        rect(ctx, cx - ww, baseY - h * 0.07 - i - 2, ww * 2, 2, '#1a5266');
+        rect(ctx, cx + ww * 0.2, baseY - h * 0.07 - i - 2, ww * 0.8, 2, '#0e3448');
+        px(ctx, cx - ww, baseY - h * 0.07 - i - 2, '#ffd66a');
+        px(ctx, cx + ww - 1, baseY - h * 0.07 - i - 2, '#ffd66a');
+        if (i % 10 === 0 && hash2(i + 3, 7) > 0.35) rect(ctx, cx - ww * 0.3, baseY - h * 0.07 - i - 2, 3, 2, '#7fe6d0');
+      }
+      for (let si = 1; si <= 7; si++) {
+        const yy = baseY - h * 0.07 - (si / 8) * bodyH;
+        const rh = (3 + h * 0.072) + 2;
+        rect(ctx, cx - rh, yy - 2, rh * 2, 3, '#ffd66a');
+        rect(ctx, cx - rh, yy + 1, rh * 2, 1, '#16786c');
+      }
+      rect(ctx, cx - h * 0.07, baseY - h * 0.87, h * 0.14, 3, '#ffd66a');
+      rect(ctx, cx - 1, baseY - h * 1.02, 2, h * 0.16, '#ffd66a');
+      rect(ctx, cx - 1, baseY - h * 1.05, 2, 3, ((Math.sin(t * 3.4) + 1) / 2 > 0.4) ? '#ff5a4a' : '#8a2a22');
+    } else if (id === 'makkah') {
+      // limestone clock tower with giant face + golden crescent
+      rect(ctx, cx - h * 0.12, baseY - h * 0.09, h * 0.24, h * 0.09, '#c8ac84');
+      rect(ctx, cx - h * 0.08, baseY - h * 0.12, h * 0.16, 3, '#ffd66a');
+      for (let i = 0; i < h * 0.6; i += 2) {
+        const u = i / (h * 0.6);
+        const ww = 3 + h * 0.065 * (1 - u * 0.22);
+        rect(ctx, cx - ww, baseY - h * 0.12 - i - 2, ww * 2, 2, '#d8c4a0');
+        rect(ctx, cx + ww * 0.3, baseY - h * 0.12 - i - 2, ww * 0.7, 2, '#b09470');
+        if (i % 12 === 8) {
+          rect(ctx, cx - ww, baseY - h * 0.12 - i - 2, ww * 2, 2, '#16806a');
+          px(ctx, cx - ww, baseY - h * 0.12 - i - 2, '#ffd66a');
+          px(ctx, cx + ww - 1, baseY - h * 0.12 - i - 2, '#ffd66a');
+        }
+        if (i % 10 === 4) rect(ctx, cx - 1, baseY - h * 0.12 - i - 2, 2, 3, '#ffe9a6');
+      }
+      const cy = baseY - h * 0.8;
+      rect(ctx, cx - h * 0.085, cy - h * 0.085, h * 0.17, h * 0.17, '#e2d0b0');
+      rect(ctx, cx - h * 0.085, cy - h * 0.085, h * 0.03, h * 0.17, '#ffd66a');
+      rect(ctx, cx + h * 0.055, cy - h * 0.085, h * 0.03, h * 0.17, '#ffd66a');
+      disc(ctx, cx, cy, Math.max(3, h * 0.068), '#ffd66a');
+      disc(ctx, cx, cy, Math.max(2, h * 0.055), '#16806a');
+      disc(ctx, cx, cy, Math.max(2, h * 0.044), '#fff6dc');
+      rect(ctx, cx - 1, cy - Math.max(2, h * 0.038), 2, Math.max(3, h * 0.038), '#3a2410');
+      rect(ctx, cx, cy - 1, Math.max(2, h * 0.032), 2, '#3a2410');
+      rect(ctx, cx - 1, baseY - h * 0.95, 2, h * 0.1, '#ffd66a');
+      disc(ctx, cx, baseY - h * 0.97, 3, '#ffd66a');
+      disc(ctx, cx + 2, baseY - h * 0.975, 2, '#3a1848');
+    } else if (id === 'shanghai') {
+      // twisting blue-glass supertall with spiral cyan ribbon
+      for (let i = 0; i < h * 0.89; i += 2) {
+        const u = i / (h * 0.89);
+        const ww = 2 + h * 0.1 * Math.pow(1 - u, 1.25);
+        rect(ctx, cx - ww, baseY - i - 2, ww * 2, 2, '#12305e');
+        rect(ctx, cx + ww * 0.25, baseY - i - 2, ww * 0.75, 2, '#0b1e44');
+        px(ctx, cx - ww, baseY - i - 2, '#5fd8ff');
+        px(ctx, cx + ww - 1, baseY - i - 2, '#3fa8e0');
+        const tx = cx - ww + ww * 2 * ((i * 0.007 + 0.2) % 1);
+        rect(ctx, tx, baseY - i - 2, 2, 2, '#8fe8ff');
+        if (i % 8 === 0) {
+          for (let c = 0; c < 3; c++) {
+            const v = hash2(i + c, 9);
+            if (v < 0.48) rect(ctx, cx - ww + 2 + c * (ww * 2 - 4) / 3, baseY - i - 2, Math.max(1, (ww * 2 - 4) / 3 - 1), 2, v < 0.22 ? '#ffd98a' : '#8fe8ff');
+          }
+        }
+      }
+      rect(ctx, cx - 9, baseY - h * 0.905, 18, 4, '#8fe8ff');
+      rect(ctx, cx - 1, baseY - h * 1.02, 2, h * 0.12, '#ffd66a');
+      rect(ctx, cx - 1, baseY - h * 1.04, 2, 3, ((Math.sin(t * 3.2) + 1) / 2 > 0.4) ? '#ff5ab8' : '#7a2a6a');
+    } else if (id === 'burj') {
+      // stepped glass spire reaching for the stars
+      const tHalf = function (u) {
+        if (u < 0.07) return 16;
+        if (u < 0.18) return 13;
+        if (u < 0.29) return 10.5;
+        if (u < 0.40) return 8.5;
+        if (u < 0.50) return 6.8;
+        if (u < 0.60) return 5.4;
+        if (u < 0.69) return 4.2;
+        if (u < 0.77) return 3.3;
+        if (u < 0.84) return 2.5;
+        if (u < 0.90) return 1.8;
+        return 1;
+      };
+      for (let i = 0; i < h * 0.93; i += 2) {
+        const u = i / h;
+        const ww = tHalf(u) * (h / 200) + 1.2;
+        rect(ctx, cx - ww, baseY - i - 2, ww * 2, 2, '#18305a');
+        rect(ctx, cx + ww * 0.25, baseY - i - 2, ww * 0.75, 2, '#0e2044');
+        px(ctx, cx - ww, baseY - i - 2, '#9fdcff');
+        px(ctx, cx + ww - 1, baseY - i - 2, '#7ab8e8');
+        if (i % 8 === 0 && hash2(i, 4) > 0.42) rect(ctx, cx - ww * 0.4, baseY - i - 2, 2, 2, hash2(i, 9) > 0.5 ? '#ffe9a6' : '#8fdcff');
+      }
+      const led = [0.13, 0.25, 0.37, 0.49, 0.60, 0.70, 0.79, 0.87];
+      for (let i = 0; i < led.length; i++) {
+        const yy = baseY - h * led[i];
+        const lw = (3 + h * 0.045 * (1 - led[i])) + 2;
+        rect(ctx, cx - lw, yy - 2, lw * 2, 2, '#d8f2ff');
+        px(ctx, cx - lw - 2, yy - 2, '#ffd66a');
+        px(ctx, cx + lw + 1, yy - 2, '#ffd66a');
+      }
+      rect(ctx, cx - 1, baseY - h * 1.01, 2, h * 0.11, '#dfe8f6');
+      rect(ctx, cx - 1, baseY - h * 1.04, 2, 3, ((Math.sin(t * 3) + 1) / 2 > 0.4) ? '#ff5a4a' : '#8a2a22');
     }
   }
 
@@ -1181,7 +2048,11 @@
       namsan: ['#121b50', '#222c70', '#563478', '#b04a5a'],
       eiffel: ['#2a1c66', '#622e84', '#b84a72', '#ffb45e'],
       tokyo: ['#0c1236', '#18225a', '#2c2a76', '#3e2c7a'],
-      lotte: ['#081030', '#122454', '#20407a', '#365c98']
+      taipei: ['#071226', '#102850', '#1d4078', '#3a3c78'],
+      lotte: ['#081030', '#122454', '#20407a', '#365c98'],
+      makkah: ['#150a28', '#341848', '#6e3050', '#d87a4c'],
+      shanghai: ['#070a24', '#101a50', '#1e2c7e', '#52286e'],
+      burj: ['#01020c', '#060b2c', '#101a58', '#222c80']
     };
     const cols = bgs[stage.id] || bgs.namsan;
     for (let i = 0; i < cols.length; i++) rect(ctx, 0, Math.round(i * H / cols.length), W, Math.ceil(H / cols.length) + 1, cols[i]);

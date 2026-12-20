@@ -36,6 +36,13 @@
         s.unlocked = Math.max(1, Math.min(STAGES.length, parseInt(parsed.unlocked, 10) || 1));
         s.muted = !!parsed.muted;
         s.best = (parsed.best && typeof parsed.best === 'object') ? parsed.best : {};
+        /* Migration: the stage order now follows real tower height, so a save
+           from the 4-tower build may have cleared a tower that moved later in
+           the list. Keep every cleared tower's next stage open. */
+        STAGES.forEach(function (st, idx) {
+          const b = s.best[st.id];
+          if (b && b.cleared && s.unlocked < STAGES.length && s.unlocked < idx + 2) s.unlocked = Math.min(STAGES.length, idx + 2);
+        });
       }
       return s;
     } catch (e) { return defaultSave(); }
@@ -95,7 +102,7 @@
         : '<div class="card-record none">기록 없음 — 아직 오르지 않았어요</div>';
       card.innerHTML =
         '<div class="card-top"><span class="stage-no">STAGE ' + st.no + '</span><span class="stage-city">' + st.city + '</span></div>'
-        + '<div class="card-art-wrap"><canvas class="card-art" width="160" height="100"></canvas>'
+        + '<div class="card-art-wrap"><canvas class="card-art" width="160" height="92"></canvas>'
         + (locked ? '<div class="card-lock"><span class="lock-glyph" aria-hidden="true"></span><small>이전 타워를 정복하면 열립니다</small></div>' : '')
         + '</div>'
         + '<div class="card-body">'
@@ -228,6 +235,7 @@
       wb.hidden = false;
       wb.classList.toggle('warn', snap.wind.phase === 'warn');
       wb.classList.toggle('active', snap.wind.phase === 'active');
+      wb.classList.toggle('sand', !!snap.wind.color && snap.wind.color !== '#ffffff');
       setText('wind-label', snap.wind.phase === 'warn' ? (snap.wind.label || '강풍') + ' 예보!' : (snap.wind.label || '강풍') + '!');
       const arrow = $('wind-arrow');
       if (hudCache.windDir !== snap.wind.dir) {
@@ -275,10 +283,11 @@
     const overlay = $('result');
     overlay.hidden = false;
     overlay.classList.toggle('fail', !isClear);
-    $('result-kicker').textContent = isClear ? 'TOWER CLEARED' : 'OUT OF HEARTS';
+    const isFinal = isClear && result.stageIdx === STAGES.length - 1;
+    $('result-kicker').textContent = isClear ? (isFinal ? 'ALL TOWERS CLEARED · WORLD COMPLETE' : 'TOWER CLEARED') : 'OUT OF HEARTS';
     $('result-title').textContent = isClear ? result.stageName + ' 정상 정복!' : '하트를 모두 잃었어요';
     $('result-sub').textContent = isClear
-      ? result.stageCity + ' · ' + result.heightM + 'm — 세계의 타워를 하나 정복했습니다!'
+      ? result.stageCity + ' · ' + result.heightM + 'm — ' + (isFinal ? '세계의 모든 타워를 정복했습니다!' : '세계의 타워를 하나 정복했습니다!')
       : '도달 고도 ' + result.maxAltM + 'm / ' + result.heightM + 'm — 다시 도전해 보세요!';
 
     const starsEl = $('result-stars');
@@ -320,6 +329,9 @@
         + row('별점', '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) + (newStars ? ' <span class="badge gold">신기록</span>' : ''))
         + row('기록 기준', '2★ 코인 60% · 3★ 코인 80% + ' + fmtTime(result.star3Time) + ' 이내')
         + row('낙하 · 피격', result.falls + '회 · ' + result.hits + '회');
+      if (isFinal) {
+        stats.innerHTML += row('세계 완주', '★ ' + STAGES.length + ' / ' + STAGES.length + ' 타워 · ' + totalStars() + ' / ' + (STAGES.length * 3) + '★');
+      }
     } else {
       stats.innerHTML =
         row('도달 고도', result.maxAltM + 'm / ' + result.heightM + 'm')
@@ -350,7 +362,7 @@
     if (isClear && result.stageIdx === STAGES.length - 1) {
       const sub = document.createElement('p');
       sub.className = 'all-clear-note';
-      sub.textContent = '★ 세계의 모든 타워를 정복했습니다! ★';
+      sub.textContent = '★ 세계의 모든 타워를 정복했습니다! ★ · ★ ' + totalStars() + ' / ' + (STAGES.length * 3) + '★';
       actions.appendChild(sub);
     }
     // first button focus for keyboard users

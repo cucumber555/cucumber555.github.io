@@ -3,7 +3,7 @@
    WORLD TOWER CLIMB — reachability verifier
    Proves, with the EXACT in-game physics (js/physics.js), that
    every platform, checkpoint, coin and the summit flag of all
-   4 towers can be reached from the ground.
+   8 towers can be reached from the ground.
 
    Method: BFS over platforms. From every reachable platform we
    simulate real jumps (single / double / dash, left / right /
@@ -238,7 +238,7 @@ function main() {
     }
   }
   fs.writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), allPass: allPass, stages: results }, null, 2));
-  console.log('\nALL STAGES: ' + (allPass ? 'PASS ✓ (4/4 towers fully reachable)' : 'FAIL ✗'));
+  console.log('\nALL STAGES: ' + (allPass ? 'PASS ✓ (' + results.length + '/' + results.length + ' towers fully reachable)' : 'FAIL ✗'));
   if (outPath) console.log('report written to ' + outPath);
   process.exit(allPass ? 0 : 1);
 }

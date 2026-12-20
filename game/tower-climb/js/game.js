@@ -182,7 +182,7 @@
       if (!zone) return { accel: 0, max: 30, dir: 1, phase: 'none', strength: 0, label: '' };
       const info = gustInfo(zone, t);
       if (!info) return { accel: 0, max: zone.max, dir: 1, phase: 'none', strength: 0, label: '' };
-      return { accel: info.phase === 'active' ? zone.strength * info.dir * info.strength : 0, max: zone.max, dir: info.dir, phase: info.phase, strength: info.phase === 'active' ? info.strength : 0, label: info.label };
+      return { accel: info.phase === 'active' ? zone.strength * info.dir * info.strength : 0, max: zone.max, dir: info.dir, phase: info.phase, strength: info.phase === 'active' ? info.strength : 0, label: info.label, color: zone.color || '#ffffff' };
     }
     return { accel: 0, max: 30, dir: 1, phase: 'none', strength: 0, label: '' };
   }
@@ -479,7 +479,7 @@
         const dirx = G.wind.dir;
         addParticle({
           kind: 'streak', x: dirx > 0 ? rnd(-20, VW * 0.5) : rnd(VW * 0.5, VW + 20), y: rnd(G.camBottom, G.camBottom + VH),
-          vx: dirx * rnd(200, 340), vy: rnd(-20, 20), life: rnd(0.5, 0.9), max: 0.9, col: '#ffffff', size: rnd(10, 26), grav: 0
+          vx: dirx * rnd(200, 340), vy: rnd(-20, 20), life: rnd(0.5, 0.9), max: 0.9, col: G.wind.color || '#ffffff', size: rnd(10, 26), grav: 0
         });
       }
     }
@@ -531,7 +531,11 @@
         namsan: ['#3a8a5a', '#1c3a2c', '#12261e'],
         eiffel: ['#8a7a9a', '#3a2c4e', '#241a34'],
         tokyo: ['#4a5a9a', '#1c2450', '#101634'],
-        lotte: ['#3a6ab0', '#142a5c', '#0a1838']
+        taipei: ['#3aa89a', '#123a44', '#0a2430'],
+        lotte: ['#3a6ab0', '#142a5c', '#0a1838'],
+        makkah: ['#d8a860', '#4a3030', '#2a1a20'],
+        shanghai: ['#5f8ad8', '#152654', '#0c1834'],
+        burj: ['#b8c8e8', '#1c2c54', '#101a36']
       }[stage.id] || ['#6a6a8a', '#2a2a44', '#1a1a2c'];
       TArt.rect(ctx, 0, gsy, VW, VH - gsy + 4, cols[1]);
       TArt.rect(ctx, 0, gsy, VW, 4, cols[0]);
@@ -648,7 +652,7 @@
       coins: got, totalCoins: G.coins.length,
       checkpoint: G.lastCp ? { name: G.lastCp.name, y: G.lastCp.y, index: G.lastCp.index } : null,
       checkpoints: G.cps.map(function (c) { return { name: c.name, x: c.x, y: c.y, active: c.active }; }),
-      wind: G.wind ? { phase: G.wind.phase, dir: G.wind.dir, label: G.wind.label, strength: +G.wind.strength.toFixed(2) } : null,
+      wind: G.wind ? { phase: G.wind.phase, dir: G.wind.dir, label: G.wind.label, strength: +G.wind.strength.toFixed(2), color: G.wind.color || '#ffffff' } : null,
       player: {
         x: +p.x.toFixed(1), y: +p.y.toFixed(1), vx: +p.vx.toFixed(1), vy: +p.vy.toFixed(1),
         onGround: p.onGround, platformId: p.platformId, jumpsLeft: p.jumpsLeft, usedDouble: p.usedDouble,
