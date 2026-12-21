@@ -18,7 +18,7 @@
   SKINS.forEach(function (s) { SKIN_BY_ID[s.id] = s; });
   const COIN_RULES = DATA.COIN_RULES || { perCoin: 1, firstClearBonus: 40, repeatClearBonus: 10 };
   const DONATION = DATA.DONATION_CONFIG || { url: '', presets: [1000, 3000, 5000, 10000], defaultAmount: 3000, amountParam: 'amount' };
-  const PREMIUM = DATA.PREMIUM_CONFIG || { priceKRW: 500, paymentUrl: '', codes: ['TOWER500'], skinCodes: {} };
+  const PREMIUM = DATA.PREMIUM_CONFIG || { priceKRW: 500, paymentUrl: '', redeemApiUrl: '', codes: [], skinCodes: {}, codeHashes: [], skinCodeHashes: {} };
   const FUSION = DATA.FUSION || { maxLevel: 5, maxCopies: 9 };
 
   let save = loadSave();
@@ -581,6 +581,7 @@
   }
 
   const codeDrafts = {};   /* keeps the unlock-code inputs alive across re-renders */
+  const redeemPending = {};   /* skinId → true while a server /redeem request is in flight */
 
   function abilityChipEls(a) {
     const wrap = document.createElement('div');
@@ -983,32 +984,70 @@
     return true;
   }
 
+  function asList(v) {
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string') return [v];
+    return [];
+  }
+
+  /* Legacy plaintext lists (codes / skinCodes). Empty by default — kept only
+     so old configs still work. */
   function premiumCodesFor(id) {
     const cfg = PREMIUM || {};
-    let list = [];
-    if (Array.isArray(cfg.codes)) list = list.concat(cfg.codes);
-    else if (typeof cfg.codes === 'string') list.push(cfg.codes);
-    if (cfg.skinCodes && Array.isArray(cfg.skinCodes[id])) list = list.concat(cfg.skinCodes[id]);
+    let list = asList(cfg.codes);
+    if (cfg.skinCodes) list = list.concat(asList(cfg.skinCodes[id]));
     return list.map(function (c) { return String(c).trim().toUpperCase(); }).filter(Boolean);
   }
 
-  function unlockPremium(id, rawCode) {
-    const skin = SKIN_BY_ID[id];
-    if (!skin || !skin.premium) return false;
+  /* SHA-256 hash lists (codeHashes / skinCodeHashes) — the default storage.
+     Codes are never kept in plain text: compare hashCode(trimmed+UPPERCASE). */
+  function premiumCodeHashesFor(id) {
+    const cfg = PREMIUM || {};
+    let list = asList(cfg.codeHashes);
+    if (cfg.skinCodeHashes) list = list.concat(asList(cfg.skinCodeHashes[id]));
+    return list.map(function (h) { return String(h).trim().toLowerCase(); }).filter(Boolean);
+  }
+
+  function verifyPremiumCode(id, rawCode) {
+    const code = String(rawCode === null || rawCode === undefined ? '' : rawCode).trim().toUpperCase();
+    if (!code) return false;
+    if (premiumCodesFor(id).indexOf(code) !== -1) return true;
+    const hashes = premiumCodeHashesFor(id);
+    if (!hashes.length) return false;
+    const hashFn = DATA.hashCode || (TOWER && TOWER.hashCode);
+    if (typeof hashFn !== 'function') return false;
+    const digest = String(hashFn(code)).trim().toLowerCase();
+    return hashes.indexOf(digest) !== -1;
+  }
+
+  /* 1회용 코드 검증 서버(Cloudflare Workers) 주소. 비어 있으면 로컬 해시 검증으로 폴백. */
+  function redeemApiBase() {
+    const raw = String((PREMIUM && PREMIUM.redeemApiUrl) || '').trim();
+    return raw ? raw.replace(/\/+$/, '') : '';
+  }
+
+  /* 서버 응답을 기다리는 동안 해당 스킨의 해금 버튼을 잠그고 "확인 중..." 으로 바꿉니다. */
+  function setUnlockBusy(id, busy) {
+    document.querySelectorAll('.skin-unlock[data-skin="' + id + '"]').forEach(function (b) {
+      if (busy) {
+        if (!b.getAttribute('data-busy')) b.setAttribute('data-label', b.textContent);
+        b.setAttribute('data-busy', '1');
+        b.disabled = true;
+        b.textContent = '확인 중...';
+      } else if (b.getAttribute('data-busy')) {
+        b.removeAttribute('data-busy');
+        b.disabled = false;
+        b.textContent = b.getAttribute('data-label') || (skinOwned(id) ? '사본 추가' : '해금');
+      }
+    });
+  }
+
+  /* 코드가 유효할 때 실행되는 기존 해금/사본 추가 로직 (로컬·서버 공통) */
+  function grantPremium(skin) {
+    const id = skin.id;
     const owned = skinOwned(id);
-    const maxLv = FUSION.maxLevel || 5, maxCp = FUSION.maxCopies || 9;
-    if (owned && levelOf(id) >= maxLv) { showShopMsg('이미 최대 강화(Lv.' + maxLv + ')예요.', 'warn'); return false; }
-    if (owned && copiesOf(id) >= maxCp) { showShopMsg('사본을 더 이상 보관할 수 없어요.', 'warn'); return false; }
-    const code = String(rawCode || '').trim().toUpperCase();
-    if (!code) { showShopMsg('해금 코드를 입력해 주세요.', 'warn'); return false; }
-    const valid = premiumCodesFor(id);
-    if (valid.indexOf(code) === -1) {
-      showShopMsg('해금 코드가 올바르지 않아요. 입금 후 받은 코드를 다시 확인해 주세요.', 'warn');
-      Audio.play('hurt');
-      return false;
-    }
     if (owned) {
-      /* same code entered again → +1 duplicate copy for fusion */
+      /* valid code entered again → +1 duplicate copy for fusion */
       save.copies[id] = copiesOf(id) + 1;
       delete codeDrafts[id];
       persist();
@@ -1027,6 +1066,61 @@
     renderShop();
     showShopMsg('[' + skin.name + '] 해금 완료! 인벤토리(E)에서 장착할 수 있어요.', 'ok');
     return true;
+  }
+
+  /* 서버 검증 모드: <redeemApiUrl>/redeem 으로 { code, skinId } POST → 성공할 때만 해금 */
+  function unlockPremiumOnServer(skin, code, apiBase) {
+    const id = skin.id;
+    if (redeemPending[id]) return Promise.resolve(false);
+    redeemPending[id] = true;
+    setUnlockBusy(id, true);
+    showShopMsg('해금 코드를 서버에서 확인하는 중...', '', 15000);
+    return fetch(apiBase + '/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code, skinId: id })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        return { res: res, data: data };
+      });
+    }).then(function (out) {
+      redeemPending[id] = false;
+      setUnlockBusy(id, false);
+      if (out.res.ok && out.data && out.data.ok === true) {
+        return grantPremium(skin);
+      }
+      const msg = (out.data && out.data.error)
+        ? String(out.data.error)
+        : ('해금 코드 확인에 실패했어요. (HTTP ' + out.res.status + ')');
+      showShopMsg(msg, 'warn', 5000);
+      Audio.play('hurt');
+      return false;
+    }).catch(function () {
+      redeemPending[id] = false;
+      setUnlockBusy(id, false);
+      showShopMsg('서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.', 'warn', 6000);
+      Audio.play('hurt');
+      return false;
+    });
+  }
+
+  function unlockPremium(id, rawCode) {
+    const skin = SKIN_BY_ID[id];
+    if (!skin || !skin.premium) return false;
+    const owned = skinOwned(id);
+    const maxLv = FUSION.maxLevel || 5, maxCp = FUSION.maxCopies || 9;
+    if (owned && levelOf(id) >= maxLv) { showShopMsg('이미 최대 강화(Lv.' + maxLv + ')예요.', 'warn'); return false; }
+    if (owned && copiesOf(id) >= maxCp) { showShopMsg('사본을 더 이상 보관할 수 없어요.', 'warn'); return false; }
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) { showShopMsg('해금 코드를 입력해 주세요.', 'warn'); return false; }
+    const apiBase = redeemApiBase();
+    if (apiBase) return unlockPremiumOnServer(skin, code, apiBase);
+    if (!verifyPremiumCode(id, code)) {
+      showShopMsg('해금 코드가 올바르지 않아요. 입금 후 받은 코드를 다시 확인해 주세요.', 'warn');
+      Audio.play('hurt');
+      return false;
+    }
+    return grantPremium(skin);
   }
 
   function donateClick() {
@@ -1276,6 +1370,8 @@
     equipSkin: equipSkin,
     buyPremium: buyPremiumClick,
     unlockPremium: unlockPremium,
+    verifyPremiumCode: verifyPremiumCode,
+    hashCode: DATA.hashCode,
     fuseSkin: fuseSkin,
     canFuse: canFuseSkin,
     copiesOf: copiesOf,

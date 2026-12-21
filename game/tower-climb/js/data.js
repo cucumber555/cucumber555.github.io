@@ -9,8 +9,88 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = data;
   root.TOWER = root.TOWER || {};
   root.TOWER.Data = data;
+  root.TOWER.hashCode = data.hashCode;
+  root.TOWER_HASH = data.hashCode;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
+
+  /* =========================================================
+     PURE-JS SHA-256 (no crypto.subtle — works on file:// offline)
+     Premium unlock codes are never stored as plain text: only their
+     SHA-256 lowercase hex digest lives in PREMIUM_CONFIG.codeHashes /
+     skinCodeHashes. Open the browser console and run
+       TOWER_HASH('내비밀코드')
+     (same as TOWER.Data.hashCode('내비밀코드')) to get the 64-char
+     hash for a new code, then paste it into codeHashes below.
+     ========================================================= */
+  var SHA256_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  function rotr32(x, n) { return (x >>> n) | (x << (32 - n)); }
+  function utf8Bytes(str) {
+    var bytes = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+        var c2 = str.charCodeAt(i + 1);
+        if (c2 >= 0xdc00 && c2 <= 0xdfff) { c = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00); i++; }
+      }
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else bytes.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return bytes;
+  }
+  function sha256Hex(str) {
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var bytes = utf8Bytes(String(str));
+    var len = bytes.length;
+    bytes.push(0x80);
+    while ((bytes.length % 64) !== 56) bytes.push(0);
+    var hi = Math.floor(len / 0x20000000) >>> 0;
+    var lo = (len << 3) >>> 0;
+    bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+    bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+    var w = new Array(64);
+    for (var off = 0; off < bytes.length; off += 64) {
+      for (var t = 0; t < 16; t++) {
+        w[t] = ((bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) | (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3]) >>> 0;
+      }
+      for (t = 16; t < 64; t++) {
+        var s0 = (rotr32(w[t - 15], 7) ^ rotr32(w[t - 15], 18) ^ (w[t - 15] >>> 3)) >>> 0;
+        var s1 = (rotr32(w[t - 2], 17) ^ rotr32(w[t - 2], 19) ^ (w[t - 2] >>> 10)) >>> 0;
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = (rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25)) >>> 0;
+        var ch = ((e & f) ^ ((~e) & g)) >>> 0;
+        var t1 = (h + S1 + ch + SHA256_K[t] + w[t]) >>> 0;
+        var S0 = (rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22)) >>> 0;
+        var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = '';
+    for (var j = 0; j < 8; j++) out += ('00000000' + H[j].toString(16)).slice(-8);
+    return out;
+  }
+  /* Unlock-code hash: trim → UPPERCASE → SHA-256 lowercase hex (64 chars). */
+  function hashCode(raw) {
+    return sha256Hex(String(raw === null || raw === undefined ? '' : raw).trim().toUpperCase());
+  }
 
   var WORLD_W = 480, VIEW_W = 480, VIEW_H = 270;
 
@@ -1063,18 +1143,33 @@
     };
   }
 
-  /* Premium (유료) skins — ₩500 each. The game is static (no server), so:
+  /* Premium (유료) skins — ₩500 each.
        1. ”구매 ₩500”을 누르면 paymentUrl(비워 두면 DONATION_CONFIG.url)을 새 탭으로 열어 금액(500)을 함께 전달합니다.
        2. 입금 확인 후 받은 ”해금 코드”를 카드의 입력창에 넣으면 그 스킨이 영구 해금됩니다.
-     해금 코드 규칙 (대소문자·앞뒤 공백 무시):
-       · codes      : 모든 프리미엄 스킨에 통용되는 공용 코드 (기본 테스트 코드 'TOWER500')
-       · skinCodes  : 스킨별 전용 코드를 두고 싶을 때 그 스킨 id 배열에 추가
+     해금 코드 검증 방식은 두 가지입니다:
+       [A] 서버 검증 모드 — redeemApiUrl 에 Cloudflare Worker 주소가 들어 있을 때 (실제 판매용)
+           코드를 <redeemApiUrl>/redeem 으로 POST { code, skinId } 하여 서버가 1회용 여부를 확인합니다.
+           사용된 코드는 서버가 409로 거절하므로 코드 한 개를 한 사람만 쓸 수 있습니다.
+           (서버 코드·설정법은 tower-climb-cloudflare-worker/ 폴더의 README_서버_설정법.md 참고)
+       [B] 로컬 검증 모드 — redeemApiUrl 이 비어 있을 때 (오프라인 · 테스트용 폴백)
+           앞뒤 공백 제거 + 대문자 정규화 후 SHA-256 해시 비교:
+       · codes / skinCodes        : (하위 호환용) 평문 코드 목록 — 기본값은 비워 둡니다(평문 노출 0).
+       · codeHashes               : 모든 프리미엄 스킨에 통용되는 공용 코드의 SHA-256 해시 목록
+       · skinCodeHashes           : 스킨별 전용 코드의 SHA-256 해시 목록 (스킨 id 별 배열)
+       · 해시는 브라우저 콘솔에서 TOWER_HASH('내비밀코드') 로 뽑아 붙여 넣습니다 (소문자 64자리).
        · 다른 결제 링크를 쓰려면 paymentUrl 에 카카오페이/토스/Ko-fi 주소를 넣으세요(비우면 DONATION_CONFIG.url 사용). */
   var PREMIUM_CONFIG = {
     priceKRW: 500,
     paymentUrl: '',
-    codes: ['TOWER500'],
+    /* 1회용 코드 검증 서버(Cloudflare Workers) 주소.
+       예: 'https://tower-climb-redeem.내닉네임.workers.dev' (끝의 / 는 자동 정리)
+       비워 두면 위 codeHashes / skinCodeHashes 기반 로컬 검증(테스트·오프라인)으로 폴백합니다.
+       주소를 넣으면 게임이 그 서버의 <주소>/redeem 으로 코드를 보내 1회용 검증을 받습니다. */
+    redeemApiUrl: '',
+    codes: [],
     skinCodes: { royal: [], celestial: [], dragon: [] },
+    codeHashes: ['858035abb84127dab0d2b97c6ff5b69868acc6320b81a7537f5683f380cbd9a6'],
+    skinCodeHashes: { royal: [], celestial: [], dragon: [] },
     memo: '세계 타워 오르기 프리미엄 스킨'
   };
 
@@ -1100,6 +1195,7 @@
     STAGES: STAGES,
     COIN_RULES: COIN_RULES, SKINS: SKINS, FUSION: FUSION, resolveAbility: resolveAbility,
     DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG,
+    sha256Hex: sha256Hex, hashCode: hashCode,
     MOVER_DWELL: MOVER_DWELL,
     moverDwell: moverDwell,
     moverLength: moverLength,
