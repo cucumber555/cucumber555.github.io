@@ -168,6 +168,22 @@
       click: function () {
         tone({ freq: 660, dur: 0.05, type: 'square', vol: 0.07 });
       },
+      buy: function () {
+        [784, 988, 1319, 1568].forEach(function (f, i) {
+          tone({ freq: f, dur: 0.1, type: 'square', vol: 0.09, delay: i * 0.055 });
+        });
+        tone({ freq: 523, dur: 0.2, type: 'triangle', vol: 0.08, delay: 0.22 });
+      },
+      equip: function () {
+        tone({ freq: 440, to: 880, dur: 0.12, type: 'square', vol: 0.09 });
+        tone({ freq: 1320, dur: 0.12, type: 'triangle', vol: 0.07, delay: 0.1 });
+      },
+      fuse: function () {
+        [523, 659, 784, 1047, 1319].forEach(function (f, i) {
+          tone({ freq: f, dur: 0.09, type: 'square', vol: 0.08, delay: i * 0.045 });
+        });
+        tone({ freq: 659, to: 1568, dur: 0.22, type: 'triangle', vol: 0.09, delay: 0.2 });
+      },
       start: function () {
         [392, 523, 659].forEach(function (f, i) {
           tone({ freq: f, dur: 0.1, type: 'square', vol: 0.09, delay: i * 0.07 });

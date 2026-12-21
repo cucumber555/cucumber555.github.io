@@ -47,6 +47,21 @@
     e: '#241432', w: '#ffffff', j: '#3cc8e8', J: '#1e8fb5', p: '#6a48a0',
     P: '#452c74', b: '#c87830', B: '#8a4c1a', r: '#ee4a3c', R: '#b02c26', o: '#3a2a4a'
   };
+  /* Shop skins reuse the same 12x16 pixel maps with their own palette +
+     hand-placed accessory pixels (drawn by drawSkinOverlay below). */
+  const SKIN_PAL = {
+    classic: PAL,
+    knight: { k: '#2a1608', c: '#ffd23e', C: '#b8791a', s: '#ffd9b0', S: '#e2a878', e: '#241432', w: '#ffffff', j: '#ffd66a', J: '#c8891a', p: '#9aa8c8', P: '#5a6588', b: '#b03030', B: '#701818', r: '#e8483c', R: '#a02020', o: '#5a4a2a' },
+    parka: { k: '#2a1410', c: '#fff2d8', C: '#d8b890', s: '#ffd9b0', S: '#e2a878', e: '#241432', w: '#ffffff', j: '#e8683a', J: '#a84020', p: '#2c3a6a', P: '#1a2448', b: '#c87830', B: '#8a4c1a', r: '#38c8c0', R: '#1a8a88', o: '#5a3a22' },
+    ninja: { k: '#0c0c20', c: '#2a2e5c', C: '#181a38', s: '#f0c8a0', S: '#c89870', e: '#101020', w: '#ffffff', j: '#2a3060', J: '#1a1e44', p: '#1e2044', P: '#121430', b: '#3a3a66', B: '#20203c', r: '#e8384a', R: '#a02030', o: '#14142a' },
+    astro: { k: '#1a2040', c: '#f4f6ff', C: '#b8c4e0', s: '#9fe6ff', S: '#5fb8e0', e: '#102848', w: '#ffffff', j: '#f4f6ff', J: '#b8c4e0', p: '#dfe6f8', P: '#9aa8cc', b: '#ff8a2a', B: '#b85a10', r: '#38a8e8', R: '#1c6aa8', o: '#7a86a8' },
+    cyber: { k: '#0a0620', c: '#00f0ff', C: '#00a8c0', s: '#c8b8e8', S: '#9080c0', e: '#ff2fa8', w: '#ffffff', j: '#ff2fa8', J: '#a01870', p: '#241a4a', P: '#140e30', b: '#00f0ff', B: '#0080a0', r: '#8affa0', R: '#38b860', o: '#00c8e0' },
+    wizard: { k: '#1a1030', c: '#4a2a9a', C: '#2a1666', s: '#ffd9b0', S: '#e2a878', e: '#241432', w: '#ffffff', j: '#6a3cc8', J: '#3e2080', p: '#3a2a6a', P: '#241848', b: '#c8891a', B: '#8a5a14', r: '#ffe14a', R: '#c89a1a', o: '#241a3c' },
+    pirate: { k: '#120c1c', c: '#1c2440', C: '#0c1228', s: '#f0c090', S: '#c89058', e: '#141020', w: '#ffffff', j: '#b83030', J: '#7a1c1c', p: '#3a3248', P: '#241e34', b: '#8a5a2a', B: '#5a3818', r: '#ffd23e', R: '#c89a1a', o: '#2a2020' },
+    royal: { k: '#1a1024', c: '#ffd23e', C: '#c8891a', s: '#ffd9b0', S: '#e2a878', e: '#241432', w: '#ffffff', j: '#ffe07a', J: '#d0901a', p: '#9aa8c8', P: '#5a6588', b: '#2a5ad8', B: '#16348a', r: '#2a5ad8', R: '#16348a', o: '#5a4a2a' },
+    celestial: { k: '#1a2044', c: '#ffe14a', C: '#c8a81a', s: '#eaf2ff', S: '#a8c0f0', e: '#2a3a7a', w: '#ffe14a', j: '#eaf2ff', J: '#a8c0f0', p: '#c8d8ff', P: '#8098d0', b: '#ffe14a', B: '#c8a81a', r: '#ffe9a6', R: '#c8a84a', o: '#ffe14a' },
+    dragon: { k: '#2a0a0a', c: '#fff2d8', C: '#d8b890', s: '#ffb070', S: '#d88448', e: '#ffe14a', w: '#ffffff', j: '#e8382a', J: '#9a1c14', p: '#8a2c1c', P: '#5a1a10', b: '#ff9a2a', B: '#c85a10', r: '#ffb03a', R: '#c86a1a', o: '#4a1810' }
+  };
   const BASE = [
     '....kkkk....',
     '...kcccck...',
@@ -164,16 +179,159 @@
     return frame || null;
   }
 
+  /* Skin-specific accessories drawn on top of the 12x16 frame.
+     Coordinates are in sprite pixels (0..11 cols, 0..15 rows; a little
+     outside is fine for plumes, hood fur, antennae and scarf tails). */
+  function drawSkinOverlay(ctx, skinId, x0, y0, s, state, t) {
+    if (!skinId || skinId === 'classic') return;
+    function p(cx, cy, c) { ctx.fillStyle = c; ctx.fillRect(x0 + cx * s, y0 + cy * s, s, s); }
+    function box(cx, cy, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x0 + cx * s, y0 + cy * s, w * s, h * s); }
+    const tt = t || 0;
+    if (skinId === 'knight') {
+      // red plume crest on the helmet
+      p(6, -1, '#ff7a6a'); p(7, -1, '#e8483c'); p(7, 0, '#ff7a6a'); p(8, 0, '#e8483c'); p(9, 1, '#a02020');
+      // golden brow & visor slit
+      box(3, 4, 5, 1, '#ffe9a6'); p(5, 5, '#3a2410'); p(8, 5, '#3a2410');
+      // pauldrons
+      p(1, 8, '#ffe9a6'); p(1, 9, '#c8891a'); p(10, 8, '#ffe9a6'); p(10, 9, '#c8891a');
+      // golden shield on the back
+      box(-1, 9, 2, 3, '#ffd23e'); p(-1, 9, '#fff2b8'); p(0, 10, '#b8791a'); p(-1, 11, '#c8891a'); p(-2, 10, '#ffd23e');
+    } else if (skinId === 'parka') {
+      // fluffy fur hood ring around the face
+      box(2, 1, 7, 1, '#fff2d8');
+      p(1, 2, '#fff2d8'); p(9, 2, '#fff2d8'); p(1, 3, '#e8d0a8'); p(10, 3, '#fff2d8');
+      p(0, 4, '#fff2d8'); p(1, 4, '#fff2d8'); p(10, 4, '#fff2d8'); p(11, 4, '#e8d0a8');
+      p(0, 5, '#e8d0a8'); p(1, 5, '#fff2d8'); p(10, 5, '#fff2d8'); p(11, 5, '#fff2d8');
+      p(1, 6, '#fff2d8'); p(10, 6, '#e8d0a8');
+      p(2, 7, '#fff2d8'); p(9, 7, '#fff2d8');
+      // pom-pom on top
+      box(4, -2, 3, 2, '#fff2d8'); p(5, -2, '#ffffff'); p(4, -1, '#e8d0a8');
+      // scarf tail fluttering behind
+      const wv = Math.round(Math.sin(tt * 7));
+      p(0, 7, '#38c8c0'); p(-1, 7, '#1a8a88'); p(-1, 8 + (wv > 0 ? 1 : 0), '#38c8c0'); p(-2, 8 + (wv > 0 ? 1 : 0), '#1a8a88');
+      // fur cuffs
+      p(1, 10, '#fff2d8'); p(10, 10, '#fff2d8');
+    } else if (skinId === 'ninja') {
+      // red headband with flowing tails
+      box(2, 3, 8, 1, '#e8384a'); p(4, 3, '#ff8a94'); p(5, 3, '#ff8a94');
+      const wv = Math.round(Math.sin(tt * 9));
+      p(1, 3, '#e8384a'); p(0, 4, '#e8384a'); p(-1, 4, '#a02030');
+      p(-1, 5 + (wv > 0 ? 1 : 0), '#e8384a'); p(-2, 5 + (wv > 0 ? 1 : 0), '#a02030'); p(-2, 6 + (wv > 0 ? 1 : 0), '#701820');
+      // cloth mask over the lower face
+      box(2, 5, 7, 1, '#1a1e44'); p(2, 5, '#2a3060'); p(8, 5, '#2a3060');
+      box(3, 6, 5, 1, '#1a1e44'); p(3, 6, '#121430');
+      // wrapped forearm bands
+      p(1, 10, '#e8384a'); p(10, 10, '#e8384a');
+    } else if (skinId === 'astro') {
+      // round bubble helmet
+      box(4, -1, 4, 1, '#f4f6ff');
+      box(2, 0, 8, 1, '#f4f6ff'); box(1, 1, 10, 1, '#e6ecfa'); box(0, 2, 12, 5, '#f4f6ff');
+      box(1, 7, 10, 1, '#b8c4e0');
+      // cyan visor
+      box(2, 3, 8, 4, '#7fd8ff'); box(2, 6, 8, 1, '#3a90c0'); box(3, 3, 2, 1, '#ffffff'); p(8, 4, '#e6fbff');
+      // ear-pieces & blinking antenna
+      p(0, 4, '#ff8a2a'); p(11, 4, '#ff8a2a'); p(9, 0, '#ff8a2a'); p(9, -2, Math.floor(tt * 3) % 2 ? '#ffe14a' : '#ff8a2a');
+      // life-support backpack
+      box(-1, 8, 2, 4, '#b8c4e0'); p(-1, 8, '#e6ecfa'); p(0, 10, '#ff8a2a'); p(-1, 12, '#7a86a8');
+      // chest control panel
+      box(4, 9, 4, 2, '#9aa8cc'); p(4, 9, '#ff8a2a'); p(6, 10, Math.floor(tt * 4) % 2 ? '#38d888' : '#1a8a58');
+    } else if (skinId === 'cyber') {
+      // neon mohawk
+      p(4, -1, '#8affa0'); p(5, -2, '#8affa0'); p(6, -2, '#b8ffc8'); p(7, -1, '#38d888'); p(6, -1, '#8affa0');
+      // glowing visor band
+      box(2, 4, 8, 1, '#00f0ff'); p(4, 4, '#e0ffff'); p(5, 4, '#ffffff');
+      p(4, 5, '#00c8e0'); p(5, 5, '#00c8e0'); p(6, 5, '#00c8e0'); p(7, 5, Math.floor(tt * 5) % 2 ? '#ff2fa8' : '#00f0ff');
+      // glowing jacket trim
+      p(1, 8, '#00f0ff'); p(10, 8, '#00f0ff'); p(1, 11, '#ff2fa8'); p(10, 11, '#ff2fa8');
+      box(4, 9, 4, 1, '#00f0ff'); p(5, 10, '#8affa0');
+      // neon sole line on the boots
+      p(2, 15, '#00f0ff'); p(3, 15, '#00f0ff'); p(8, 15, '#00f0ff'); p(9, 15, '#00f0ff');
+    } else if (skinId === 'wizard') {
+      // tall pointed hat with a gold star
+      p(5, -2, '#6a3cc8'); p(6, -2, '#4a2a9a'); p(4, -1, '#4a2a9a'); p(5, -1, '#6a3cc8'); p(6, -1, '#2a1666'); p(7, 0, '#4a2a9a');
+      p(4, 0, '#ffe14a'); p(8, 1, '#ffe14a'); p(3, 2, '#ffd23e'); p(9, 3, '#ffd23e');
+      // gold hat band
+      box(2, 3, 8, 1, '#c89a1a'); p(4, 3, '#ffe14a'); p(7, 3, '#ffe14a');
+      // white beard & moustache
+      p(3, 5, '#f4f0ff'); p(4, 5, '#f4f0ff'); p(7, 5, '#f4f0ff');
+      box(3, 6, 5, 1, '#f4f0ff'); box(4, 7, 4, 1, '#d8d0f0');
+      // glowing star staff
+      box(12, 6, 1, 8, '#8a5a2a'); p(12, 5, '#c8891a');
+      const gl = Math.floor(tt * 3) % 2 === 0;
+      box(11, 3, 3, 1, gl ? '#ffe14a' : '#fff2b8'); box(12, 2, 1, 3, gl ? '#ffe14a' : '#fff2b8');
+      p(10, 2, gl ? '#fff2b8' : '#c89a1a'); p(14, 4, gl ? '#fff2b8' : '#c89a1a');
+    } else if (skinId === 'pirate') {
+      // tricorn hat with gold trim & skull
+      box(3, 0, 6, 1, '#26305a'); p(1, 0, '#1c2440'); p(10, 0, '#1c2440');
+      box(1, 1, 10, 1, '#1c2440'); box(2, 2, 8, 1, '#ffd23e'); p(4, 2, '#fff2b8'); p(7, 2, '#fff2b8');
+      p(5, 0, '#fff2e0'); p(6, 0, '#fff2e0');
+      // red bandana tail behind
+      const wv = Math.round(Math.sin(tt * 8));
+      p(0, 3, '#c8302a'); p(-1, 4, '#c8302a'); p(-2, 4 + (wv > 0 ? 1 : 0), '#8a1c18'); p(-1, 5 + (wv > 0 ? 1 : 0), '#c8302a');
+      // eyepatch + strap
+      p(3, 4, '#120c1c'); p(5, 4, '#120c1c'); p(6, 4, '#120c1c'); p(8, 4, '#120c1c'); p(6, 4, '#3a2a20');
+      // bushy dark beard
+      box(3, 5, 5, 1, '#4a3424'); box(3, 6, 5, 1, '#3a2818'); p(4, 7, '#4a3424'); p(6, 7, '#4a3424');
+      // epaulettes & gold buttons
+      p(1, 8, '#ffd23e'); p(10, 8, '#ffd23e'); p(4, 9, '#ffd23e'); p(4, 10, '#ffd23e'); p(8, 9, '#ffd23e'); p(8, 10, '#ffd23e');
+      // cutlass on the back
+      box(12, 8, 1, 6, '#e8f0ff'); p(11, 8, '#ffd23e'); p(12, 14, '#8a5a2a'); p(13, 8, '#c8d8f0');
+    } else if (skinId === 'royal') {
+      // golden crown with jewels
+      box(3, -1, 6, 2, '#ffd23e'); p(3, -2, '#ffd23e'); p(5, -2, '#ffe07a'); p(7, -2, '#ffd23e'); p(8, -2, '#c8891a'); p(5, -1, '#fff2b8'); p(3, -1, '#c8891a'); p(8, -1, '#c8891a');
+      box(3, 0, 6, 1, '#ffd23e'); p(4, 0, '#ff4a5a'); p(6, 0, '#4a9aff'); p(8, 0, '#38d888');
+      // royal blue cape fluttering behind
+      const wv = Math.round(Math.sin(tt * 6));
+      box(-2, 8, 2, 5, '#2a5ad8'); p(-1, 8, '#4a7aff'); p(-1, 12, '#16348a'); p(-3, 9 + (wv > 0 ? 1 : 0), '#16348a'); p(-3, 10 + (wv > 0 ? 1 : 0), '#2a5ad8'); p(-2, 12, '#16348a');
+      // bright pauldrons
+      p(0, 8, '#fff2b8'); p(1, 8, '#ffe9a6'); p(0, 9, '#c8891a'); p(10, 8, '#ffe9a6'); p(11, 8, '#fff2b8'); p(11, 9, '#c8891a');
+      // royal greatsword
+      box(12, 3, 1, 10, '#e8f0ff'); p(13, 4, '#ffffff'); p(13, 5, '#c8d8f0'); p(13, 6, '#e8f0ff'); p(13, 7, '#c8d8f0'); p(13, 8, '#e8f0ff'); p(13, 9, '#c8d8f0'); p(13, 10, '#e8f0ff');
+      box(11, 3, 3, 1, '#ffd23e'); box(12, 13, 1, 2, '#8a5a2a');
+      p(13, 2, Math.floor(tt * 4) % 2 === 0 ? '#ffffff' : '#ffe9a6'); p(4, 10, '#fff2b8');
+    } else if (skinId === 'celestial') {
+      // halo ring above the head
+      box(4, -2, 4, 1, '#ffe14a'); p(3, -1, '#fff2b8'); p(8, -1, '#fff2b8'); p(4, -1, '#ffe14a'); p(7, -1, '#ffe14a'); p(5, -2, '#ffffff');
+      // silver feather wings (both sides, gently flapping)
+      const dy = Math.round(Math.sin(tt * 5));
+      p(-1, 5 + dy, '#ffffff'); p(-2, 6 + dy, '#ffffff'); p(-3, 7 + dy, '#ffffff'); p(-3, 8, '#e6f0ff'); p(-3, 9, '#ffffff'); p(-2, 10, '#c8d8ff'); p(-1, 11, '#e6f0ff'); p(-2, 8, '#ffffff'); p(-2, 9, '#ffffff'); p(-1, 8, '#ffffff');
+      p(12, 5 + dy, '#ffffff'); p(13, 6 + dy, '#ffffff'); p(14, 7 + dy, '#ffffff'); p(14, 8, '#e6f0ff'); p(14, 9, '#ffffff'); p(13, 10, '#c8d8ff'); p(12, 11, '#e6f0ff'); p(13, 8, '#ffffff'); p(13, 9, '#ffffff'); p(12, 8, '#ffffff');
+      // twinkling stardust + chest star
+      const tw = Math.floor(tt * 4) % 2 === 0;
+      p(-2, 3, tw ? '#ffffff' : '#ffe14a'); p(14, 3, tw ? '#ffe14a' : '#ffffff'); p(10, 1 + dy, tw ? '#ffe14a' : '#fff2b8'); p(0, 1, tw ? '#fff2b8' : '#ffe14a');
+      p(5, 9, '#ffe14a'); p(6, 10, '#fff2b8'); p(1, 10, '#ffe9a6'); p(10, 10, '#ffe9a6');
+    } else if (skinId === 'dragon') {
+      // cream horns
+      p(2, -1, '#fff2d8'); p(3, -1, '#fff2d8'); p(1, -2, '#d8b890'); p(8, -1, '#fff2d8'); p(9, -1, '#fff2d8'); p(10, -2, '#d8b890');
+      // glowing eyes & fangs
+      p(5, 4, '#ffe14a'); p(6, 4, '#ffe14a'); p(4, 4, '#fff2b8'); p(7, 4, '#fff2b8'); p(4, 6, '#ffffff'); p(7, 6, '#ffffff'); p(5, 5, '#c81c14');
+      // scarlet flame wings
+      const dy = Math.round(Math.sin(tt * 6));
+      p(-1, 5 + dy, '#e8382a'); p(-2, 4 + dy, '#ff9a2a'); p(-2, 5 + dy, '#e8382a'); p(-3, 5 + dy, '#ff9a2a'); p(-2, 6, '#c81c14'); p(-3, 7, '#e8382a'); p(-1, 6, '#ff9a2a'); p(-1, 7, '#c81c14');
+      p(12, 5 + dy, '#e8382a'); p(13, 4 + dy, '#ff9a2a'); p(13, 5 + dy, '#e8382a'); p(14, 5 + dy, '#ff9a2a'); p(13, 6, '#c81c14'); p(14, 7, '#e8382a'); p(12, 6, '#ff9a2a'); p(12, 7, '#c81c14');
+      // orange belly scales
+      p(3, 9, '#ff9a2a'); p(6, 9, '#ff9a2a'); p(4, 10, '#ffb03a'); p(7, 10, '#ff9a2a');
+      // flaming tail behind
+      const fl = Math.floor(tt * 8) % 3;
+      p(-1, 11, '#e8382a'); p(-2, 12, '#e8382a'); p(-3, 12, '#c81c14');
+      p(-3, 13, fl === 0 ? '#ffe14a' : '#ff8a2a'); p(-2, 13, fl === 1 ? '#ffe14a' : '#ff8a2a'); p(-2, 14, fl === 2 ? '#ffe14a' : '#ff5a2a');
+      // ember sparks by the snout
+      p(10, 5 - (fl === 1 ? 1 : 0), fl === 0 ? '#ffe14a' : '#ff8a2a');
+    }
+  }
+
   function drawClimber(ctx, cx, feetScreenY, facing, state, animT, opts) {
     opts = opts || {};
     const frame = getFrame(state, animT);
     if (!frame) return;
     if (opts.blink && Math.floor((opts.blinkT || 0) * 18) % 2 === 0) return;
-    const x0 = Math.round(cx - 6);
-    const y0 = Math.round(feetScreenY) - 16;
+    const s = Math.max(1, Math.round(opts.scale || 1));
+    const pal = SKIN_PAL[opts.skin] || PAL;
+    const x0 = Math.round(cx - 6 * s);
+    const y0 = Math.round(feetScreenY) - 16 * s;
     ctx.save();
     if (facing < 0) {
-      ctx.translate(x0 + 12, 0);
+      ctx.translate(x0 + 12 * s, 0);
       ctx.scale(-1, 1);
       ctx.translate(-x0, 0);
     }
@@ -182,13 +340,75 @@
       for (let c = 0; c < 12; c++) {
         const ch = row[c];
         if (ch === '.' || ch === ' ') continue;
-        const col = PAL[ch];
+        const col = pal[ch];
         if (!col) continue;
         ctx.fillStyle = col;
-        ctx.fillRect(x0 + c, y0 + r, 1, 1);
+        ctx.fillRect(x0 + c * s, y0 + r * s, s, s);
       }
     }
+    drawSkinOverlay(ctx, opts.skin, x0, y0, s, state, animT);
     ctx.restore();
+  }
+
+  /* Fusion (합성) aura: orbiting pixel sparkles that grow with the fusion
+     level (Lv.2: 2 sparkles … Lv.5: 8 sparkles + gold/pink/cyan star bursts).
+     scale=1 in the 480x270 game canvas; larger for shop/inventory previews. */
+  function drawFusionAura(ctx, cx, feetY, level, t, scale) {
+    level = Math.floor(level || 1);
+    if (!(level >= 2)) return;
+    const sc = scale || 1;
+    const tt = t || 0;
+    const X = cx, Y = feetY - 8 * sc;
+    const n = Math.min(8, (level - 1) * 2);
+    const cols = level >= 5 ? ['#ffe14a', '#ff8ad8', '#8affff', '#ffffff', '#8affa0']
+      : (level >= 4 ? ['#ffe14a', '#fff2b8', '#ffb84a'] : (level >= 3 ? ['#8fe8ff', '#ffffff', '#ffe14a'] : ['#ffffff', '#ffe9a6']));
+    const px = Math.max(1, Math.round(sc));
+    ctx.save();
+    if (level >= 4) {
+      ctx.globalAlpha = 0.32 + 0.18 * Math.sin(tt * 4);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + tt * (level >= 5 ? 1.8 : 0.9);
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.fillRect(Math.round(cx + Math.cos(a) * 12 * sc - px / 2), Math.round(feetY + Math.sin(a) * 3.5 * sc), px, px);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + tt * (1.1 + level * 0.22);
+      const rad = (8 + ((i * 5) % 3)) * sc;
+      const sx = Math.round(X + Math.cos(a) * rad);
+      const sy = Math.round(Y + Math.sin(a) * rad * 0.9);
+      const tw = 0.55 + 0.45 * Math.sin(tt * 6 + i * 1.7);
+      ctx.globalAlpha = Math.max(0.2, tw);
+      ctx.fillStyle = cols[i % cols.length];
+      if (level >= 5 && i % 2 === 0) {
+        ctx.fillRect(sx - px, sy, px * 3, px); ctx.fillRect(sx, sy - px, px, px * 3);
+      } else {
+        ctx.fillRect(sx, sy, px, px);
+        if (level >= 4) { ctx.fillRect(sx - px, sy - px, px, px); ctx.fillRect(sx + px, sy + px, px, px); }
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* Draw an animated climber preview into a small shop/inventory canvas. */
+  function drawClimberPreview(canvas, skinId, state, t, level) {
+    if (!canvas) return;
+    const c = canvas.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const W = canvas.width, H = canvas.height;
+    c.clearRect(0, 0, W, H);
+    const s = Math.max(1, Math.floor(Math.min(W / 16, H / 21)));
+    const feetY = H - Math.round((H - 16 * s) / 2) - Math.round(s * 0.5);
+    // little pixel pedestal shadow under the feet
+    c.fillStyle = 'rgba(4, 8, 28, 0.55)';
+    const rx = 5 * s, ry = Math.max(2, Math.round(s * 0.75));
+    for (let dy = -ry; dy <= ry; dy++) {
+      const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))));
+      c.fillRect(Math.round(W / 2 - half), Math.round(feetY + 1 + dy), half * 2 + 1, 1);
+    }
+    drawClimber(c, W / 2, feetY, 1, state || 'idle', t || 0, { skin: skinId || 'classic', scale: s });
+    drawFusionAura(c, W / 2, feetY, level || 1, t || 0, s);
   }
 
   /* =========================================================
@@ -420,6 +640,95 @@
       }
       rect(ctx, bx + 3, by + 1, 7, 1, '#ffffff');
       rect(ctx, bx + w - 12, by + 4, 4, 1, '#ffffff');
+    } else if (kind === 'terracotta') {
+      // Guangzhou CTF: warm terracotta setback ledge with jade glass inlay
+      rect(ctx, bx, by, w, 3, '#ffe2ba');
+      rect(ctx, bx, by + 3, w, 6, '#c86a3a');
+      rect(ctx, bx, by + 9, w, 2, '#7a3418');
+      for (let i = 5; i < w - 4; i += 13) rect(ctx, bx + i, by + 3, 2, 6, '#9a4a24');
+      rect(ctx, bx + 2, by + 5, 5, 2, '#8fe8d8');
+      rect(ctx, bx + w - 9, by + 5, 5, 2, '#8fe8d8');
+      rect(ctx, bx + 2, by + 1, 4, 1, '#fff4e0');
+    } else if (kind === 'decker') {
+      // Guangzhou CTF: high-speed double-deck elevator (upper deck + lower cabin)
+      rect(ctx, bx + Math.floor(w / 2) - 1, by - 12, 2, 12, '#ffd66a');
+      rect(ctx, bx + 4, by - 13, w - 8, 2, '#fff2b0');
+      rect(ctx, bx, by, w, 3, '#fff3cf');
+      rect(ctx, bx, by + 3, w, 8, '#c8562e');
+      rect(ctx, bx + 4, by + 4, w - 8, 5, '#ffe9b0');
+      rect(ctx, bx + Math.floor(w / 2) - 1, by + 4, 2, 5, '#c8562e');
+      rect(ctx, bx + 2, by + 11, w - 4, 3, '#8a3418');
+      rect(ctx, bx + 4, by + 14, w - 8, 5, '#d86a3a');
+      rect(ctx, bx + 6, by + 15, w - 12, 2, '#ffe9b0');
+      rect(ctx, bx + 2, by + 1, 4, 1, '#ffffff');
+      rect(ctx, bx + w - 7, by + 1, 4, 1, '#ffffff');
+      const up = Math.floor((t || 0) * 5 + p.id) % 2 === 0;
+      rect(ctx, bx + Math.floor(w / 2) - 1, by + 6, 2, 1, up ? '#ff5a6a' : '#38d888');
+    } else if (kind === 'octa') {
+      // One WTC: octagonal chamfered glass prism ledge
+      const slip = !!p.slippery;
+      ctx.fillStyle = slip ? 'rgba(214, 238, 255, 0.95)' : 'rgba(150, 200, 246, 0.94)';
+      ctx.fillRect(bx, by, w, 8);
+      rect(ctx, bx, by, w, 2, '#f6fbff');
+      rect(ctx, bx, by + 6, w, 2, slip ? '#8fb8e8' : '#3a6ab0');
+      rect(ctx, bx, by + 8, w, 1, '#162a56');
+      rect(ctx, bx, by + 1, 3, 5, '#c8dcf8');
+      rect(ctx, bx + w - 3, by + 1, 3, 5, '#7fa4d8');
+      for (let i = 8; i < w - 5; i += 12) {
+        rect(ctx, bx + i, by + 2, 1, 5, '#5f8ac8');
+        rect(ctx, bx + i + 4, by + 2, 5, 5, 'rgba(255,255,255,0.35)');
+      }
+      rect(ctx, bx + 4, by + 2, 7, 1, '#ffffff');
+      if (slip) {
+        const tw = (Math.sin(t * 4 + p.id) > 0.2);
+        rect(ctx, bx + 6, by - 3, 1, 1, '#ffffff');
+        rect(ctx, bx + w - 8, by - 2, 1, 1, tw ? '#ffffff' : '#cfe8ff');
+      }
+      if (p.move) rect(ctx, bx + Math.floor(w / 2) - 1, by - 8, 2, 8, '#8fb8e8');
+    } else if (kind === 'mega' || kind === 'megacrumble') {
+      // Ping An IFC: brushed stainless mega-column ledge (megacrumble = collapsing)
+      const cracked = kind === 'megacrumble';
+      rect(ctx, bx, by, w, 3, cracked ? '#f4f8ff' : '#ffffff');
+      rect(ctx, bx, by + 3, w, 7, cracked ? '#a8b4c8' : '#c8d2e4');
+      rect(ctx, bx, by + 10, w, 2, '#5a6884');
+      for (let i = 4; i < w - 3; i += 9) rect(ctx, bx + i, by + 3, 1, 7, '#e8eef8');
+      rect(ctx, bx + 2, by + 5, w - 4, 1, '#eef4ff');
+      if (cracked) {
+        const c = p.shakeT > 0;
+        for (let i = 7; i < w - 4; i += 11) {
+          rect(ctx, bx + i, by + 3, 1, 4, '#3e4c68');
+          rect(ctx, bx + i + 1, by + 6, 1, 3, '#3e4c68');
+          rect(ctx, bx + i + 2, by + 4, 1, 2, '#3e4c68');
+        }
+        rect(ctx, bx + 3, by + 7, 2, 2, '#ff9a4a');
+        rect(ctx, bx + w - 5, by + 7, 2, 2, '#ff9a4a');
+        if (c) {
+          rect(ctx, bx + 2, by - 2, 2, 2, '#ffe9a6');
+          rect(ctx, bx + w - 6, by - 3, 2, 2, '#ffe9a6');
+        }
+      } else {
+        const lit = Math.floor((t || 0) * 2 + p.id) % 3 === 0;
+        rect(ctx, bx + 4, by + 9, 2, 2, lit ? '#8fd8ff' : '#4a7aa8');
+        rect(ctx, bx + w - 6, by + 9, 2, 2, '#ffd66a');
+      }
+    } else if (kind === 'diamond') {
+      // Merdeka 118: asymmetric diamond-facet crystal ledge
+      const slip = !!p.slippery;
+      rect(ctx, bx, by, w, 3, slip ? '#e8fbff' : '#d8eef8');
+      rect(ctx, bx, by + 3, w, 7, slip ? '#4a9ab8' : '#1e6a8a');
+      rect(ctx, bx, by + 10, w, 2, '#0e3a52');
+      for (let i = 0; i < w; i += 10) {
+        rect(ctx, bx + i, by + 4, 5, 5, '#7fe0e8');
+        rect(ctx, bx + i + 5, by + 4, 5, 5, '#1a5878');
+        px(ctx, bx + i + 2, by + 5, '#ffffff');
+      }
+      rect(ctx, bx + 2, by + 1, 5, 1, '#ffffff');
+      rect(ctx, bx + w - 10, by + 2, 6, 1, '#9ff0f8');
+      if (slip) {
+        const tw = (Math.sin(t * 4 + p.id) > 0.2);
+        rect(ctx, bx + 6, by - 3, 1, 1, '#ffffff');
+        rect(ctx, bx + w - 8, by - 2, 1, 1, tw ? '#ffffff' : '#9ff0f8');
+      }
     } else {
       // fallback (unknown kind): plain plank
       rect(ctx, bx, by, w, 3, '#f4f0e4');
@@ -556,7 +865,11 @@
     taipei: makeStars(55, 84, 0, 190),
     makkah: makeStars(66, 80, 0, 180),
     shanghai: makeStars(77, 78, 0, 190),
-    burj: makeStars(88, 190, 0, 270)
+    burj: makeStars(88, 190, 0, 270),
+    guangzhou: makeStars(99, 84, 0, 190),
+    onewtc: makeStars(110, 82, 0, 200),
+    pingan: makeStars(121, 84, 0, 200),
+    merdeka: makeStars(132, 92, 0, 200)
   };
   function drawStars(ctx, list, t, maxY) {
     for (let i = 0; i < list.length; i++) {
@@ -625,7 +938,11 @@
     taipei: buildSkyline(505, 26, { minH: 24, maxH: 98 }),
     makkah: buildSkyline(606, 22, { minH: 16, maxH: 52 }),
     shanghai: buildSkyline(707, 28, { minH: 28, maxH: 120 }),
-    burj: buildSkyline(808, 30, { minH: 28, maxH: 112 })
+    burj: buildSkyline(808, 30, { minH: 28, maxH: 112 }),
+    guangzhou: buildSkyline(919, 28, { minH: 26, maxH: 108 }),
+    onewtc: buildSkyline(1020, 30, { minH: 28, maxH: 118 }),
+    pingan: buildSkyline(1121, 30, { minH: 28, maxH: 116 }),
+    merdeka: buildSkyline(1222, 28, { minH: 24, maxH: 106 })
   };
 
   function drawSkyline(ctx, list, cam, cfg) {
@@ -1799,16 +2116,438 @@
     }
   }
 
+  /* ---------- STAGE 5 — Guangzhou CTF Finance Centre ---------- */
+  function backdropGuangzhou(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#080b28', '#0d123f', '#141b58', '#1c2872', '#263a8a', '#3a3a86', '#6a3a74', '#a24a66'], dim);
+    drawStars(ctx, STARS.guangzhou, t, 190);
+    drawMoon(ctx, 400, 40, 13, '#fff0c8', '#141b58', false);
+    drawSkyline(ctx, SKYLINES.guangzhou, cam, {
+      p: 0.3, col: '#131c4e', roofCol: '#22306a', litChance: 0.48,
+      winWarm: '#ffd98a', winCool: '#7fe0ff', t: t, neon: true, beacon: true
+    });
+    // Pearl River (Zhujiang) reflection band
+    const ry = VH + cam * 0.3;
+    if (ry < VH + 40) {
+      rect(ctx, 0, ry - 16, VW, 38, '#0a1a48');
+      for (let i = 0; i < 28; i++) {
+        const yy = ry - 14 + (i % 6) * 4;
+        const xx = ((i * 53 + t * 10) % (VW + 40)) - 20;
+        rect(ctx, xx, yy, 12 + (i % 3) * 5, 1, i % 3 === 0 ? '#ffb066' : (i % 3 === 1 ? '#7fe0ff' : '#ffd98a'));
+      }
+    }
+    // Canton Tower ("small waist") + Zhujiang New Town landmark
+    const lb = VH + cam * 0.34;
+    if (lb > -230 && lb < VH + 40) {
+      const ox = 70, th = 168;
+      for (let i = 0; i < th; i += 2) {
+        const u = i / th;
+        const ww = 10 + Math.pow(Math.abs(u - 0.52) / 0.52, 0.9) * 12 - u * 2;
+        const col = i % 8 < 4 ? '#c85a8a' : (i % 8 < 6 ? '#8a3a7a' : '#5a2a6a');
+        rect(ctx, ox - ww, lb - i - 2, 4, 2, col);
+        rect(ctx, ox + ww - 4, lb - i - 2, 4, 2, col);
+        if (i % 6 === 0) rect(ctx, ox - ww, lb - i - 2, ww * 2, 1, 'rgba(255, 140, 190, 0.35)');
+      }
+      rect(ctx, ox - 1, lb - th - 26, 2, 26, '#9a5a9a');
+      disc(ctx, ox, lb - th - 28, 2, Math.floor(t * 2) % 2 ? '#ff8ad0' : '#7a3a7a');
+      const sx = 404;
+      rect(ctx, sx - 12, lb - 150, 26, 150, '#12265a');
+      rect(ctx, sx - 10, lb - 150, 8, 150, '#1c3c7a');
+      rect(ctx, sx - 2, lb - 160, 6, 12, '#2a4a8a');
+      for (let r = 0; r < 14; r++) {
+        if (hash2(r, 7) > 0.34) rect(ctx, sx - 9 + ((r * 5) % 14), lb - 140 + r * 9, 3, 3, r % 2 ? '#ffd98a' : '#7fe0ff');
+      }
+      rect(ctx, sx - 1, lb - 176, 2, 18, '#8a9ad8');
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+    // terraced setback tower: 5 stacked blocks with terracotta fins + jade glass
+    const blocks = [[0, 400, 120], [400, 760, 98], [760, 1080, 78], [1080, 1360, 60], [1360, 1700, 42]];
+    if (vis(0, 1830)) {
+      const a0 = Math.max(0, Math.floor((cam - 22) / 2) * 2), a1 = Math.min(1700, cam + VH + 22);
+      for (let a = a0; a <= a1; a += 2) {
+        let hw = 10;
+        for (let b = 0; b < blocks.length; b++) if (a >= blocks[b][0] && a < blocks[b][1]) { hw = blocks[b][2] / 2 + (blocks[b][1] - a) * 0.012; }
+        rect(ctx, cx - hw, SY(a), hw * 2, 2, '#2a2a4a');
+        rect(ctx, cx + hw * 0.25, SY(a), hw * 0.75, 2, '#1a1a36');
+        for (let f = -2; f <= 2; f++) {
+          const fx = cx + f * (hw * 0.36) - 1;
+          rect(ctx, fx, SY(a), 2, 2, (Math.floor(a / 6) + f) % 3 === 0 ? '#d87a48' : '#a8502c');
+        }
+        rect(ctx, cx - hw, SY(a), 2, 2, '#ffe2ba');
+        rect(ctx, cx + hw - 2, SY(a), 2, 2, '#8fe8d8');
+        const row = Math.floor(a / 6);
+        for (let c = 0; c < 4; c++) {
+          const v = hash2(row * 13 + 3, c * 29 + 5);
+          if (v < 0.3) {
+            const wx = cx - hw + 4 + (hw * 2 - 8) * (c / 4);
+            rect(ctx, wx, SY(a), Math.max(1, (hw * 2 - 8) / 4 - 1), 2, v < 0.12 ? '#ffe9a6' : '#8fe8d8');
+          }
+        }
+      }
+      const setYs = [400, 760, 1080, 1360];
+      for (let i = 0; i < setYs.length; i++) {
+        const la = setYs[i];
+        if (!vis(la - 8, la + 10)) continue;
+        let hw = 30;
+        for (let b = 0; b < blocks.length; b++) if (la >= blocks[b][0] && la < blocks[b][1]) hw = blocks[b][2] / 2;
+        rect(ctx, cx - hw, SY(la), hw * 2, 4, '#ffe2ba');
+        rect(ctx, cx - hw + 3, SY(la) + 4, hw * 2 - 6, 2, '#c86a3a');
+        rect(ctx, cx - hw - 6, SY(la) - 4, 6, 8, '#2e8a6a');
+        rect(ctx, cx + hw, SY(la) - 4, 6, 8, '#2e8a6a');
+        rect(ctx, cx - hw, SY(la), hw * 2, 1, '#fff6e6');
+      }
+      if (vis(1680, 1830)) {
+        rect(ctx, cx - 20, SY(1700), 40, 4, '#ffd66a');
+        rect(ctx, cx - 12, SY(1712), 24, 8, '#2a2a4a');
+        rect(ctx, cx - 16, SY(1724), 32, 4, '#ffe2ba');
+        rect(ctx, cx - 1, SY(1768), 2, 40, '#ffd66a');
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.1);
+        disc(ctx, cx, SY(1772), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5a5a' : '#8a2a2a');
+      }
+    }
+    const wisps = [[30, 380, 3, 1.2], [300, 820, 4, 1.3], [60, 1300, 3, 1.2]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.35;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#3a4a88', '#1e2a60');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- STAGE 6 — One World Trade Center ---------- */
+  function backdropOneWtc(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#060a26', '#0b123e', '#111b58', '#192868', '#22377c', '#2e4a8c', '#48629c'], dim);
+    drawStars(ctx, STARS.onewtc, t, 200);
+    drawMoon(ctx, 82, 44, 14, '#f4f8ff', '#111b58', false);
+    drawSkyline(ctx, SKYLINES.onewtc, cam, {
+      p: 0.3, col: '#111a48', roofCol: '#1e2c6a', litChance: 0.5,
+      winWarm: '#ffd98a', winCool: '#8fd8ff', t: t, beacon: true
+    });
+    // Hudson River shimmer
+    const ry = VH + cam * 0.3;
+    if (ry < VH + 40) {
+      rect(ctx, 0, ry - 16, VW, 40, '#0a1a44');
+      for (let i = 0; i < 34; i++) {
+        const yy = ry - 14 + (i % 7) * 4;
+        const xx = ((i * 41 + t * 9) % (VW + 50)) - 25;
+        rect(ctx, xx, yy, 14 + (i % 4) * 4, 1, i % 3 === 0 ? '#ffd98a' : (i % 3 === 1 ? '#8fd8ff' : '#b8c8f0'));
+      }
+    }
+    // Manhattan landmarks: bridge (left) + Empire State silhouette (right)
+    const lb = VH + cam * 0.34;
+    if (lb > -250 && lb < VH + 44) {
+      rect(ctx, 8, lb - 34, 84, 3, '#2a3a72');
+      for (let i = 0; i < 5; i++) rect(ctx, 16 + i * 16, lb - 32 + (i % 2) * 3, 2, 32, '#2a3a72');
+      rect(ctx, 26, lb - 62, 4, 62, '#3a4c8a');
+      rect(ctx, 68, lb - 62, 4, 62, '#3a4c8a');
+      for (let i = 0; i < 4; i++) rect(ctx, 30 + i * 9, lb - 58, 2, 4, '#8fd8ff');
+      const ex = 416;
+      rect(ctx, ex - 14, lb - 92, 28, 92, '#16265a');
+      rect(ctx, ex - 9, lb - 128, 18, 36, '#1c3068');
+      rect(ctx, ex - 5, lb - 148, 10, 22, '#243a78');
+      rect(ctx, ex - 1, lb - 172, 2, 26, '#a8b8e8');
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 4; c++) {
+        if (hash2(r * 3 + c, 11) > 0.5) rect(ctx, ex - 11 + c * 6, lb - 86 + r * 8, 3, 3, c % 2 ? '#ffd98a' : '#8fd8ff');
+      }
+      rect(ctx, 40, lb - 26, 6, 26, '#1a4a5a');
+      rect(ctx, 42, lb - 38, 3, 12, '#3aa890');
+      disc(ctx, 43, lb - 40, 3, '#7fe8d0');
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+    // octagonal tapered glass prism
+    if (vis(0, 1900)) {
+      const half = function (alt) {
+        const u = Math.max(0, Math.min(1, alt / 1760));
+        let hw = 104 * Math.pow(1 - u, 1.35) + 15;
+        if (alt < 70) hw = 104 - (70 - alt) * 0.15;
+        return hw;
+      };
+      const a0 = Math.max(0, Math.floor((cam - 22) / 2) * 2), a1 = Math.min(1760, cam + VH + 22);
+      for (let a = a0; a <= a1; a += 2) {
+        const hw = half(a);
+        rect(ctx, cx - hw, SY(a), hw * 2, 2, '#16305e');
+        rect(ctx, cx - hw, SY(a), hw * 0.52, 2, '#3a66a8');
+        rect(ctx, cx + hw * 0.24, SY(a), hw * 0.76, 2, '#0d2148');
+        rect(ctx, cx - hw, SY(a), Math.max(1, hw * 0.16), 2, '#9fd8ff');
+        rect(ctx, cx + hw - Math.max(1, hw * 0.16), SY(a), Math.max(1, hw * 0.16), 2, '#5a8cc8');
+        const row = Math.floor(a / 5);
+        for (let c = 0; c < 5; c++) {
+          const v = hash2(row * 19 + 7, c * 31 + 3);
+          if (v < 0.26) {
+            const wx = cx - hw * 0.72 + (hw * 1.44) * (c / 5);
+            rect(ctx, wx, SY(a), Math.max(1, (hw * 1.44) / 5 - 1), 2, v < 0.1 ? '#ffe9a6' : '#9fdcff');
+          }
+        }
+        if ((a >> 1) % 12 === 0) rect(ctx, cx - hw, SY(a), hw * 2, 1, '#4a7ab8');
+      }
+      if (vis(0, 120)) {
+        for (let a = 0; a <= 70; a += 2) {
+          const w = 176 - a * 0.55;
+          rect(ctx, cx - w / 2, SY(a), w, 2, '#16264e');
+          rect(ctx, cx + w * 0.2, SY(a), w * 0.3, 2, '#0e1a3a');
+        }
+        for (let i = -5; i <= 5; i++) rect(ctx, cx + i * 13 - 3, SY(26), 6, 10, i % 2 ? '#ffe9a6' : '#8fe0ff');
+      }
+      if (vis(1340, 1380)) {
+        rect(ctx, cx - half(1362) - 6, SY(1362), (half(1362) + 6) * 2, 4, '#d8f2ff');
+        rect(ctx, cx - half(1362) - 3, SY(1366), (half(1362) + 3) * 2, 2, '#3f78c0');
+        rect(ctx, cx - half(1362) - 8, SY(1362), 4, 4, '#ffd66a');
+        rect(ctx, cx + half(1362) + 4, SY(1362), 4, 4, '#ffd66a');
+      }
+      if (vis(1740, 1935)) {
+        rect(ctx, cx - half(1760) - 3, SY(1764), (half(1760) + 3) * 2, 4, '#d8f2ff');
+        rect(ctx, cx - 5, SY(1790), 10, 26, '#c8d8f0');
+        for (let a = 1790; a <= 1906; a += 2) {
+          const w = 4 - (a - 1790) / 116 * 2.6;
+          rect(ctx, cx - w / 2, SY(a), Math.max(1, w), 2, a % 14 < 7 ? '#e8f0fc' : '#a8c8e8');
+        }
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.0);
+        disc(ctx, cx, SY(1912), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5a5a' : '#8a2a2a');
+      }
+    }
+    const wisps = [[20, 560, 8, 1.2], [310, 900, 9, 1.3], [70, 1420, 8, 1.2], [260, 1680, 9, 1.1]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.34;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#8fb0e8', '#3a5890');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- STAGE 8 — Ping An Finance Centre ---------- */
+  function backdropPingan(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#060a26', '#0a103c', '#101a54', '#172666', '#1f367c', '#2c4a8e', '#43629c'], dim);
+    drawStars(ctx, STARS.pingan, t, 200);
+    drawMoon(ctx, 392, 42, 14, '#f2f6ff', '#101a54', false);
+    drawSkyline(ctx, SKYLINES.pingan, cam, {
+      p: 0.3, col: '#0f1a4a', roofCol: '#1c2c68', litChance: 0.5,
+      winWarm: '#ffd98a', winCool: '#7fe0ff', t: t, neon: true, beacon: true
+    });
+    const ry = VH + cam * 0.3;
+    if (ry < VH + 40) {
+      rect(ctx, 0, ry - 14, VW, 38, '#0a1a46');
+      for (let i = 0; i < 26; i++) {
+        const yy = ry - 12 + (i % 6) * 4;
+        const xx = ((i * 49 + t * 9) % (VW + 40)) - 20;
+        rect(ctx, xx, yy, 12 + (i % 3) * 5, 1, i % 3 === 0 ? '#7fe0ff' : (i % 3 === 1 ? '#ffd98a' : '#8affd0'));
+      }
+    }
+    // Shenzhen landmarks (left Diwang-like spire, right KK100-like tower)
+    const lb = VH + cam * 0.34;
+    if (lb > -230 && lb < VH + 44) {
+      const dx = 62;
+      rect(ctx, dx - 11, lb - 118, 22, 118, '#12285c');
+      rect(ctx, dx - 11, lb - 118, 8, 118, '#1c3a78');
+      disc(ctx, dx, lb - 124, 8, '#2a4a8a');
+      rect(ctx, dx - 1, lb - 162, 2, 34, '#8fa8e0');
+      rect(ctx, dx - 5, lb - 44, 10, 3, '#ffd66a');
+      const kx = 414;
+      rect(ctx, kx - 13, lb - 140, 26, 140, '#132b60');
+      rect(ctx, kx - 13, lb - 140, 9, 140, '#1e427e');
+      rect(ctx, kx - 2, lb - 164, 4, 26, '#3a5a98');
+      for (let r = 0; r < 14; r++) {
+        for (let c = 0; c < 3; c++) if (hash2(r * 7 + c, 17) > 0.48) rect(ctx, kx - 10 + c * 8, lb - 132 + r * 9, 4, 3, c === 1 ? '#ffd98a' : '#7fe0ff');
+      }
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+    // 8 stainless mega columns running the full height + V-shaped pyramid crown
+    if (vis(0, 2050)) {
+      const half = function (alt) {
+        const u = Math.max(0, Math.min(1, alt / 1800));
+        return 88 - 24 * Math.pow(u, 1.15);
+      };
+      const a0 = Math.max(0, Math.floor((cam - 22) / 2) * 2), a1 = Math.min(1800, cam + VH + 22);
+      for (let a = a0; a <= a1; a += 2) {
+        const hw = half(a);
+        rect(ctx, cx - hw, SY(a), hw * 2, 2, '#13284f');
+        rect(ctx, cx + hw * 0.3, SY(a), hw * 0.7, 2, '#0c1c3c');
+        for (let k = 0; k < 4; k++) {
+          const fx = cx - hw + hw * 2 * (0.06 + 0.88 * (k / 3)) - 2;
+          rect(ctx, fx, SY(a), 4, 2, (Math.floor(a / 8) + k) % 2 === 0 ? '#e8f0fc' : '#b8c8e4');
+          rect(ctx, fx, SY(a), 1, 2, '#ffffff');
+        }
+        rect(ctx, cx - hw, SY(a), 2, 2, '#d8e4f8');
+        rect(ctx, cx + hw - 2, SY(a), 2, 2, '#9fb4d8');
+        const row = Math.floor(a / 5);
+        for (let c = 0; c < 6; c++) {
+          const v = hash2(row * 23 + 9, c * 17 + 1);
+          if (v < 0.24) {
+            const wx = cx - hw + 6 + (hw * 2 - 12) * (c / 6);
+            rect(ctx, wx, SY(a), Math.max(1, (hw * 2 - 12) / 6 - 2), 2, v < 0.09 ? '#ffe9a6' : '#7fd0f8');
+          }
+        }
+      }
+      if (vis(1770, 1875)) {
+        for (let i = 0; i < 40; i++) {
+          const yy = 1800 + i * 1.2;
+          const hw = 64 - i * 1.5;
+          rect(ctx, cx - hw, SY(yy), hw * 2, 2, i % 4 < 2 ? '#c8d8f0' : '#9fb4d8');
+          rect(ctx, cx - hw * 0.5, SY(yy), hw, 2, '#e8f0fc');
+        }
+        for (let i = 0; i < 24; i++) {
+          const hw = i * 1.3;
+          rect(ctx, cx - hw, SY(1802 + i * 1.1), hw * 2, 2, '#13284f');
+        }
+        rect(ctx, cx - 1, SY(1872), 2, 22, '#ffd66a');
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.2);
+        disc(ctx, cx, SY(1876), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5a5a' : '#8a2a2a');
+      }
+    }
+    const wisps = [[20, 500, 5, 1.2], [310, 950, 6, 1.3], [60, 1450, 5, 1.2], [280, 1720, 6, 1.1]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.3;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#7f9ed8', '#344c84');
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- STAGE 11 — Merdeka 118 ---------- */
+  function backdropMerdeka(ctx, cam, t, dim) {
+    bandedSky(ctx, ['#0a0a2c', '#101040', '#181a58', '#20276e', '#293682', '#3a468e', '#5a5290'], dim);
+    drawStars(ctx, STARS.merdeka, t, 200);
+    drawMoon(ctx, 398, 40, 14, '#fff2cc', '#181a58', true);
+    drawSkyline(ctx, SKYLINES.merdeka, cam, {
+      p: 0.3, col: '#131a4c', roofCol: '#22306a', litChance: 0.47,
+      winWarm: '#ffd98a', winCool: '#9fffe8', t: t, neon: true, beacon: true
+    });
+    const ry = VH + cam * 0.3;
+    if (ry < VH + 40) {
+      rect(ctx, 0, ry - 12, VW, 34, '#0e1a4a');
+      for (let i = 0; i < 22; i++) {
+        const yy = ry - 10 + (i % 5) * 4;
+        const xx = ((i * 51 + t * 7) % (VW + 40)) - 20;
+        rect(ctx, xx, yy, 12 + (i % 3) * 5, 1, i % 3 === 0 ? '#9fffe8' : (i % 3 === 1 ? '#ffd98a' : '#ff9ac8'));
+      }
+    }
+    // Kuala Lumpur landmarks: Petronas twin towers (left) + KL Tower (right)
+    const lb = VH + cam * 0.34;
+    if (lb > -260 && lb < VH + 44) {
+      for (let s = 0; s < 2; s++) {
+        const tx = 48 + s * 30;
+        rect(ctx, tx - 8, lb - 120, 16, 120, '#16305e');
+        rect(ctx, tx - 8, lb - 120, 5, 120, '#254a82');
+        for (let i = 0; i < 14; i += 2) {
+          const w = Math.max(2, 8 - i * 0.5);
+          rect(ctx, tx - w / 2, lb - 122 - i - 2, w, 2, '#d8e8ff');
+        }
+        rect(ctx, tx - 1, lb - 156, 2, 26, '#c8d8f0');
+        if (s === 0) rect(ctx, tx + 8, lb - 58, 30, 3, '#8fb8e8');
+        for (let r = 0; r < 12; r++) if (hash2(r + s * 5, 3) > 0.45) rect(ctx, tx - 5, lb - 112 + r * 9, 3, 3, r % 2 ? '#ffd98a' : '#9fffe8');
+      }
+      const kx = 428;
+      rect(ctx, kx - 6, lb - 82, 12, 82, '#1c3a6a');
+      rect(ctx, kx - 3, lb - 110, 6, 30, '#2a4e86');
+      disc(ctx, kx, lb - 116, 12, '#ffd98a');
+      disc(ctx, kx - 3, lb - 119, 6, '#fff2b8');
+      rect(ctx, kx - 1, lb - 144, 2, 22, '#c8d8f0');
+      disc(ctx, kx, lb - 146, 2, Math.floor(t * 2) % 2 ? '#ff5a6a' : '#8a2a3a');
+    }
+
+    const SY = function (alt) { return VH - (alt - cam); };
+    const cx = 240;
+    const vis = function (y0, y1) { return !(y1 < cam - 26 || y0 > cam + VH + 26); };
+    // asymmetric diamond-faceted prism + super-tall pointed spire (up to ~2340)
+    if (vis(0, 2370)) {
+      const half = function (alt) {
+        const u = Math.max(0, Math.min(1, alt / 2020));
+        return 86 * Math.pow(1 - u, 1.28) + 10;
+      };
+      const a0 = Math.max(0, Math.floor((cam - 22) / 2) * 2), a1 = Math.min(2020, cam + VH + 22);
+      for (let a = a0; a <= a1; a += 2) {
+        const hw = half(a);
+        rect(ctx, cx - hw, SY(a), hw * 2, 2, '#13294e');
+        const sh = Math.floor(a / 5);
+        for (let c = 0; c < 6; c++) {
+          const x0 = cx - hw + (hw * 2) * (c / 6);
+          const facetW = (hw * 2) / 6;
+          const tone = ((c + sh) % 3 === 0) ? '#2a4e82' : (((c + sh) % 3 === 1) ? '#1a3666' : '#0e2148');
+          const slant = ((a / 46 + c * 0.5) % 1) * facetW;
+          rect(ctx, x0, SY(a), Math.max(1, facetW - 1), 2, tone);
+          rect(ctx, x0 + slant, SY(a), 2, 2, '#7fe0e8');
+        }
+        rect(ctx, cx - hw, SY(a), Math.max(1, hw * 0.12), 2, '#c8f4f8');
+        rect(ctx, cx + hw - Math.max(1, hw * 0.1), SY(a), Math.max(1, hw * 0.1), 2, '#3a7a9a');
+        const row = Math.floor(a / 6);
+        for (let c = 0; c < 5; c++) {
+          const v = hash2(row * 17 + 11, c * 23 + 5);
+          if (v < 0.25) {
+            const wx = cx - hw * 0.7 + hw * 1.4 * (c / 5);
+            rect(ctx, wx, SY(a), Math.max(1, hw * 1.4 / 5 - 1), 2, v < 0.1 ? '#fff2b8' : '#9fffe8');
+          }
+        }
+        if ((a >> 1) % 14 === 0) rect(ctx, cx - hw, SY(a), hw * 2, 1, '#4a8aa8');
+      }
+      if (vis(0, 110)) {
+        for (let a = 0; a <= 60; a += 2) {
+          const w = 190 - a * 0.9;
+          rect(ctx, cx - w / 2, SY(a), w, 2, '#152a50');
+          rect(ctx, cx + w * 0.22, SY(a), w * 0.3, 2, '#0c1a3a');
+        }
+        for (let i = -6; i <= 6; i++) rect(ctx, cx + i * 13 - 3, SY(24), 6, 10, i % 2 ? '#9fffe8' : '#ffd98a');
+      }
+      if (vis(2000, 2370)) {
+        rect(ctx, cx - 14, SY(2024), 28, 4, '#ffd66a');
+        rect(ctx, cx - 9, SY(2036), 18, 12, '#1a3666');
+        rect(ctx, cx - 6, SY(2048), 12, 6, '#c8f4f8');
+        for (let a = 2048; a <= 2332; a += 2) {
+          const w = 5.5 - (a - 2048) / 284 * 4.2;
+          rect(ctx, cx - w / 2, SY(a), Math.max(1, w), 2, a % 16 < 8 ? '#e8f8ff' : '#9fc8e0');
+          px(ctx, cx - w / 2 - 1, SY(a), '#7fe0e8');
+          px(ctx, cx + w / 2 + 1, SY(a), '#7fe0e8');
+        }
+        const bl = 0.5 + 0.5 * Math.sin(t * 3.4);
+        disc(ctx, cx, SY(2338), Math.round(2 + bl * 3), bl > 0.4 ? '#ff5a6a' : '#8a2a3a');
+        if (bl > 0.6) { rect(ctx, cx - 8, SY(2338), 2, 2, '#ffffff'); rect(ctx, cx + 8, SY(2334), 2, 2, '#ffffff'); }
+      }
+    }
+    const wisps = [[20, 520, 4, 1.2], [300, 1050, 5, 1.3], [70, 1500, 4, 1.2], [280, 1850, 5, 1.1]];
+    for (let i = 0; i < wisps.length; i++) {
+      const c = wisps[i];
+      if (c[1] < cam - 30 || c[1] > cam + VH + 30) continue;
+      const sx = ((c[0] + t * c[2]) % (VW + 180)) - 90;
+      ctx.globalAlpha = 0.3;
+      drawCloud(ctx, sx, VH - (c[1] - cam), c[3], '#6f5fa8', '#3a2f70');
+      ctx.globalAlpha = 1;
+    }
+    for (let i = 0; i < 14; i++) {
+      const fx = (i * 37 + 13) % VW;
+      const fy = ((i * 71 + 30) % 260) + Math.round(Math.sin(t * 1.4 + i) * 4);
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.2 + i * 1.7));
+      ctx.globalAlpha = tw * 0.8;
+      px(ctx, fx, fy, i % 2 ? '#9fffe8' : '#ffe9a6');
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawBackdrop(ctx, stage, camBottom, t) {
     const prog = stage.heightPx ? Math.max(0, Math.min(1, camBottom / stage.heightPx)) : 0;
     const dim = Math.max(0, (prog - 0.22) / 0.78);
     if (stage.id === 'namsan') backdropNamsan(ctx, camBottom, t, dim);
     else if (stage.id === 'eiffel') backdropEiffel(ctx, camBottom, t, dim);
     else if (stage.id === 'tokyo') backdropTokyo(ctx, camBottom, t, dim);
+    else if (stage.id === 'guangzhou') backdropGuangzhou(ctx, camBottom, t, dim);
+    else if (stage.id === 'onewtc') backdropOneWtc(ctx, camBottom, t, dim);
     else if (stage.id === 'lotte') backdropLotte(ctx, camBottom, t, dim);
+    else if (stage.id === 'pingan') backdropPingan(ctx, camBottom, t, dim);
     else if (stage.id === 'taipei') backdropTaipei(ctx, camBottom, t, dim);
     else if (stage.id === 'makkah') backdropMakkah(ctx, camBottom, t, dim);
     else if (stage.id === 'shanghai') backdropShanghai(ctx, camBottom, t, dim);
+    else if (stage.id === 'merdeka') backdropMerdeka(ctx, camBottom, t, dim);
     else if (stage.id === 'burj') backdropBurj(ctx, camBottom, t, dim);
     else bandedSky(ctx, ['#0b1030', '#14205a', '#1e3480', '#2a4aa0'], dim);
   }
@@ -1847,11 +2586,11 @@
         }
       }
     }
-    // eight towers silhouette showcase — in real height order
+    // twelve towers silhouette showcase — in real height order
     const showcase = [
-      ['namsan', 52, 92], ['eiffel', 104, 118], ['tokyo', 154, 126],
-      ['taipei', 204, 152], ['lotte', 252, 176], ['makkah', 302, 190],
-      ['shanghai', 352, 204], ['burj', 414, 232]
+      ['namsan', 30, 66], ['eiffel', 68, 80], ['tokyo', 106, 86], ['taipei', 144, 100],
+      ['guangzhou', 182, 108], ['onewtc', 220, 114], ['lotte', 258, 122], ['pingan', 296, 130],
+      ['makkah', 334, 134], ['shanghai', 372, 144], ['merdeka', 410, 156], ['burj', 448, 180]
     ];
     for (let i = 0; i < showcase.length; i++) {
       drawMiniTower(ctx, showcase[i][0], showcase[i][1], gy, showcase[i][2], t);
@@ -2036,6 +2775,84 @@
       }
       rect(ctx, cx - 1, baseY - h * 1.01, 2, h * 0.11, '#dfe8f6');
       rect(ctx, cx - 1, baseY - h * 1.04, 2, 3, ((Math.sin(t * 3) + 1) / 2 > 0.4) ? '#ff5a4a' : '#8a2a22');
+    } else if (id === 'guangzhou') {
+      // terraced setback supertall (terracotta fins + jade glass)
+      const segs = [[0.0, 0.28, 1.0], [0.28, 0.5, 0.8], [0.5, 0.72, 0.62], [0.72, 0.92, 0.44]];
+      for (let si = 0; si < segs.length; si++) {
+        const y0 = segs[si][0] * h * 0.9, y1 = segs[si][1] * h * 0.9;
+        const ww = Math.max(2, h * 0.075 * segs[si][2]);
+        rect(ctx, cx - ww, baseY - y1, ww * 2, y1 - y0, '#b8582e');
+        rect(ctx, cx - ww, baseY - y1, ww * 0.7, y1 - y0, '#e07a48');
+        rect(ctx, cx + ww * 0.45, baseY - y1, ww * 0.55, y1 - y0, '#8a3a1e');
+        for (let i = 4; i < y1 - y0; i += 8) {
+          const v = hash2(Math.round(i + si * 31), 5);
+          if (v < 0.5) rect(ctx, cx - ww * 0.55, baseY - y1 + i, ww * 1.1, 2, v < 0.22 ? '#ffd98a' : '#8fe8d8');
+        }
+        rect(ctx, cx - ww - 2, baseY - y1 - 2, ww * 2 + 4, 2, '#ffe2ba');
+      }
+      rect(ctx, cx - 1, baseY - h * 0.99, 2, h * 0.1, '#ffd66a');
+      rect(ctx, cx - 1, baseY - h * 1.04, 2, 3, ((Math.sin(t * 3) + 1) / 2 > 0.4) ? '#ff5a5a' : '#8a2a22');
+    } else if (id === 'onewtc') {
+      // octagonal tapered glass prism + antenna spire
+      for (let i = 0; i < h * 0.8; i += 2) {
+        const u = i / (h * 0.8);
+        const ww = 2.5 + h * 0.085 * Math.pow(1 - u, 1.35);
+        rect(ctx, cx - ww, baseY - i - 2, ww * 2, 2, '#1a3560');
+        rect(ctx, cx - ww, baseY - i - 2, ww * 0.9, 2, '#3f6eaa');
+        rect(ctx, cx + ww * 0.3, baseY - i - 2, ww * 0.7, 2, '#0e2144');
+        px(ctx, cx - ww, baseY - i - 2, '#bfe6ff');
+        px(ctx, cx + ww - 1, baseY - i - 2, '#5f92cc');
+        if (i % 8 === 0) rect(ctx, cx - 1, baseY - i - 2, 2, 2, '#9fdcff');
+        if (i % 10 === 0 && hash2(i + 7, 3) > 0.45) rect(ctx, cx - ww * 0.3, baseY - i - 2, 3, 2, hash2(i, 9) > 0.5 ? '#ffd98a' : '#8fd8ff');
+      }
+      rect(ctx, cx - h * 0.1, baseY - h * 0.83, h * 0.2, 3, '#d8f2ff');
+      rect(ctx, cx - 2, baseY - h * 0.95, 4, h * 0.12, '#c8d8f0');
+      rect(ctx, cx - 1, baseY - h * 1.04, 2, h * 0.1, '#a8c8e8');
+      rect(ctx, cx - 1, baseY - h * 1.06, 2, 3, ((Math.sin(t * 3) + 1) / 2 > 0.4) ? '#ff5a4a' : '#8a2a22');
+    } else if (id === 'pingan') {
+      // stainless mega-column shaft with V-shaped pyramid crown
+      for (let i = 0; i < h * 0.78; i += 2) {
+        const u = i / (h * 0.78);
+        const ww = 3 + h * 0.065 * (1 - u * 0.3);
+        rect(ctx, cx - ww, baseY - i - 2, ww * 2, 2, '#1c3358');
+        rect(ctx, cx + ww * 0.3, baseY - i - 2, ww * 0.7, 2, '#0e2040');
+        for (let k = 0; k < 3; k++) rect(ctx, cx - ww + ww * 2 * (0.12 + 0.38 * k), baseY - i - 2, 2, 2, '#e8f0fc');
+        px(ctx, cx - ww, baseY - i - 2, '#ffffff');
+        px(ctx, cx + ww - 1, baseY - i - 2, '#9fb4d8');
+        if (i % 8 === 0 && hash2(i, 5) > 0.45) rect(ctx, cx - ww * 0.2, baseY - i - 2, 3, 2, hash2(i, 8) > 0.5 ? '#ffd98a' : '#7fd0f8');
+      }
+      const cy0 = baseY - h * 0.82;
+      for (let i = 0; i < 22; i++) {
+        const ww = Math.max(2, h * 0.06 - i * (h * 0.06 / 22));
+        rect(ctx, cx - ww, cy0 - i, ww * 2, 2, i % 4 < 2 ? '#e8f0fc' : '#b8c8e4');
+      }
+      rect(ctx, cx - Math.max(2, h * 0.03), cy0, Math.max(3, h * 0.06), 2, '#13284f');
+      rect(ctx, cx - 1, baseY - h * 1.0, 2, h * 0.1, '#ffd66a');
+      rect(ctx, cx - 1, baseY - h * 1.04, 2, 3, ((Math.sin(t * 3.1) + 1) / 2 > 0.4) ? '#ff5a4a' : '#8a2a22');
+    } else if (id === 'merdeka') {
+      // asymmetric diamond-faceted shaft + super-tall pointed spire
+      for (let i = 0; i < h * 0.8; i += 2) {
+        const u = i / (h * 0.8);
+        const ww = 3 + h * 0.07 * Math.pow(1 - u, 1.25);
+        const sh = Math.floor(i / 10);
+        rect(ctx, cx - ww, baseY - i - 2, ww * 2, 2, '#14304e');
+        for (let c = 0; c < 3; c++) {
+          const tone = ((c + sh) % 2 === 0) ? '#2a5a7a' : '#1a3a5e';
+          rect(ctx, cx - ww + (ww * 2) * (c / 3), baseY - i - 2, Math.max(1, (ww * 2) / 3 - 1), 2, tone);
+        }
+        px(ctx, cx - ww, baseY - i - 2, '#c8f4f8');
+        px(ctx, cx + ww - 1, baseY - i - 2, '#4a8aa8');
+        const tx = cx - ww + (ww * 2) * (((i / 26) % 1));
+        rect(ctx, tx, baseY - i - 2, 2, 2, '#9fffe8');
+        if (i % 10 === 0 && hash2(i + 3, 4) > 0.4) rect(ctx, cx - ww * 0.25, baseY - i - 2, 3, 2, hash2(i, 7) > 0.5 ? '#fff2b8' : '#9fffe8');
+      }
+      const sp0 = baseY - h * 0.82;
+      for (let i = 0; i < h * 0.24; i++) {
+        const ww = Math.max(1, h * 0.022 - (i / (h * 0.24)) * (h * 0.022 - 1));
+        rect(ctx, cx - ww, sp0 - i, ww * 2 + 1, 1, i % 12 < 6 ? '#e8f8ff' : '#9fc8e0');
+      }
+      rect(ctx, cx - 1, sp0 - h * 0.24 - 2, 2, 4, '#ffd66a');
+      rect(ctx, cx - 1, sp0 - h * 0.25 - 1, 2, 3, ((Math.sin(t * 3.4) + 1) / 2 > 0.4) ? '#ff5a6a' : '#8a2a3a');
     }
   }
 
@@ -2052,7 +2869,11 @@
       lotte: ['#081030', '#122454', '#20407a', '#365c98'],
       makkah: ['#150a28', '#341848', '#6e3050', '#d87a4c'],
       shanghai: ['#070a24', '#101a50', '#1e2c7e', '#52286e'],
-      burj: ['#01020c', '#060b2c', '#101a58', '#222c80']
+      burj: ['#01020c', '#060b2c', '#101a58', '#222c80'],
+      guangzhou: ['#0a0c2a', '#1a1e5a', '#4a2f6c', '#a2505a'],
+      onewtc: ['#060a26', '#101a54', '#22377c', '#48629c'],
+      pingan: ['#060a26', '#101a54', '#1f367c', '#43629c'],
+      merdeka: ['#0a0a2c', '#181a58', '#293682', '#5a5290']
     };
     const cols = bgs[stage.id] || bgs.namsan;
     for (let i = 0; i < cols.length; i++) rect(ctx, 0, Math.round(i * H / cols.length), W, Math.ceil(H / cols.length) + 1, cols[i]);
@@ -2082,9 +2903,9 @@
 
   TOWER.Art = {
     VW: VW, VH: VH,
-    PAL: PAL, FRAMES: FRAMES,
+    PAL: PAL, SKIN_PAL: SKIN_PAL, FRAMES: FRAMES,
     rect: rect, px: px, disc: disc, hash2: hash2, mulberry32: mulberry32,
-    getFrame: getFrame, drawClimber: drawClimber,
+    getFrame: getFrame, drawClimber: drawClimber, drawClimberPreview: drawClimberPreview, drawFusionAura: drawFusionAura,
     drawPlatform: drawPlatform, drawCheckpoint: drawCheckpoint, drawGoal: drawGoal,
     drawCoin: drawCoin, drawBolt: drawBolt, drawBackdrop: drawBackdrop,
     drawTitleScene: drawTitleScene, drawMiniTower: drawMiniTower, drawStageThumb: drawStageThumb

@@ -56,7 +56,9 @@
 
   /* Advance one step.
      s    : player state (mutated)
-     inp  : { dir:-1|0|1, jumpPressed:bool, dashPressed:bool, wind:px/s^2 signed, windMax }
+     inp  : { dir:-1|0|1, jumpPressed:bool, dashPressed:bool, wind:px/s^2 signed, windMax,
+              mods?: { speedMul, jumpMul, windResist, iceGrip } }   ← skin/fusion bonuses (optional;
+              when omitted every number is the plain base physics the verifier uses)
      plats: array of CURRENT platform snapshots
             { id, x, y, yPrev?, w, spring?, slippery?, dead? }
      dt   : seconds
@@ -66,6 +68,12 @@
     var ev = [];
     var i, p;
     worldW = worldW || C.WORLD_W;
+    /* ---- skin / fusion modifiers (all neutral when mods is absent) ---- */
+    var mods = inp.mods || null;
+    var speedMul = (mods && mods.speedMul > 0) ? mods.speedMul : 1;
+    var jumpMul = (mods && mods.jumpMul > 0) ? mods.jumpMul : 1;
+    var windResist = (mods && mods.windResist > 0) ? Math.min(0.9, mods.windResist) : 0;
+    var iceGrip = (mods && mods.iceGrip > 0) ? Math.min(0.95, mods.iceGrip) : 0;
 
     /* ---- timers ---- */
     if (s.dashCd > 0) s.dashCd -= dt;
@@ -77,7 +85,7 @@
     /* ---- wind ---- */
     if (inp.wind) {
       var wmax = inp.windMax || C.WIND_MAX_DEFAULT;
-      var wacc = inp.wind * (s.onGround ? 0.35 : 1);
+      var wacc = inp.wind * (1 - windResist) * (s.onGround ? 0.35 : 1);
       s.windV += wacc * dt;
       if (s.windV > wmax) s.windV = wmax;
       if (s.windV < -wmax) s.windV = -wmax;
@@ -89,11 +97,11 @@
     /* ---- jump / double jump ---- */
     if (s.jumpBuf > 0) {
       if (s.onGround || s.coyote > 0) {
-        s.vy = C.JUMP_V; s.onGround = false; s.coyote = 0; s.jumpBuf = 0;
+        s.vy = C.JUMP_V * jumpMul; s.onGround = false; s.coyote = 0; s.jumpBuf = 0;
         s.jumpsLeft = 1; s.usedDouble = false; s.platformId = -1; s.slippery = false;
         ev.push('jump');
       } else if (s.jumpsLeft > 0) {
-        s.vy = C.DJUMP_V; s.jumpsLeft = 0; s.jumpBuf = 0; s.usedDouble = true;
+        s.vy = C.DJUMP_V * jumpMul; s.jumpsLeft = 0; s.jumpBuf = 0; s.usedDouble = true;
         ev.push('djump');
       }
     }
@@ -120,13 +128,13 @@
       var dir = inp.dir || 0;
       var ice = s.onGround && s.slippery;
       if (dir !== 0) {
-        var acc = s.onGround ? (ice ? C.ACCEL_ICE : C.ACCEL_GROUND) : C.ACCEL_AIR;
-        var target = dir * C.MOVE;
+        var acc = s.onGround ? (ice ? (C.ACCEL_ICE + (C.ACCEL_GROUND - C.ACCEL_ICE) * iceGrip) : C.ACCEL_GROUND) : C.ACCEL_AIR;
+        var target = dir * C.MOVE * speedMul;
         if (s.vx < target) s.vx = Math.min(target, s.vx + acc * dt);
         else if (s.vx > target) s.vx = Math.max(target, s.vx - acc * dt);
         s.face = dir;
       } else {
-        var fr = s.onGround ? (ice ? C.FRICTION_ICE : C.FRICTION_GROUND) : C.DRAG_AIR;
+        var fr = s.onGround ? (ice ? (C.FRICTION_ICE + (C.FRICTION_GROUND - C.FRICTION_ICE) * iceGrip) : C.FRICTION_GROUND) : C.DRAG_AIR;
         if (s.vx > 0) s.vx = Math.max(0, s.vx - fr * dt);
         else if (s.vx < 0) s.vx = Math.min(0, s.vx + fr * dt);
         if (s.onGround && !ice && Math.abs(s.vx) < 3) s.vx = 0;

@@ -13,6 +13,13 @@
   const TArt = TOWER.Art;
   const SAVE_KEY = 'tower_climb_8bit_v1';
   const $ = function (id) { return document.getElementById(id); };
+  const SKINS = DATA.SKINS || [];
+  const SKIN_BY_ID = {};
+  SKINS.forEach(function (s) { SKIN_BY_ID[s.id] = s; });
+  const COIN_RULES = DATA.COIN_RULES || { perCoin: 1, firstClearBonus: 40, repeatClearBonus: 10 };
+  const DONATION = DATA.DONATION_CONFIG || { url: '', presets: [1000, 3000, 5000, 10000], defaultAmount: 3000, amountParam: 'amount' };
+  const PREMIUM = DATA.PREMIUM_CONFIG || { priceKRW: 500, paymentUrl: '', codes: ['TOWER500'], skinCodes: {} };
+  const FUSION = DATA.FUSION || { maxLevel: 5, maxCopies: 9 };
 
   let save = loadSave();
   let screen = 's-title';
@@ -25,7 +32,20 @@
   /* =========================================================
      save data
      ========================================================= */
-  function defaultSave() { return { unlocked: 1, muted: false, best: {} }; }
+  /* `v` records which stage layout a save was written for (STAGES.length).
+     The 8-tower build had no `v`, so an older save is recognised by prevV < 12
+     and its `unlocked` count is remapped into the 12-tower height order below. */
+  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 } }; }
+  function legacyWallet(best) {
+    /* Older saves (before the shop existed) have no `wallet`: credit the coins
+       recorded in their best runs once as the starting wallet. */
+    let sum = 0;
+    STAGES.forEach(function (st) {
+      const b = best && best[st.id];
+      if (b && b.coins) sum += Math.max(0, parseInt(b.coins, 10) || 0);
+    });
+    return sum;
+  }
   function loadSave() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -34,11 +54,46 @@
       const s = defaultSave();
       if (parsed && typeof parsed === 'object') {
         s.unlocked = Math.max(1, Math.min(STAGES.length, parseInt(parsed.unlocked, 10) || 1));
+        /* 8-tower (or 4-tower) save migration: `unlocked` was counted in the old
+           layout. Inserting the 4 new towers by height moved lotte(5→7),
+           makkah(6→9), shanghai(7→10) and burj(8→12), so remap the old unlock
+           count to keep every tower the player could already enter unlocked:
+             1→1 · 2→2 · 3→3 · 4→4 · 5→7 · 6→9 · 7→10 · 8→12 */
+        const OLD_UNLOCK_MAP = [1, 2, 3, 4, 7, 9, 10, 12];
+        const prevV = parseInt(parsed.v, 10) || 0;
+        if (prevV < STAGES.length) {
+          const oldU = Math.max(1, Math.min(OLD_UNLOCK_MAP.length, parseInt(parsed.unlocked, 10) || 1));
+          s.unlocked = Math.max(s.unlocked, OLD_UNLOCK_MAP[oldU - 1]);
+        }
         s.muted = !!parsed.muted;
         s.best = (parsed.best && typeof parsed.best === 'object') ? parsed.best : {};
+        /* Coin wallet + skins: a save written before the shop has no `wallet`,
+           so it receives its best-run coins once; classic is always owned. */
+        if (typeof parsed.wallet === 'number' && isFinite(parsed.wallet)) {
+          s.wallet = Math.max(0, Math.floor(parsed.wallet));
+        } else {
+          s.wallet = legacyWallet(s.best);
+        }
+        const owned = Array.isArray(parsed.owned) ? parsed.owned.filter(function (id) { return !!SKIN_BY_ID[id]; }) : [];
+        if (owned.indexOf('classic') === -1) owned.unshift('classic');
+        s.owned = owned;
+        s.equipped = (parsed.equipped && owned.indexOf(parsed.equipped) !== -1) ? parsed.equipped : 'classic';
+        /* Duplicate copies & fusion levels: saves from before the fusion update
+           simply start with 1 copy / Lv.1 for every owned skin. */
+        s.copies = {}; s.levels = {};
+        const rawCopies = (parsed.copies && typeof parsed.copies === 'object') ? parsed.copies : {};
+        const rawLevels = (parsed.levels && typeof parsed.levels === 'object') ? parsed.levels : {};
+        const maxC = FUSION.maxCopies || 9, maxL = FUSION.maxLevel || 5;
+        s.owned.forEach(function (id) {
+          const c = parseInt(rawCopies[id], 10);
+          const lv = parseInt(rawLevels[id], 10);
+          s.copies[id] = (id === 'classic') ? 1 : Math.max(1, Math.min(maxC, isFinite(c) ? c : 1));
+          s.levels[id] = (id === 'classic') ? 1 : Math.max(1, Math.min(maxL, isFinite(lv) ? lv : 1));
+        });
         /* Migration: the stage order now follows real tower height, so a save
-           from the 4-tower build may have cleared a tower that moved later in
-           the list. Keep every cleared tower's next stage open. */
+           from an earlier build may have cleared a tower that moved later in
+           the list. Keep every cleared tower's next stage open (id-based best
+           records are kept as-is). */
         STAGES.forEach(function (st, idx) {
           const b = s.best[st.id];
           if (b && b.cleared && s.unlocked < STAGES.length && s.unlocked < idx + 2) s.unlocked = Math.min(STAGES.length, idx + 2);
@@ -49,6 +104,25 @@
   }
   function persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ }
+  }
+  function fmtNum(n) { return String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function updateWalletUI(bump) {
+    const txt = fmtNum(save.wallet);
+    hudCache['hud-wallet'] = txt;
+    hudCache.walletVal = save.wallet;
+    ['hud-wallet', 'shop-wallet', 'stages-wallet', 'title-wallet'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.textContent = txt;
+    });
+    const wb = $('hud-wallet-box');
+    if (wb && bump) { wb.classList.remove('bump'); void wb.offsetWidth; wb.classList.add('bump'); }
+  }
+  function addWallet(n, opts) {
+    n = Math.floor(n || 0);
+    if (!n) return;
+    save.wallet = Math.max(0, save.wallet + n);
+    persist();
+    updateWalletUI(!(opts && opts.silent));
   }
   function totalStars() {
     return STAGES.reduce(function (n, st) { const b = save.best[st.id]; return n + (b && b.stars ? b.stars : 0); }, 0);
@@ -61,6 +135,7 @@
      screens
      ========================================================= */
   function showScreen(id) {
+    if (shopOpen) closeShop();
     document.querySelectorAll('.screen').forEach(function (el) {
       el.classList.toggle('active', el.id === id);
     });
@@ -68,6 +143,7 @@
     if (id !== 's-game') { Game.releaseAll(); }
     if (id === 's-stages') renderStageList();
     if (id === 's-title') refreshTitle();
+    updateWalletUI(false);
   }
 
   function refreshTitle() {
@@ -75,7 +151,8 @@
     if (!el) return;
     const cleared = clearedCount();
     el.innerHTML = '<span class="stat-chip">정복한 타워 <b>' + cleared + '</b> / ' + STAGES.length + '</span>'
-      + '<span class="stat-chip">★ <b>' + totalStars() + '</b> / ' + (STAGES.length * 3) + '</span>';
+      + '<span class="stat-chip">★ <b>' + totalStars() + '</b> / ' + (STAGES.length * 3) + '</span>'
+      + '<span class="wallet-chip" title="보유 코인 (지갑)"><span class="wallet-label">보유 코인</span> ★ <b id="title-wallet">' + fmtNum(save.wallet) + '</b></span>';
   }
 
   /* =========================================================
@@ -120,6 +197,7 @@
       list.appendChild(card);
     });
     $('total-stars').textContent = '★ ' + totalStars() + ' / ' + (STAGES.length * 3);
+    updateWalletUI(false);
     drawStageThumbs(true);
   }
 
@@ -205,6 +283,7 @@
     setText('hud-time', fmtTime(snap.cleared ? snap.clearTime : snap.time));
     setText('hud-coins', String(snap.coins));
     setText('hud-coins-total', String(snap.totalCoins));
+    if (hudCache.walletVal !== save.wallet) updateWalletUI(false);
 
     const pct = Math.round(Math.max(0, Math.min(1, snap.progress)) * 1000) / 10;
     if (hudCache.prog !== pct) {
@@ -302,9 +381,14 @@
 
     const prev = save.best[result.stageId];
     let newBest = false, newStars = false;
+    let firstClear = false;
+    let clearBonus = 0;
     if (isClear) {
       if (!prev || !prev.cleared || result.time < prev.time) newBest = true;
       if (!prev || result.stars > (prev.stars || 0)) newStars = true;
+      firstClear = !(prev && prev.cleared);
+      clearBonus = firstClear ? (COIN_RULES.firstClearBonus || 0) : (COIN_RULES.repeatClearBonus || 0);
+      save.wallet += clearBonus;
       save.best[result.stageId] = {
         cleared: true,
         time: (prev && prev.cleared && prev.time < result.time) ? prev.time : result.time,
@@ -317,6 +401,7 @@
         save.unlocked = result.stageIdx + 2;
       }
       persist();
+      updateWalletUI(true);
       window.dispatchEvent(new CustomEvent('tower-save-updated'));
     }
 
@@ -325,6 +410,7 @@
       stats.innerHTML =
         row('클리어 타임', fmtTime(result.time) + (newBest ? ' <span class="badge">NEW BEST!</span>' : ''))
         + row('코인', '★ ' + result.coins + ' / ' + result.totalCoins)
+        + row('코인 보상', '+★ ' + clearBonus + (firstClear ? ' (첫 정복 보너스)' : ' (재클리어 보너스)') + ' · 지갑 ★ ' + fmtNum(save.wallet))
         + row('남은 하트', '♥ ' + result.hearts + ' / ' + result.maxHearts)
         + row('별점', '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) + (newStars ? ' <span class="badge gold">신기록</span>' : ''))
         + row('기록 기준', '2★ 코인 60% · 3★ 코인 80% + ' + fmtTime(result.star3Time) + ' 이내')
@@ -337,6 +423,7 @@
         row('도달 고도', result.maxAltM + 'm / ' + result.heightM + 'm')
         + row('진행 시간', fmtTime(result.time))
         + row('모은 코인', '★ ' + result.coins + ' / ' + result.totalCoins)
+        + row('지갑 적립', '+★ ' + result.coins + ' · 보유 ★ ' + fmtNum(save.wallet) + ' (주운 코인은 그대로 남아요)')
         + row('낙하 · 피격', result.falls + '회 · ' + result.hits + '회');
     }
 
@@ -393,6 +480,577 @@
   }
 
   /* =========================================================
+     SHOP / INVENTORY / SKINS / DONATION MODAL
+     ========================================================= */
+  let shopOpen = false;
+  let shopTab = 'shop';
+  let shopAutoPaused = false;
+  let shopMsgTimer = 0;
+  let donateAmount = DONATION.defaultAmount || 3000;
+
+  function skinOwned(id) { return save.owned.indexOf(id) !== -1; }
+  function shopSkins() { return SKINS.filter(function (s) { return s.id !== 'classic'; }); }
+  function coinSkins() { return SKINS.filter(function (s) { return s.id !== 'classic' && !s.premium; }); }
+  function premiumSkins() { return SKINS.filter(function (s) { return !!s.premium; }); }
+  function premiumPrice(skin) { return (PREMIUM && PREMIUM.priceKRW) || (skin && skin.price) || 500; }
+  function copiesOf(id) { return Math.max(1, Math.min(FUSION.maxCopies || 9, parseInt(save.copies[id], 10) || 1)); }
+  function levelOf(id) { return Math.max(1, Math.min(FUSION.maxLevel || 5, parseInt(save.levels[id], 10) || 1)); }
+  function dupPriceOf(skin) { return skin.dupPrice || (skin.premium ? premiumPrice(skin) : skin.price); }
+  function canFuseSkin(id) { return skinOwned(id) && id !== 'classic' && copiesOf(id) >= 2 && levelOf(id) < (FUSION.maxLevel || 5); }
+  function abilityOf(id, level) {
+    const lv = (level === undefined) ? levelOf(id) : level;
+    if (DATA.resolveAbility) return DATA.resolveAbility(id, lv);
+    return { id: id, level: lv, speedMul: 1, jumpMul: 1, windResist: 0, invulnMul: 1, iceGrip: 0, bonusHearts: 0, coinBonus: 0 };
+  }
+  function abilityChips(a) {
+    const out = [];
+    if (a.speedMul > 1.001) out.push('이동 +' + Math.round((a.speedMul - 1) * 100) + '%');
+    if (a.jumpMul > 1.001) out.push('점프 +' + Math.round((a.jumpMul - 1) * 100) + '%');
+    if (a.windResist > 0.001) out.push('바람 저항 ' + Math.round(a.windResist * 100) + '%');
+    if (a.iceGrip > 0.001) out.push('유리 미끄럼 ' + Math.round(a.iceGrip * 100) + '% 완화');
+    if (a.invulnMul > 1.001) out.push('피격 무적 +' + Math.round((a.invulnMul - 1) * 100) + '%');
+    if (a.bonusHearts > 0) out.push('하트 +' + a.bonusHearts);
+    if (a.coinBonus > 0) out.push('코인 +' + a.coinBonus);
+    if (!out.length) out.push('기본 능력치 (보너스 없음)');
+    return out;
+  }
+
+  function showShopMsg(text, kind, holdMs) {
+    const el = $('shop-msg');
+    if (!el) return;
+    clearTimeout(shopMsgTimer);
+    if (!text) { el.hidden = true; el.textContent = ''; el.className = 'shop-msg'; return; }
+    el.textContent = text;
+    el.className = 'shop-msg' + (kind ? ' ' + kind : '');
+    el.hidden = false;
+    shopMsgTimer = setTimeout(function () { el.hidden = true; }, holdMs || 4200);
+  }
+
+  function setShopTab(tab) {
+    shopTab = tab === 'inventory' ? 'inventory' : 'shop';
+    const onShop = shopTab === 'shop';
+    $('tab-shop').classList.toggle('active', onShop);
+    $('tab-inventory').classList.toggle('active', !onShop);
+    $('tab-shop').setAttribute('aria-selected', onShop ? 'true' : 'false');
+    $('tab-inventory').setAttribute('aria-selected', onShop ? 'false' : 'true');
+    $('pane-shop').hidden = !onShop;
+    $('pane-inventory').hidden = onShop;
+    if (!onShop) renderInventory();
+    paintShopPreviews();
+  }
+
+  function openShop(tab) {
+    if (resultShown && screen === 's-game') return;
+    if (screen !== 's-game' && screen !== 's-stages' && screen !== 's-title') return;
+    const wasClosed = !shopOpen;
+    shopOpen = true;
+    if (wasClosed && screen === 's-game' && Game.isActive() && !Game.isPaused() && !Game.isOver() && !Game.isCleared() && !resultShown) {
+      /* freeze the climb while shopping so the climber never falls mid-purchase */
+      shopAutoPaused = true;
+      Game.releaseAll();
+      Game.setPaused(true);
+    }
+    const modal = $('shop');
+    modal.hidden = false;
+    showShopMsg('');
+    renderShop();
+    setShopTab(tab === 'inventory' ? 'inventory' : 'shop');
+    updateWalletUI(false);
+    if (wasClosed) Audio.play('click');
+  }
+
+  function closeShop() {
+    if (!shopOpen) return;
+    shopOpen = false;
+    $('shop').hidden = true;
+    if (shopAutoPaused) {
+      shopAutoPaused = false;
+      if (screen === 's-game' && Game.isActive() && Game.isPaused() && $('paused').hidden) Game.setPaused(false);
+    }
+    Audio.play('click');
+  }
+
+  function toggleShop(tab) {
+    const t = tab === 'inventory' ? 'inventory' : 'shop';
+    if (shopOpen) {
+      if (shopTab === t) closeShop();
+      else { setShopTab(t); Audio.play('click'); }
+      return;
+    }
+    openShop(t);
+  }
+
+  const codeDrafts = {};   /* keeps the unlock-code inputs alive across re-renders */
+
+  function abilityChipEls(a) {
+    const wrap = document.createElement('div');
+    wrap.className = 'skin-ability';
+    abilityChips(a).forEach(function (txt) {
+      const s = document.createElement('span');
+      s.className = 'ability-chip';
+      s.textContent = txt;
+      wrap.appendChild(s);
+    });
+    return wrap;
+  }
+
+  function makeSkinCard(skin, mode) {
+    const owned = skinOwned(skin.id);
+    const equipped = save.equipped === skin.id;
+    const isPremium = !!skin.premium;
+    const lv = owned ? levelOf(skin.id) : 1;
+    const cp = owned ? copiesOf(skin.id) : 0;
+    const maxLv = FUSION.maxLevel || 5;
+    const maxCp = FUSION.maxCopies || 9;
+    const atMaxLv = owned && lv >= maxLv;
+    const canBuyNew = mode === 'shop' && !owned && save.wallet >= skin.price;
+    const dupPrice = dupPriceOf(skin);
+    const canBuyDup = owned && !atMaxLv && cp < maxCp && save.wallet >= dupPrice;
+    const card = document.createElement('article');
+    card.className = 'skin-card' + (equipped ? ' equipped' : '') + (owned ? ' owned' : '') + (mode !== 'inventory' && isPremium ? ' premium' : '') + (mode === 'shop' && !owned && !canBuyNew ? ' locked' : '') + (lv >= 2 ? ' fused lv' + lv : '');
+    card.setAttribute('data-skin', skin.id);
+    card.setAttribute('data-mode', mode);
+    card.setAttribute('data-level', String(lv));
+    card.setAttribute('data-copies', String(cp));
+
+    const sw = document.createElement('div');
+    sw.className = 'skin-preview-wrap';
+    const cv = document.createElement('canvas');
+    cv.className = 'skin-preview';
+    cv.width = 84; cv.height = 92;
+    cv.setAttribute('data-skin', skin.id);
+    cv.setAttribute('data-level', String(lv));
+    cv.setAttribute('aria-label', skin.name + ' 미리보기');
+    sw.appendChild(cv);
+    if (isPremium) {
+      const pr = document.createElement('span');
+      pr.className = 'premium-badge';
+      pr.textContent = 'PREMIUM';
+      sw.appendChild(pr);
+    }
+    if (equipped) {
+      const b = document.createElement('span');
+      b.className = 'equipped-badge';
+      b.textContent = '장착 중';
+      sw.appendChild(b);
+    }
+    card.appendChild(sw);
+
+    const info = document.createElement('div');
+    info.className = 'skin-info';
+    const title = document.createElement('div');
+    title.className = 'skin-title';
+    const nm = document.createElement('b'); nm.className = 'skin-name'; nm.textContent = skin.name;
+    const en = document.createElement('small'); en.className = 'skin-en'; en.textContent = skin.en;
+    title.appendChild(nm); title.appendChild(en);
+    if (owned && skin.id !== 'classic') {
+      const lb = document.createElement('span');
+      lb.className = 'skin-level' + (lv >= 2 ? ' on' : '');
+      lb.textContent = 'Lv.' + lv + (lv >= maxLv ? ' MAX' : '');
+      title.appendChild(lb);
+    }
+    info.appendChild(title);
+    const desc = document.createElement('p'); desc.className = 'skin-desc'; desc.textContent = skin.desc;
+    info.appendChild(desc);
+    info.appendChild(abilityChipEls(abilityOf(skin.id, lv)));
+
+    const foot = document.createElement('div');
+    foot.className = 'skin-foot';
+    if (mode === 'shop') {
+      const price = document.createElement('span');
+      price.className = 'skin-price';
+      price.textContent = owned ? ('보유 ×' + cp + ' · 사본 ★' + fmtNum(dupPrice)) : ('★ ' + fmtNum(skin.price));
+      foot.appendChild(price);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small skin-buy';
+      btn.setAttribute('data-skin', skin.id);
+      if (owned) {
+        if (atMaxLv) {
+          btn.textContent = '최대 Lv.' + maxLv;
+          btn.disabled = true;
+        } else if (canBuyDup) {
+          btn.classList.add('primary');
+          btn.textContent = '사본 구매';
+          btn.addEventListener('click', function () { buySkin(skin.id); });
+        } else {
+          btn.textContent = cp >= maxCp ? '사본 최대 (' + maxCp + ')' : ('코인 부족 (★' + fmtNum(dupPrice) + ')');
+          btn.disabled = true;
+          btn.title = fmtNum(Math.max(0, dupPrice - save.wallet)) + ' 코인 더 모으면 사본을 살 수 있어요';
+        }
+      } else if (canBuyNew) {
+        btn.classList.add('primary');
+        btn.textContent = '구매';
+        btn.addEventListener('click', function () { buySkin(skin.id); });
+      } else {
+        btn.textContent = '코인 부족 (★' + fmtNum(skin.price) + ')';
+        btn.disabled = true;
+        btn.title = fmtNum(skin.price - save.wallet) + ' 코인 더 모으면 살 수 있어요';
+      }
+      foot.appendChild(btn);
+      info.appendChild(foot);
+    } else if (mode === 'premium') {
+      const price = document.createElement('span');
+      price.className = 'skin-price premium-price';
+      price.textContent = '₩' + fmtNum(premiumPrice(skin)) + (owned ? ' · 보유 ×' + cp : '');
+      foot.appendChild(price);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small skin-buy skin-buy-premium';
+      btn.setAttribute('data-skin', skin.id);
+      if (owned) {
+        if (atMaxLv) {
+          btn.textContent = '최대 Lv.' + maxLv;
+          btn.disabled = true;
+        } else if (canBuyDup) {
+          btn.classList.add('primary');
+          btn.textContent = '사본 구매 ★' + fmtNum(dupPrice);
+          btn.addEventListener('click', function () { buySkin(skin.id); });
+        } else {
+          btn.textContent = cp >= maxCp ? '사본 최대 (' + maxCp + ')' : ('코인 부족 (★' + fmtNum(dupPrice) + ')');
+          btn.disabled = true;
+          btn.title = fmtNum(Math.max(0, dupPrice - save.wallet)) + ' 코인 더 모으면 사본을 살 수 있어요';
+        }
+      } else {
+        btn.classList.add('primary');
+        btn.textContent = '구매 ₩' + fmtNum(premiumPrice(skin));
+        btn.addEventListener('click', function () { buyPremiumClick(skin.id); });
+      }
+      foot.appendChild(btn);
+      info.appendChild(foot);
+      /* code row: unlocks when unowned, adds a duplicate copy (사본 추가) when owned */
+      if (!atMaxLv) {
+        const row = document.createElement('div');
+        row.className = 'skin-code-row';
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'skin-code-input';
+        inp.setAttribute('data-skin', skin.id);
+        inp.setAttribute('aria-label', skin.name + (owned ? ' 사본 코드' : ' 해금 코드'));
+        inp.setAttribute('placeholder', owned ? '코드로 사본 추가' : '해금 코드 입력');
+        inp.title = owned ? '해금 코드를 한 번 더 입력하면 사본이 1개 추가됩니다' : '입금 후 받은 해금 코드를 입력하세요';
+        inp.setAttribute('maxlength', '32');
+        inp.setAttribute('autocomplete', 'off');
+        inp.setAttribute('spellcheck', 'false');
+        inp.value = codeDrafts[skin.id] || '';
+        inp.addEventListener('input', function () { codeDrafts[skin.id] = inp.value; });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); unlockPremium(skin.id, inp.value); }
+          e.stopPropagation();
+        });
+        const ub = document.createElement('button');
+        ub.type = 'button';
+        ub.className = 'btn small skin-unlock';
+        ub.setAttribute('data-skin', skin.id);
+        ub.textContent = owned ? '사본 추가' : '해금';
+        ub.addEventListener('click', function () { unlockPremium(skin.id, inp.value); });
+        row.appendChild(inp); row.appendChild(ub);
+        info.appendChild(row);
+      }
+    } else {
+      /* inventory card: copies · level · 합성하기 · 장착 */
+      const tag = document.createElement('span');
+      tag.className = 'skin-owned-tag';
+      tag.textContent = (equipped ? '✓ 장착 중 · ' : '✓ ') + '보유 ×' + cp;
+      foot.appendChild(tag);
+      const btns = document.createElement('span');
+      btns.className = 'skin-inv-btns';
+      if (skin.id !== 'classic') {
+        const fb = document.createElement('button');
+        fb.type = 'button';
+        fb.className = 'btn small skin-fuse';
+        fb.setAttribute('data-skin', skin.id);
+        if (canFuseSkin(skin.id)) {
+          fb.classList.add('fuse-ready');
+          fb.textContent = '합성하기';
+          fb.addEventListener('click', function () { fuseSkin(skin.id); });
+        } else {
+          fb.disabled = true;
+          fb.textContent = atMaxLv ? ('최대 Lv.' + maxLv) : '사본 부족 (×2)';
+          fb.title = atMaxLv ? '이미 최대 레벨이에요' : '상점에서 같은 스킨을 한 번 더 구매·해금하면 합성할 수 있어요';
+        }
+        btns.appendChild(fb);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small skin-equip';
+      btn.setAttribute('data-skin', skin.id);
+      if (equipped) {
+        btn.textContent = '장착 중';
+        btn.disabled = true;
+      } else {
+        btn.classList.add('primary');
+        btn.textContent = '장착';
+        btn.addEventListener('click', function () { equipSkin(skin.id); });
+      }
+      btns.appendChild(btn);
+      foot.appendChild(btns);
+      info.appendChild(foot);
+    }
+    card.appendChild(info);
+    return card;
+  }
+
+  function renderShopGrid() {
+    const grid = $('shop-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      coinSkins().forEach(function (skin) { grid.appendChild(makeSkinCard(skin, 'shop')); });
+    }
+    const pgrid = $('premium-grid');
+    if (pgrid) {
+      pgrid.innerHTML = '';
+      premiumSkins().forEach(function (skin) { pgrid.appendChild(makeSkinCard(skin, 'premium')); });
+    }
+  }
+
+  function renderInventory() {
+    const cur = SKIN_BY_ID[save.equipped] || SKIN_BY_ID.classic;
+    const curLv = levelOf(cur.id);
+    const big = $('inv-big-preview');
+    if (big) { big.setAttribute('data-skin', cur.id); big.setAttribute('data-level', String(curLv)); }
+    if ($('inv-current-name')) $('inv-current-name').textContent = cur.name;
+    if ($('inv-current-desc')) $('inv-current-desc').textContent = cur.desc;
+    const lvEl = $('inv-current-level');
+    if (lvEl) lvEl.textContent = cur.id === 'classic' ? '' : ('Lv.' + curLv + (curLv >= (FUSION.maxLevel || 5) ? ' MAX' : ''));
+    const abEl = $('inv-current-ability');
+    if (abEl) {
+      abEl.innerHTML = '';
+      abilityChips(abilityOf(cur.id, curLv)).forEach(function (txt) {
+        const s = document.createElement('span');
+        s.className = 'ability-chip';
+        s.textContent = txt;
+        abEl.appendChild(s);
+      });
+    }
+    const grid = $('inv-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const ownedSkins = SKINS.filter(function (s) { return skinOwned(s.id); });
+    ownedSkins.forEach(function (skin) { grid.appendChild(makeSkinCard(skin, 'inventory')); });
+    const empty = $('inv-empty');
+    if (empty) empty.hidden = ownedSkins.length > 1 || shopSkins().length === 0;
+  }
+
+  function syncDonateSelection() {
+    document.querySelectorAll('#donate-amounts .donate-amt').forEach(function (b) {
+      const on = parseInt(b.getAttribute('data-amount'), 10) === donateAmount;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function buildDonateButtons() {
+    const wrap = $('donate-amounts');
+    if (!wrap || wrap.childElementCount > 0) return;
+    const presets = (DONATION.presets && DONATION.presets.length) ? DONATION.presets : [1000, 3000, 5000, 10000];
+    if (presets.indexOf(donateAmount) === -1) donateAmount = presets.indexOf(DONATION.defaultAmount) !== -1 ? DONATION.defaultAmount : presets[0];
+    presets.forEach(function (amt) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'donate-amt';
+      b.setAttribute('data-amount', String(amt));
+      b.setAttribute('aria-pressed', 'false');
+      b.textContent = fmtNum(amt) + '원';
+      b.addEventListener('click', function () {
+        donateAmount = amt;
+        Audio.unlock(); Audio.play('click');
+        syncDonateSelection();
+        $('donate-note').hidden = true;
+      });
+      wrap.appendChild(b);
+    });
+  }
+
+  function renderShop() {
+    renderShopGrid();
+    renderInventory();
+    buildDonateButtons();
+    syncDonateSelection();
+    updateWalletUI(false);
+  }
+
+  function paintShopPreviews() {
+    if (!shopOpen || !TArt.drawClimberPreview) return;
+    const t = performance.now() / 1000;
+    document.querySelectorAll('#shop canvas.skin-preview').forEach(function (cv, i) {
+      const id = cv.getAttribute('data-skin') || 'classic';
+      const lv = parseInt(cv.getAttribute('data-level'), 10) || 1;
+      const tt = t + i * 0.41;
+      const state = (Math.floor(tt / 2.2) % 2 === 0) ? 'run' : 'idle';
+      TArt.drawClimberPreview(cv, id, state, tt, lv);
+    });
+  }
+
+  /* Buy a skin for coins — or, if already owned, buy a duplicate copy (사본)
+     at the same coin price that can be fused into +1 level in the inventory. */
+  function buySkin(id) {
+    const skin = SKIN_BY_ID[id];
+    if (!skin || skin.id === 'classic') return false;
+    const owned = skinOwned(id);
+    const maxLv = FUSION.maxLevel || 5, maxCp = FUSION.maxCopies || 9;
+    const price = owned ? dupPriceOf(skin) : skin.price;
+    if (owned && levelOf(id) >= maxLv) { showShopMsg('이미 최대 강화(Lv.' + maxLv + ')예요.', 'warn'); return false; }
+    if (owned && copiesOf(id) >= maxCp) { showShopMsg('사본을 더 이상 보관할 수 없어요.', 'warn'); return false; }
+    if (save.wallet < price) {
+      showShopMsg('코인이 부족해요! ★' + fmtNum(price) + ' 필요 · 보유 ★' + fmtNum(save.wallet), 'warn');
+      return false;
+    }
+    save.wallet -= price;
+    if (!owned) {
+      save.owned.push(id);
+      save.copies[id] = 1;
+      save.levels[id] = 1;
+    } else {
+      save.copies[id] = copiesOf(id) + 1;
+    }
+    persist();
+    updateWalletUI(true);
+    Audio.unlock(); Audio.play('buy');
+    renderShop();
+    setShopTab('shop');
+    if (!owned) showShopMsg('[' + skin.name + '] 구매 완료! 인벤토리(E)에서 장착할 수 있어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    else showShopMsg('[' + skin.name + '] 사본 +1 (보유 ×' + copiesOf(id) + ') — 인벤토리에서 「합성하기」로 강화할 수 있어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    return true;
+  }
+
+  /* Fusion (합성): consume 1 duplicate copy → level +1 (max Lv.5). The bonus
+     stats rebuild from resolveAbility and apply immediately if equipped. */
+  function fuseSkin(id) {
+    const skin = SKIN_BY_ID[id];
+    if (!skin || id === 'classic') return false;
+    if (!skinOwned(id)) { showShopMsg('보유하지 않은 스킨이에요.', 'warn'); return false; }
+    const maxLv = FUSION.maxLevel || 5;
+    const before = levelOf(id);
+    if (before >= maxLv) { showShopMsg('이미 최대 레벨(Lv.' + maxLv + ')이에요.', 'warn'); return false; }
+    if (copiesOf(id) < 2) { showShopMsg('사본이 2개 이상 있어야 합성할 수 있어요. 상점에서 같은 스킨을 한 번 더 구매해 보세요!', 'warn'); return false; }
+    save.copies[id] = copiesOf(id) - 1;
+    save.levels[id] = before + 1;
+    persist();
+    if (save.equipped === id) Game.setSkin(id, save.levels[id]);
+    Audio.unlock(); Audio.play('fuse');
+    renderShop();
+    showShopMsg('[' + skin.name + '] 합성 성공! Lv.' + before + ' → Lv.' + save.levels[id] + ' — 능력치가 한 단계 강화됐어요.', 'ok');
+    return true;
+  }
+
+  function equipSkin(id) {
+    const skin = SKIN_BY_ID[id];
+    if (!skin || !skinOwned(id)) return false;
+    if (save.equipped === id) return false;
+    save.equipped = id;
+    persist();
+    Game.setSkin(id, levelOf(id));
+    Audio.unlock(); Audio.play('equip');
+    renderShop();
+    showShopMsg('[' + skin.name + (id !== 'classic' && levelOf(id) >= 2 ? ' Lv.' + levelOf(id) : '') + '] 장착 완료! 게임 속 등반가와 미리보기에 바로 적용됐어요.', 'ok');
+    return true;
+  }
+
+  function buildPayUrl(baseUrl, amount) {
+    let url = String(baseUrl || '').trim();
+    if (!url) return '';
+    amount = Math.max(1, Math.floor(amount));
+    if (url.indexOf('{amount}') !== -1) return url.replace(/\{amount\}/g, String(amount));
+    if (DONATION.amountParam === false || DONATION.amountParam === null) return url;
+    const param = DONATION.amountParam || 'amount';
+    return url + (url.indexOf('?') === -1 ? '?' : '&') + encodeURIComponent(param) + '=' + amount;
+  }
+
+  function buildDonateUrl(amount) {
+    return buildPayUrl(DONATION.url, amount);
+  }
+
+  /* ₩500 premium skin: open the payment link (if configured) and remember that
+     the buyer still has to enter the unlock code shown after paying. */
+  function buyPremiumClick(id) {
+    const skin = SKIN_BY_ID[id];
+    if (!skin || !skin.premium) return false;
+    if (skinOwned(id)) { showShopMsg('이미 보유 중인 스킨이에요.', 'warn'); return false; }
+    const price = premiumPrice(skin);
+    const rawUrl = String((PREMIUM && PREMIUM.paymentUrl) || '').trim() || String(DONATION.url || '').trim();
+    if (!rawUrl) {
+      showShopMsg('아직 송금 링크가 연결되지 않았습니다 — ' + fmtNum(price) + '원 입금 후 받은 해금 코드를 카드 아래 입력창에 넣어 주세요. (js/data.js의 PREMIUM_CONFIG.paymentUrl / DONATION_CONFIG.url)', 'warn', 6000);
+      Audio.play('click');
+      return false;
+    }
+    const url = buildPayUrl(rawUrl, price);
+    let opened = null;
+    try { opened = window.open(url, '_blank', 'noopener'); } catch (e) { opened = null; }
+    if (opened && opened.focus) { try { opened.focus(); } catch (e) {} }
+    showShopMsg('결제 링크를 새 탭에서 열었습니다 · ' + fmtNum(price) + '원 입금 후 받은 해금 코드를 아래 입력창에 넣으면 영구 해금됩니다.', 'ok', 6000);
+    Audio.unlock(); Audio.play('click');
+    return true;
+  }
+
+  function premiumCodesFor(id) {
+    const cfg = PREMIUM || {};
+    let list = [];
+    if (Array.isArray(cfg.codes)) list = list.concat(cfg.codes);
+    else if (typeof cfg.codes === 'string') list.push(cfg.codes);
+    if (cfg.skinCodes && Array.isArray(cfg.skinCodes[id])) list = list.concat(cfg.skinCodes[id]);
+    return list.map(function (c) { return String(c).trim().toUpperCase(); }).filter(Boolean);
+  }
+
+  function unlockPremium(id, rawCode) {
+    const skin = SKIN_BY_ID[id];
+    if (!skin || !skin.premium) return false;
+    const owned = skinOwned(id);
+    const maxLv = FUSION.maxLevel || 5, maxCp = FUSION.maxCopies || 9;
+    if (owned && levelOf(id) >= maxLv) { showShopMsg('이미 최대 강화(Lv.' + maxLv + ')예요.', 'warn'); return false; }
+    if (owned && copiesOf(id) >= maxCp) { showShopMsg('사본을 더 이상 보관할 수 없어요.', 'warn'); return false; }
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) { showShopMsg('해금 코드를 입력해 주세요.', 'warn'); return false; }
+    const valid = premiumCodesFor(id);
+    if (valid.indexOf(code) === -1) {
+      showShopMsg('해금 코드가 올바르지 않아요. 입금 후 받은 코드를 다시 확인해 주세요.', 'warn');
+      Audio.play('hurt');
+      return false;
+    }
+    if (owned) {
+      /* same code entered again → +1 duplicate copy for fusion */
+      save.copies[id] = copiesOf(id) + 1;
+      delete codeDrafts[id];
+      persist();
+      Audio.unlock(); Audio.play('buy');
+      renderShop();
+      showShopMsg('[' + skin.name + '] 사본 +1 (보유 ×' + copiesOf(id) + ') — 인벤토리에서 「합성하기」로 강화할 수 있어요.', 'ok');
+      return true;
+    }
+    save.owned.push(id);
+    save.copies[id] = 1;
+    save.levels[id] = 1;
+    delete codeDrafts[id];
+    persist();
+    updateWalletUI(false);
+    Audio.unlock(); Audio.play('buy');
+    renderShop();
+    showShopMsg('[' + skin.name + '] 해금 완료! 인벤토리(E)에서 장착할 수 있어요.', 'ok');
+    return true;
+  }
+
+  function donateClick() {
+    const note = $('donate-note');
+    let url = '';
+    try { url = buildDonateUrl(donateAmount); } catch (e) { url = ''; }
+    if (!url) {
+      note.className = 'donate-note warn';
+      note.textContent = '개발자의 후원 링크가 아직 설정되지 않았습니다 (js/data.js의 DONATION_CONFIG에 카카오페이/토스 송금 링크나 Ko-fi 주소를 넣으면 바로 연결됩니다)';
+      note.hidden = false;
+      Audio.play('click');
+      return false;
+    }
+    let opened = null;
+    try { opened = window.open(url, '_blank', 'noopener'); } catch (e) { opened = null; }
+    note.className = 'donate-note ok';
+    note.textContent = '새 탭에서 후원 페이지로 연결합니다 · ' + fmtNum(donateAmount) + '원 (' + (DONATION.provider || '후원 링크') + ')';
+    note.hidden = false;
+    if (opened && opened.focus) { try { opened.focus(); } catch (e) {} }
+    Audio.unlock(); Audio.play('buy');
+    return true;
+  }
+
+  /* =========================================================
      audio / mute
      ========================================================= */
   function applyMute() {
@@ -423,6 +1081,23 @@
 
   function onKeyDown(e) {
     const code = e.code || '';
+    if (shopOpen) {
+      if (code === 'KeyM') { e.preventDefault(); toggleMute(); return; }
+      if (code === 'Escape') { e.preventDefault(); closeShop(); return; }
+      if (code === 'KeyS') { e.preventDefault(); toggleShop('shop'); return; }
+      if (code === 'KeyE') { e.preventDefault(); toggleShop('inventory'); return; }
+      if (code === 'Tab') { e.preventDefault(); toggleShop(shopTab === 'shop' ? 'inventory' : 'shop'); return; }
+      if (KEY_ACTIONS[code] || code === 'KeyP' || code === 'Enter') e.preventDefault();
+      return;
+    }
+    /* Shop / inventory hotkeys: S = shop tab, E = inventory tab — works on the
+       title, stage select and during a climb (desktop hides the touch button). */
+    if ((code === 'KeyS' || code === 'KeyE') && (screen === 's-title' || screen === 's-stages' || (screen === 's-game' && $('result').hidden && !resultShown))) {
+      e.preventDefault();
+      Audio.unlock();
+      toggleShop(code === 'KeyS' ? 'shop' : 'inventory');
+      return;
+    }
     if (screen === 's-game') {
       if (code === 'Escape' || code === 'KeyP') {
         e.preventDefault();
@@ -505,6 +1180,20 @@
     $('btn-restart').addEventListener('click', function () { Audio.play('click'); startStage(currentStageIdx); });
     $('btn-quit').addEventListener('click', function () { Audio.play('click'); quitToStages(); });
 
+    // shop / inventory modal
+    document.querySelectorAll('.shop-toggle').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        Audio.unlock();
+        openShop('shop');
+      });
+    });
+    $('tab-shop').addEventListener('click', function () { Audio.unlock(); setShopTab('shop'); Audio.play('click'); });
+    $('tab-inventory').addEventListener('click', function () { Audio.unlock(); setShopTab('inventory'); Audio.play('click'); });
+    $('btn-shop-close').addEventListener('click', function () { closeShop(); });
+    $('shop').addEventListener('pointerdown', function (e) { if (e.target === $('shop')) closeShop(); });
+    $('btn-donate').addEventListener('click', function () { Audio.unlock(); donateClick(); });
+
     bindHold($('tbtn-left'), 'left');
     bindHold($('tbtn-right'), 'right');
     bindHold($('tbtn-jump'), 'jump');
@@ -552,18 +1241,21 @@
     wire();
     applyMute();
     refreshTitle();
+    updateWalletUI(false);
+    Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
     const gameCanvas = $('game');
     Game.init(gameCanvas, {
       onHud: updateHud,
       onTip: function (text) { showTip(text); },
       onCheckpoint: function (cp) { showToast('체크포인트! ' + cp.name, 'checkpoint'); },
-      onCoin: function () {},
+      onCoin: function () { addWallet((COIN_RULES.perCoin || 1) + ((Game.getAbility() && Game.getAbility().coinBonus) || 0), { silent: false }); },
       onClear: function (result) { showResult(result); },
       onFail: function (result) { showResult(result); },
       onStageStart: onStageStart
     });
     startTitleLoop();
     startThumbLoop();
+    setInterval(function () { if (shopOpen) paintShopPreviews(); }, 120);
     showScreen('s-title');
   }
 
@@ -571,12 +1263,30 @@
     init: init,
     screen: function () { return screen; },
     save: function () { return save; },
-    resetSave: function () { save = defaultSave(); persist(); refreshTitle(); if (screen === 's-stages') renderStageList(); },
+    resetSave: function () { save = defaultSave(); persist(); Game.setSkin('classic', 1); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
     startStage: startStage,
     showScreen: showScreen,
     togglePause: togglePause,
     toggleMute: toggleMute,
-    lastSnap: function () { return lastSnap; }
+    lastSnap: function () { return lastSnap; },
+    openShop: openShop,
+    closeShop: closeShop,
+    toggleShop: toggleShop,
+    buySkin: buySkin,
+    equipSkin: equipSkin,
+    buyPremium: buyPremiumClick,
+    unlockPremium: unlockPremium,
+    fuseSkin: fuseSkin,
+    canFuse: canFuseSkin,
+    copiesOf: copiesOf,
+    levelOf: levelOf,
+    abilityOf: abilityOf,
+    wallet: function () { return save.wallet; },
+    shopOpen: function () { return shopOpen; },
+    shopTab: function () { return shopTab; },
+    skins: SKINS,
+    donate: function () { return donateClick(); },
+    buildDonateUrl: buildDonateUrl
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

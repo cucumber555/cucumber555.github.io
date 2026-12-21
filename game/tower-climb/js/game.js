@@ -32,8 +32,10 @@
     particles: [], floaters: [],
     wind: null, tipIndex: 0, tipsShown: [],
     stats: { falls: 0, hits: 0, jumps: 0, doubleJumps: 0, dashes: 0, springs: 0 },
-    boltWarned: [], fireT: 0, dustT: 0, streakT: 0
+    boltWarned: [], fireT: 0, dustT: 0, streakT: 0,
+    skin: 'classic', skinLevel: 1, ability: null
   };
+  G.ability = DATA.resolveAbility('classic', 1);
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -47,7 +49,8 @@
     G.stageIdx = idx;
     G.t = 0; G.clearT = 0; G.clearTime = 0; G.clearReported = false;
     G.cleared = false; G.over = false; G.paused = false;
-    G.hearts = MAX_HEARTS; G.invuln = 0; G.hurtT = 0; G.shake = 0;
+    G.maxHearts = MAX_HEARTS + ((G.ability && G.ability.bonusHearts) || 0);
+    G.hearts = G.maxHearts; G.invuln = 0; G.hurtT = 0; G.shake = 0;
     G.particles = []; G.floaters = [];
     G.wind = null; G.tipIndex = 0; G.tipsShown = [];
     G.stats = { falls: 0, hits: 0, jumps: 0, doubleJumps: 0, dashes: 0, springs: 0 };
@@ -218,7 +221,7 @@
     p.onGround = true; p.platformId = -1; p.coyote = C.COYOTE; p.jumpsLeft = 1;
     p.usedDouble = false; p.dashT = 0; p.dashCd = 0; p.airDash = true; p.windV = 0; p.slippery = false;
     p.lastLandId = -1;
-    G.invuln = 1.6; G.hurtT = 0.35;
+    G.invuln = 1.6 * ((G.ability && G.ability.invulnMul) || 1); G.hurtT = 0.35;
     resetCrumble();
     G.camBottom = camTarget();
     ringBurst(p.x, p.y + 8, '#8affc0');
@@ -352,7 +355,7 @@
     const dir = (Input.right ? 1 : 0) - (Input.left ? 1 : 0);
     const inp = {
       dir: dir, jumpPressed: Input.jumpQueued, dashPressed: Input.dashQueued,
-      wind: wind.accel, windMax: wind.max
+      wind: wind.accel, windMax: wind.max, mods: G.ability
     };
     Input.jumpQueued = false; Input.dashQueued = false;
 
@@ -532,9 +535,13 @@
         eiffel: ['#8a7a9a', '#3a2c4e', '#241a34'],
         tokyo: ['#4a5a9a', '#1c2450', '#101634'],
         taipei: ['#3aa89a', '#123a44', '#0a2430'],
+        guangzhou: ['#e08a5a', '#4a2434', '#281420'],
+        onewtc: ['#7fa8e0', '#1a2a5c', '#0e1838'],
         lotte: ['#3a6ab0', '#142a5c', '#0a1838'],
+        pingan: ['#c8d4ec', '#22304e', '#121a30'],
         makkah: ['#d8a860', '#4a3030', '#2a1a20'],
         shanghai: ['#5f8ad8', '#152654', '#0c1834'],
+        merdeka: ['#5fd8c8', '#123a4a', '#0a2230'],
         burj: ['#b8c8e8', '#1c2c54', '#101a36']
       }[stage.id] || ['#6a6a8a', '#2a2a44', '#1a1a2c'];
       TArt.rect(ctx, 0, gsy, VW, VH - gsy + 4, cols[1]);
@@ -615,8 +622,10 @@
     const blink = G.invuln > 0 && !G.cleared;
     const state = playerStateNow();
     const animT = G.cleared ? G.clearT : (state === 'run' ? G.t : G.t);
-    TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, { blink: blink, blinkT: G.t });
+    TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, { blink: blink, blinkT: G.t, skin: G.skin });
     ctx.restore();
+    /* fusion (합성) aura around the climber — stronger with each level */
+    TArt.drawFusionAura(ctx, p.x, psy, (G.ability && G.ability.level) || 1, G.cleared ? G.t + G.clearT : G.t);
 
     /* wind direction banner inside canvas (large arrow chevrons) */
     if (G.wind && G.wind.phase === 'active' && !G.cleared) {
@@ -642,7 +651,8 @@
     const st = G.stage, p = G.player;
     const got = G.coins.filter(function (c) { return c.got; }).length;
     return {
-      active: G.active, paused: G.paused, over: G.over, cleared: G.cleared,
+      active: G.active, paused: G.paused, over: G.over, cleared: G.cleared, skin: G.skin, skinLevel: G.skinLevel,
+      ability: G.ability ? { id: G.ability.id, name: G.ability.name, level: G.ability.level, speedMul: +G.ability.speedMul.toFixed(3), jumpMul: +G.ability.jumpMul.toFixed(3), windResist: +G.ability.windResist.toFixed(3), invulnMul: +G.ability.invulnMul.toFixed(3), iceGrip: +G.ability.iceGrip.toFixed(3), bonusHearts: G.ability.bonusHearts, coinBonus: G.ability.coinBonus } : null,
       stageIdx: G.stageIdx, stageId: st.id, stageNo: st.no, stageName: st.name, stageCity: st.city,
       heightM: st.heightM, heightPx: st.heightPx,
       altitudePx: Math.round(p.y), altitudeM: Math.min(st.heightM, Math.max(0, Math.round((p.y / st.heightPx) * st.heightM))),
@@ -760,7 +770,7 @@
       G.camBottom = camTarget();
       if (hooks.onHud) hooks.onHud(snapshot());
     },
-    setHearts: function (n) { G.hearts = Math.max(0, Math.min(MAX_HEARTS, n)); },
+    setHearts: function (n) { G.hearts = Math.max(0, Math.min(G.maxHearts || MAX_HEARTS, n)); },
     setTime: function (t) { G.t = t; },
     setInvuln: function (t) { G.invuln = t; },
     hurt: function (cause) { G.invuln = 0; loseHeart(cause || 'bolt'); },
@@ -771,11 +781,30 @@
     windAt: function (y) { return G.stage ? windAt(G.stage, y, G.t) : null; }
   };
 
+  function setSkin(id, level) {
+    G.skin = (typeof id === 'string' && id) ? id : 'classic';
+    G.skinLevel = Math.max(1, Math.floor(Number(level) || 1));
+    G.ability = DATA.resolveAbility(G.skin, G.skinLevel);
+    if (G.active && G.stage && G.maxHearts) {
+      const newMax = MAX_HEARTS + (G.ability.bonusHearts || 0);
+      const delta = newMax - G.maxHearts;
+      G.maxHearts = newMax;
+      if (delta > 0 && !G.over) G.hearts = Math.min(newMax, G.hearts + delta);
+      else if (G.hearts > newMax) G.hearts = newMax;
+    }
+    if (hooks.onSkin) hooks.onSkin(G.skin);
+    return G.skin;
+  }
+
   TOWER.Game = {
     init: init, startStage: startStage, stop: stop, setPaused: setPaused,
     isActive: function () { return G.active; }, isPaused: function () { return G.paused; },
     isOver: function () { return G.over; }, isCleared: function () { return G.cleared; },
     keyDown: keyDown, keyUp: keyUp, releaseAll: releaseAll,
+    setSkin: setSkin,
+    getSkin: function () { return G.skin; },
+    getSkinLevel: function () { return G.skinLevel; },
+    getAbility: function () { return G.ability; },
     snapshot: snapshot, debug: debug
   };
   window.__TOWER = { state: snapshot, debug: debug, game: TOWER.Game };

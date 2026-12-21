@@ -1,6 +1,6 @@
 /* =========================================================
    WORLD TOWER CLIMB — stage data (browser + Node verifier)
-   8 towers (ordered by real height) · world width 480 · altitude
+   12 towers (ordered by real height) · world width 480 · altitude
    (y) measured in px from the ground (y = 0) upward. Units on
    the HUD are converted to real metres with stage.heightPx -> stage.heightM.
    ========================================================= */
@@ -238,7 +238,153 @@
   };
 
   /* =========================================================
-     STAGE 5 — 롯데월드타워 (555m · 서울)
+     STAGE 5 — 광저우 CTF 금융센터 (530m · 광저우)
+     ========================================================= */
+  var guangzhou = {
+    id: 'guangzhou', no: 5, name: '광저우 CTF 금융센터', en: 'GUANGZHOU CTF FINANCE CENTRE', city: '광저우',
+    heightM: 530, heightPx: 1700,
+    tagline: '테라코타와 유리로 층층이 물러선 계단식 마천루, 초고속 더블 데크 리프트와 스프링으로 주강 야경 위로',
+    gimmicks: ['초고속 더블 데크 리프트', '스프링 점프', '테라코타·유리 계단식 타워'],
+    parTime: 155, star3Time: 124,
+    start: { x: 62, y: 0 },
+    goal: { x: 252, y: 1700 },
+    wind: null, windZones: [], bolts: [],
+    tips: [
+      { y: 60, text: '테라코타와 유리로 층층이 물러선 타워! 더블 데크 리프트를 타고 주강 야경 위로 올라가자' },
+      { y: 360, text: '반짝이는 유리 구간은 미끄러워요. 멈추려면 미리 키를 떼세요' },
+      { y: 740, text: '노란 스프링을 밟으면 4개 층을 단숨에 뛰어넘어요!' },
+      { y: 1500, text: '초고속 더블 데크 리프트가 정상까지 데려다줘요! 거의 다 왔어요' }
+    ],
+    platforms: [
+      P(54, 38, 58, 'terracotta'),
+      P(150, 72, 54, 'terracotta'),
+      P(244, 106, 52, 'terracotta'),
+      P(338, 140, 50, 'terracotta'),
+      M(232, 174, 52, 'decker', 232, 292, 30, 0),              // 더블 데크 리프트 1 (118px · 30px/s)
+      P(150, 308, 50, 'terracotta'),
+      P(60, 342, 56, 'terracotta', { cp: '강변 전망대' }),
+      P(148, 376, 48, 'glass', { slippery: true }),
+      P(234, 410, 48, 'terracotta'),
+      P(320, 444, 50, 'terracotta'),
+      M(232, 478, 52, 'decker', 232, 598, 32, 0.2),            // 더블 데크 리프트 2 (120px · 32px/s)
+      P(148, 614, 50, 'terracotta'),
+      P(58, 648, 54, 'terracotta'),
+      P(146, 682, 48, 'glass', { slippery: true }),
+      P(232, 716, 48, 'terracotta'),
+      P(318, 750, 50, 'spring'),                               // 스프링 → 135px (854px 대로)
+      P(402, 854, 48, 'terracotta'),
+      P(310, 888, 50, 'terracotta'),
+      P(220, 922, 48, 'terracotta'),
+      P(128, 956, 50, 'terracotta', { cp: '타워 갤러리' }),
+      P(44, 990, 54, 'glass', { slippery: true }),
+      P(132, 1024, 48, 'terracotta'),
+      P(218, 1058, 48, 'terracotta'),
+      M(304, 1092, 50, 'decker', 394, 1092, 20, 0.2),          // 가로 더블 데크 리프트 (90px · 20px/s)
+      P(396, 1126, 48, 'terracotta'),
+      P(306, 1160, 50, 'terracotta'),
+      P(216, 1194, 48, 'glass', { slippery: true }),
+      P(126, 1228, 50, 'terracotta'),
+      P(40, 1262, 54, 'terracotta', { cp: '주강 스카이 데크' }),
+      P(128, 1296, 48, 'terracotta'),
+      P(214, 1330, 48, 'spring'),                              // 스프링 → 1434px 대로
+      P(296, 1434, 50, 'terracotta'),
+      P(386, 1468, 48, 'glass', { slippery: true }),
+      P(296, 1502, 50, 'terracotta'),
+      M(206, 1536, 50, 'decker', 206, 1656, 34, 0.15),         // 더블 데크 리프트 3 (120px · 34px/s)
+      P(120, 1672, 50, 'terracotta'),
+      P(214, 1700, 76, 'summit')
+    ],
+    coins: [
+      C(83, 54), C(177, 88), C(270, 122), C(363, 156), C(258, 190), C(175, 324),
+      C(88, 358), C(172, 392), C(258, 426), C(345, 460), C(258, 494), C(173, 630),
+      C(85, 664), C(170, 698), C(256, 732), C(343, 766), C(426, 870), C(335, 904),
+      C(244, 938), C(153, 972), C(71, 1006), C(156, 1040), C(242, 1074), C(329, 1108),
+      C(420, 1142), C(331, 1176), C(240, 1210), C(151, 1244), C(67, 1278), C(152, 1312),
+      C(238, 1346), C(321, 1450), C(410, 1484), C(321, 1518), C(231, 1552), C(145, 1688),
+      C(252, 1716), C(64, 682), C(138, 1058), C(302, 1536)
+    ]
+  };
+
+  /* =========================================================
+     STAGE 6 — 원 월드 트레이드 센터 (541m · 뉴욕)
+     ========================================================= */
+  var onewtc = {
+    id: 'onewtc', no: 6, name: '원 월드 트레이드 센터', en: 'ONE WORLD TRADE CENTER', city: '뉴욕',
+    heightM: 541, heightPx: 1760,
+    tagline: '팔각형으로 깎여 올라가는 은빛 유리 프리즘, 104층 전망대와 첨탑 — 허드슨 강 건너 맨해튼 야경',
+    gimmicks: ['허드슨 강풍', '미끄러운 유리 파사드', '팔각형 테이퍼드 프리즘'],
+    parTime: 165, star3Time: 132,
+    start: { x: 62, y: 0 },
+    goal: { x: 344, y: 1760 },
+    wind: null,
+    windZones: [
+      { yMin: 500, period: 5.4, duration: 1.8, first: 2.0, strength: 95, max: 28, warn: 0.8, label: '허드슨 강풍' },
+      { yMin: 1160, period: 4.6, duration: 2.0, first: 0.8, strength: 135, max: 38, warn: 0.8, label: '상층 강풍' }
+    ],
+    bolts: [],
+    tips: [
+      { y: 60, text: '팔각형 유리 프리즘 타워를 오른다! 반짝이는 유리 발판은 미끄러워요' },
+      { y: 520, text: '허드슨 강에서 강풍이 불어와요! 반대 키로 버티거나 대시로 뚫으세요' },
+      { y: 1170, text: '상층 강풍이 더 거세졌어요. 미끄러운 유리 위에서 조심!' },
+      { y: 1260, text: '104층 전망대! 뉴욕 스카이라인과 첨탑이 눈앞이에요' }
+    ],
+    platforms: [
+      P(54, 38, 58, 'octa'),
+      P(150, 72, 54, 'octa', { slippery: true }),
+      P(244, 106, 52, 'octa'),
+      P(338, 140, 50, 'octa', { slippery: true }),
+      M(246, 174, 48, 'elevator', 246, 294, 28, 0),            // 스카이 리프트 1 (120px · 28px/s)
+      P(162, 310, 50, 'octa'),
+      P(72, 344, 56, 'octa', { cp: '허드슨 광장 전망대' }),
+      P(156, 378, 48, 'octa', { slippery: true }),
+      P(242, 412, 48, 'octa'),
+      P(328, 446, 50, 'octa'),
+      M(236, 480, 48, 'elevator', 236, 600, 30, 0.2),          // 스카이 리프트 2 (120px · 30px/s)
+      P(150, 616, 50, 'octa'),
+      P(60, 650, 54, 'octa', { slippery: true }),
+      P(146, 684, 48, 'octa'),
+      P(232, 718, 48, 'octa'),
+      P(318, 752, 50, 'octa', { slippery: true }),
+      P(404, 786, 46, 'octa'),
+      P(312, 820, 48, 'octa'),
+      M(206, 854, 52, 'elevator', 312, 854, 20, 0.25),         // 가로 스카이 리프트 (106px · 20px/s)
+      P(396, 888, 48, 'octa', { slippery: true }),
+      P(304, 922, 50, 'octa'),
+      P(212, 956, 48, 'octa', { cp: '유리 파사드 데크' }),
+      P(122, 990, 52, 'octa', { slippery: true }),
+      P(36, 1024, 54, 'octa'),
+      P(124, 1058, 50, 'octa'),
+      P(212, 1092, 48, 'octa', { slippery: true }),
+      P(300, 1126, 50, 'octa'),
+      M(388, 1126, 48, 'elevator', 388, 1256, 30, 0.1),        // 스카이 리프트 3 (130px · 30px/s)
+      P(302, 1272, 52, 'octa', { cp: '104층 전망대' }),
+      P(212, 1306, 48, 'octa', { slippery: true }),
+      P(122, 1340, 48, 'octa'),
+      P(36, 1374, 54, 'octa', { slippery: true }),
+      P(124, 1408, 48, 'octa'),
+      P(212, 1442, 48, 'octa', { slippery: true }),
+      P(300, 1476, 50, 'octa'),
+      M(388, 1476, 48, 'elevator', 388, 1606, 32, 0.2),        // 스카이 리프트 4 (130px · 32px/s)
+      P(300, 1622, 50, 'octa', { slippery: true }),
+      P(210, 1656, 48, 'octa'),
+      P(122, 1690, 48, 'octa', { cp: '첨탑 입구' }),
+      P(214, 1726, 48, 'octa', { slippery: true }),
+      P(306, 1760, 76, 'summit')
+    ],
+    coins: [
+      C(83, 54), C(177, 88), C(270, 122), C(363, 156), C(270, 190), C(187, 326),
+      C(100, 360), C(180, 394), C(266, 428), C(353, 462), C(260, 496), C(175, 632),
+      C(87, 666), C(170, 700), C(256, 734), C(343, 768), C(427, 802), C(336, 836),
+      C(232, 870), C(420, 904), C(329, 938), C(236, 972), C(148, 1006), C(63, 1040),
+      C(149, 1074), C(236, 1108), C(325, 1142), C(412, 1142), C(328, 1288), C(236, 1322),
+      C(146, 1356), C(63, 1390), C(148, 1424), C(236, 1458), C(325, 1492), C(412, 1492),
+      C(325, 1638), C(234, 1672), C(146, 1706), C(238, 1742), C(344, 1776), C(66, 684),
+      C(218, 990), C(216, 1690)
+    ]
+  };
+
+  /* =========================================================
+     STAGE 7 — 롯데월드타워 (555m · 서울)
      ========================================================= */
   var lotte = {
     id: 'lotte', no: 5, name: '롯데월드타워', en: 'LOTTE WORLD TOWER', city: '서울',
@@ -385,7 +531,86 @@
   };
 
   /* =========================================================
-     STAGE — 메카 로얄 시계탑 (601m · 메카)
+     STAGE 8 — 핑안 국제금융센터 (599m · 선전)
+     ========================================================= */
+  var pingan = {
+    id: 'pingan', no: 8, name: '핑안 국제금융센터', en: 'PING AN FINANCE CENTRE', city: '선전',
+    heightM: 599, heightPx: 1800,
+    tagline: '8개의 웅장한 스테인리스 메가 기둥과 V자 피라미드 정상 — 붕괴 발판과 리프트를 타고 선전 야경을 뚫고',
+    gimmicks: ['8개의 스테인리스 메가 기둥', '붕괴 발판', '고공 바람'],
+    parTime: 175, star3Time: 140,
+    start: { x: 62, y: 0 },
+    goal: { x: 338, y: 1800 },
+    wind: null,
+    windZones: [
+      { yMin: 560, period: 5.2, duration: 1.8, first: 2.0, strength: 100, max: 30, warn: 0.8, label: '고공 바람' },
+      { yMin: 1210, period: 4.4, duration: 2.0, first: 0.8, strength: 150, max: 40, warn: 0.8, label: '상층 돌풍' }
+    ],
+    bolts: [],
+    tips: [
+      { y: 60, text: '스테인리스 메가 기둥 타워! 빛나는 붕괴 발판은 밟고 잠시 뒤 부서져요. 바로 다음 발판으로!' },
+      { y: 580, text: '고공 바람이 불기 시작해요. 반대 키로 버티거나 대시로 뚫으세요' },
+      { y: 1220, text: '상층 돌풍이 더 강해졌어요! 부서지는 발판 위에서 서두르지 말고 차분히' },
+      { y: 1660, text: 'V자 피라미드 정상이 눈앞! 마지막 붕괴 발판을 조심하세요' }
+    ],
+    platforms: [
+      P(54, 38, 58, 'mega'),
+      P(150, 72, 54, 'mega'),
+      P(244, 106, 52, 'megacrumble'),
+      P(338, 140, 50, 'mega'),
+      M(246, 174, 48, 'elevator', 246, 294, 28, 0),            // 메가 리프트 1 (120px · 28px/s)
+      P(162, 310, 50, 'mega'),
+      P(72, 344, 56, 'mega', { cp: '메가 기둥 광장' }),
+      P(156, 378, 48, 'megacrumble'),
+      P(242, 412, 48, 'mega'),
+      P(328, 446, 50, 'mega'),
+      M(236, 480, 48, 'elevator', 236, 600, 30, 0.2),          // 메가 리프트 2 (120px · 30px/s)
+      P(150, 616, 50, 'mega'),
+      P(60, 650, 54, 'mega'),
+      P(146, 684, 48, 'megacrumble'),
+      P(232, 718, 48, 'mega'),
+      P(318, 752, 50, 'mega'),
+      P(404, 786, 46, 'megacrumble'),
+      P(312, 820, 48, 'mega'),
+      M(206, 854, 52, 'elevator', 312, 854, 20, 0.25),         // 가로 메가 리프트 (106px · 20px/s)
+      P(396, 888, 48, 'mega'),
+      P(304, 922, 50, 'megacrumble'),
+      P(212, 956, 48, 'mega'),
+      P(122, 990, 52, 'mega', { cp: '스테인리스 데크' }),
+      P(36, 1024, 54, 'mega'),
+      P(124, 1058, 50, 'megacrumble'),
+      P(212, 1092, 48, 'mega'),
+      P(300, 1126, 50, 'mega'),
+      M(388, 1126, 48, 'elevator', 388, 1256, 30, 0.1),        // 메가 리프트 3 (130px · 30px/s)
+      P(302, 1272, 52, 'mega', { cp: 'V자 피라미드 입구' }),
+      P(212, 1306, 48, 'megacrumble'),
+      P(122, 1340, 48, 'mega'),
+      P(36, 1374, 54, 'mega'),
+      P(124, 1408, 48, 'megacrumble'),
+      P(212, 1442, 48, 'mega'),
+      P(300, 1476, 50, 'mega'),
+      M(388, 1476, 48, 'elevator', 388, 1606, 32, 0.2),        // 메가 리프트 4 (130px · 32px/s)
+      P(300, 1622, 50, 'megacrumble'),
+      P(210, 1656, 48, 'mega', { cp: '피라미드 정상 전망대' }),
+      P(122, 1690, 48, 'mega'),
+      P(210, 1724, 48, 'megacrumble'),
+      P(300, 1766, 50, 'mega'),
+      P(300, 1800, 76, 'summit')
+    ],
+    coins: [
+      C(83, 54), C(177, 88), C(270, 122), C(363, 156), C(270, 190), C(187, 326),
+      C(100, 360), C(180, 394), C(266, 428), C(353, 462), C(260, 496), C(175, 632),
+      C(87, 666), C(170, 700), C(256, 734), C(343, 768), C(427, 802), C(336, 836),
+      C(232, 870), C(420, 904), C(329, 938), C(236, 972), C(148, 1006), C(63, 1040),
+      C(149, 1074), C(236, 1108), C(325, 1142), C(412, 1142), C(328, 1288), C(236, 1322),
+      C(146, 1356), C(63, 1390), C(148, 1424), C(236, 1458), C(325, 1492), C(412, 1492),
+      C(325, 1638), C(234, 1672), C(146, 1706), C(234, 1740), C(325, 1782), C(338, 1816),
+      C(334, 480), C(306, 1160)
+    ]
+  };
+
+  /* =========================================================
+     STAGE 9 — 메카 로얄 시계탑 (601m · 메카)
      ========================================================= */
   var makkah = {
     id: 'makkah', no: 6, name: '메카 로얄 시계탑', en: 'MAKKAH CLOCK ROYAL TOWER', city: '메카',
@@ -465,7 +690,7 @@
   };
 
   /* =========================================================
-     STAGE — 상하이 타워 (632m · 상하이)
+     STAGE 10 — 상하이 타워 (632m · 상하이)
      ========================================================= */
   var shanghai = {
     id: 'shanghai', no: 7, name: '상하이 타워', en: 'SHANGHAI TOWER', city: '상하이',
@@ -548,7 +773,90 @@
   };
 
   /* =========================================================
-     STAGE — 부르즈 할리파 (828m · 두바이)
+     STAGE 11 — 메르데카 118 (679m · 쿠알라룸푸르)
+     ========================================================= */
+  var merdeka = {
+    id: 'merdeka', no: 11, name: '메르데카 118', en: 'MERDEKA 118', city: '쿠알라룸푸르',
+    heightM: 679, heightPx: 2020,
+    tagline: '비대칭 다이아몬드 면으로 반짝이는 초고층과 세계 2위 첨탑 — 열대의 밤, 돌풍과 유리, 고속 리프트를 뚫고',
+    gimmicks: ['비대칭 다이아몬드 파사드', '열대 돌풍', '고속 리프트·스프링', '미끄러운 유리'],
+    parTime: 200, star3Time: 160,
+    start: { x: 62, y: 0 },
+    goal: { x: 422, y: 2020 },
+    wind: null,
+    windZones: [
+      { yMin: 560, period: 5.4, duration: 1.8, first: 2.0, strength: 105, max: 30, warn: 0.8, label: '열대 돌풍', color: '#9fffe8' },
+      { yMin: 1180, period: 4.6, duration: 2.0, first: 1.0, strength: 140, max: 38, warn: 0.8, label: '상층 돌풍' },
+      { yMin: 1700, period: 4.0, duration: 1.9, first: 0.6, strength: 160, max: 42, warn: 0.8, label: '첨탑 돌풍' }
+    ],
+    bolts: [],
+    tips: [
+      { y: 60, text: '다이아몬드처럼 반짝이는 메르데카 118! 부르즈 할리파 직전 마지막 관문이에요' },
+      { y: 560, text: '열대의 돌풍이 불어와요! 반대 키로 버티거나 대시로 뚫으세요' },
+      { y: 700, text: '노란 스프링을 밟으면 첨탑 중턱까지 단숨에 튀어 올라요!' },
+      { y: 1200, text: '상층 돌풍이 더 강해졌어요. 미끄러운 유리 위에서 중심을 잡으세요' },
+      { y: 1720, text: '세계 2위 첨탑이 눈앞! 첨탑 돌풍을 뚫고 정상 깃발을 잡으세요' }
+    ],
+    platforms: [
+      P(54, 38, 58, 'diamond'),
+      P(150, 72, 54, 'diamond', { slippery: true }),
+      P(244, 106, 52, 'diamond'),
+      P(338, 140, 50, 'diamond', { slippery: true }),
+      M(246, 174, 48, 'elevator', 246, 294, 34, 0),            // 고속 리프트 1 (120px · 34px/s)
+      P(162, 310, 50, 'diamond'),
+      P(72, 344, 56, 'diamond', { cp: '메르데카 광장 전망대' }),
+      P(156, 378, 48, 'diamond', { slippery: true }),
+      P(242, 412, 48, 'diamond'),
+      P(328, 446, 50, 'diamond'),
+      M(236, 480, 48, 'elevator', 236, 600, 36, 0.2),          // 고속 리프트 2 (120px · 36px/s)
+      P(150, 616, 50, 'diamond'),
+      P(60, 650, 54, 'glass', { slippery: true }),
+      P(146, 684, 48, 'spring'),                               // 스프링 → 135px (786px 대로)
+      P(230, 786, 50, 'diamond'),
+      P(316, 820, 50, 'diamond', { cp: '다이아몬드 파사드 데크' }),
+      P(402, 854, 48, 'diamond'),
+      P(310, 888, 50, 'diamond'),
+      M(204, 922, 58, 'elevator', 318, 922, 22, 0.2),          // 가로 고속 리프트 (114px · 22px/s)
+      P(396, 956, 48, 'diamond', { slippery: true }),
+      P(304, 990, 50, 'diamond'),
+      P(212, 1024, 48, 'glass', { slippery: true }),
+      P(122, 1058, 52, 'diamond', { cp: '미드타운 전망대' }),
+      P(36, 1092, 54, 'diamond', { slippery: true }),
+      P(124, 1126, 50, 'diamond'),
+      P(212, 1160, 48, 'diamond', { slippery: true }),
+      P(300, 1194, 50, 'diamond'),
+      M(388, 1194, 48, 'elevator', 388, 1324, 38, 0.1),        // 고속 리프트 3 (130px · 38px/s)
+      P(302, 1340, 52, 'diamond', { cp: '첨탑 전망대' }),
+      P(212, 1374, 48, 'glass', { slippery: true }),
+      P(122, 1408, 48, 'diamond'),
+      P(36, 1442, 54, 'diamond', { slippery: true }),
+      P(124, 1476, 48, 'diamond'),
+      P(212, 1510, 48, 'diamond', { slippery: true }),
+      P(300, 1544, 50, 'spring'),                              // 스프링 → 1648px 대로
+      P(386, 1648, 46, 'diamond', { slippery: true }),
+      P(298, 1682, 48, 'diamond'),
+      P(210, 1716, 48, 'diamond', { cp: '첨탑 중턱 전망대' }),
+      P(122, 1750, 48, 'glass', { slippery: true }),
+      P(36, 1784, 54, 'diamond'),
+      M(126, 1818, 50, 'elevator', 126, 1948, 40, 0.15),       // 고속 리프트 4 (130px · 40px/s)
+      P(218, 1964, 48, 'diamond', { slippery: true }),
+      P(310, 1998, 48, 'diamond'),
+      P(384, 2020, 76, 'summit')
+    ],
+    coins: [
+      C(83, 54), C(177, 88), C(270, 122), C(363, 156), C(270, 190), C(187, 326),
+      C(100, 360), C(180, 394), C(266, 428), C(353, 462), C(260, 496), C(175, 632),
+      C(87, 666), C(170, 700), C(255, 802), C(341, 836), C(426, 870), C(335, 904),
+      C(233, 938), C(420, 972), C(329, 1006), C(236, 1040), C(148, 1074), C(63, 1108),
+      C(149, 1142), C(236, 1176), C(325, 1210), C(412, 1210), C(328, 1356), C(236, 1390),
+      C(146, 1424), C(63, 1458), C(148, 1492), C(236, 1526), C(325, 1560), C(409, 1664),
+      C(322, 1698), C(234, 1732), C(146, 1766), C(63, 1800), C(151, 1834), C(242, 1980),
+      C(334, 2014), C(422, 2036), C(248, 446), C(236, 820), C(128, 1442), C(316, 2032)
+    ]
+  };
+
+  /* =========================================================
+     STAGE 12 — 부르즈 할리파 (828m · 두바이)
      ========================================================= */
   var burj = {
     id: 'burj', no: 8, name: '부르즈 할리파', en: 'BURJ KHALIFA', city: '두바이',
@@ -647,8 +955,9 @@
     ]
   };
 
-  /* Height order (real-world metres): 236 → 330 → 333 → 508 → 555 → 601 → 632 → 828 */
-  var STAGES = [namsan, eiffel, tokyo, taipei, lotte, makkah, shanghai, burj];
+  /* Height order (real-world metres):
+     236 → 330 → 333 → 508 → 530 → 541 → 555 → 599 → 601 → 632 → 679 → 828 */
+  var STAGES = [namsan, eiffel, tokyo, taipei, guangzhou, onewtc, lotte, pingan, makkah, shanghai, merdeka, burj];
 
   /* Numbering always follows the STAGES order so a single array change
      keeps stage numbers, unlock order, verifier and UI in sync. */
@@ -656,14 +965,141 @@
     st.no = i + 1;
     st.platforms.forEach(function (p) {
       if (p.kind === 'spring') p.spring = true;
-      if (p.kind === 'crumble') p.crumble = true;
+      if (p.kind === 'crumble' || p.kind === 'megacrumble') p.crumble = true;
       if (p.kind === 'summit') p.summit = true;
     });
   });
 
+  /* =========================================================
+     SHOP — coin wallet, skins (+ classic) & donation config
+     =========================================================
+     Coin rules (wallet is saved in localStorage under `wallet`):
+       · every ★ picked up inside a stage goes straight into the wallet
+         (coins already picked in a run stay in the wallet even if the run fails)
+       · clearing a tower gives a bonus: first clear +40 ★, repeat clears +10 ★
+     Older saves without `wallet` receive the sum of their best-run coins once. */
+  var COIN_RULES = {
+    perCoin: 1,
+    firstClearBonus: 40,
+    repeatClearBonus: 10
+  };
+
+  /* =========================================================
+     SKIN ABILITIES & FUSION (합성)
+     =========================================================
+     Each shop skin carries a passive `ability` (classic = none, i.e. the
+     EXACT original physics so verify/reachability.js stays 12/12 PASS).
+     The pricier the skin, the stronger the passive. Owning duplicate copies
+     lets you fuse (합성) them in the inventory: 1 extra copy → +1 level
+     (max Lv.5) and every level adds a bit more:
+       speedMul +0.01 · jumpMul +0.01 · windResist +0.05 · invulnMul +0.10
+       iceGrip +0.08 · +1 bonus heart / +1 coin bonus every 2 levels. */
+  var FUSION = {
+    maxLevel: 5,
+    maxCopies: 9,
+    perLevel: { speedMul: 0.01, jumpMul: 0.01, windResist: 0.05, invulnMul: 0.10, iceGrip: 0.08, heartEvery: 2, coinEvery: 2 },
+    caps: { windResist: 0.75, iceGrip: 0.90, invulnMul: 2.5, bonusHearts: 3, coinBonus: 3 }
+  };
+
+  var SKINS = [
+    { id: 'classic', name: '기본 등반가', en: 'CLASSIC CLIMBER', price: 0, default: true,
+      desc: '노란 모자와 청록 재킷, 빨간 목도리의 오리지널 등반가', colors: ['#ffd23e', '#3cc8e8', '#ee4a3c'] },
+    /* ---- 코인 스킨 7종 (게임 코인 ★ 으로 구매 · 사본은 같은 가격) ---- */
+    { id: 'knight', name: '황금 기사', en: 'GOLDEN KNIGHT', price: 60,
+      desc: '금빛 판금 갑옷과 붉은 망토·깃털 투구, 등에 멘 황금 방패', colors: ['#ffd23e', '#e8483c', '#ffe9a6'],
+      ability: { speedMul: 1.03, jumpMul: 1.03 } },
+    { id: 'parka', name: '겨울 파카 등반가', en: 'WINTER PARKA', price: 90,
+      desc: '복슬복슬 털 후드 파카와 청록 목도리, 방한 부츠', colors: ['#e8683a', '#fff2d8', '#38c8c0'],
+      ability: { jumpMul: 1.04, iceGrip: 0.5 } },
+    { id: 'ninja', name: '그림자 닌자', en: 'SHADOW NINJA', price: 120,
+      desc: '밤빛 닌자복과 붉은 머리띠·복면, 살금살금 등반', colors: ['#2a3060', '#e8384a', '#f0c8a0'],
+      ability: { speedMul: 1.06, invulnMul: 1.3 } },
+    { id: 'astro', name: '우주비행사', en: 'ASTRONAUT', price: 150,
+      desc: '반짝이는 버블 헬멧과 산소 탱크, 무중력 같은 등반', colors: ['#f4f6ff', '#7fd8ff', '#ff8a2a'],
+      ability: { jumpMul: 1.07, windResist: 0.3 } },
+    { id: 'cyber', name: '네온 사이버 등반가', en: 'NEON CYBER', price: 200,
+      desc: '네온 모히칸과 발광 바이저, 사이버펑크 재킷', colors: ['#ff2fa8', '#00f0ff', '#8affa0'],
+      ability: { speedMul: 1.08, coinBonus: 1, iceGrip: 0.5 } },
+    { id: 'wizard', name: '별빛 마법사', en: 'STAR WIZARD', price: 260,
+      desc: '보랏빛 별 무늬 뾰족 모자와 수염, 반짝이는 별 지팡이', colors: ['#6a3cc8', '#ffe14a', '#f4f0ff'],
+      ability: { jumpMul: 1.09, windResist: 0.45, invulnMul: 1.4 } },
+    { id: 'pirate', name: '해적 선장', en: 'PIRATE CAPTAIN', price: 320,
+      desc: '삼각 해적 모자와 안대, 금단추 붉은 코트의 바다 사나이', colors: ['#b83030', '#1c2440', '#ffd23e'],
+      ability: { speedMul: 1.10, coinBonus: 1, bonusHearts: 1 } },
+    /* ---- 프리미엄(유료) 스킨 3종 — 각 ₩500, 해금 코드로 영구 해금 · 사본은 ★500 ---- */
+    { id: 'royal', name: '왕실 황금 기사', en: 'ROYAL GOLDEN KNIGHT', price: 500, dupPrice: 500, premium: true,
+      desc: '왕관과 로열 블루 망토, 빛나는 황금 대검을 든 왕실 근위대', colors: ['#ffd23e', '#2a5ad8', '#fff2b8'],
+      ability: { speedMul: 1.12, jumpMul: 1.10, coinBonus: 1 } },
+    { id: 'celestial', name: '천상의 날개 등반가', en: 'CELESTIAL WINGED', price: 500, dupPrice: 500, premium: true,
+      desc: '반짝 후광과 은빛 깃털 날개, 별가루가 흩날리는 천상의 등반가', colors: ['#eaf2ff', '#ffe14a', '#a8c0f0'],
+      ability: { jumpMul: 1.12, windResist: 0.5, bonusHearts: 1, invulnMul: 1.5 } },
+    { id: 'dragon', name: '불꽃 드래곤 등반가', en: 'FLAME DRAGON', price: 500, dupPrice: 500, premium: true,
+      desc: '뿔 달린 드래곤 후드와 불꽃 날개·꼬리, 황금 눈의 전설의 등반가', colors: ['#e8382a', '#ff9a2a', '#ffe14a'],
+      ability: { speedMul: 1.14, jumpMul: 1.12, coinBonus: 1, bonusHearts: 1, windResist: 0.4 } }
+  ];
+
+  var SKIN_BY_ID_INTERNAL = {};
+  SKINS.forEach(function (s) { SKIN_BY_ID_INTERNAL[s.id] = s; });
+
+  /* Resolved passive ability for a skin at a fusion level (1..FUSION.maxLevel). */
+  function resolveAbility(skinId, level) {
+    var skin = SKIN_BY_ID_INTERNAL[skinId] || SKIN_BY_ID_INTERNAL.classic;
+    var lv = Math.max(1, Math.min(FUSION.maxLevel, Math.floor(Number(level) || 1)));
+    var base = (skin && skin.ability) || {};
+    var pl = FUSION.perLevel, caps = FUSION.caps;
+    var d = lv - 1;
+    var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+    return {
+      id: skin ? skin.id : 'classic',
+      name: skin ? skin.name : '기본 등반가',
+      level: lv,
+      speedMul: 1 + Math.max(0, ((base.speedMul || 1) - 1) + pl.speedMul * d),
+      jumpMul: 1 + Math.max(0, ((base.jumpMul || 1) - 1) + pl.jumpMul * d),
+      windResist: clamp((base.windResist || 0) + pl.windResist * d, 0, caps.windResist),
+      invulnMul: clamp((base.invulnMul || 1) + pl.invulnMul * d, 1, caps.invulnMul),
+      iceGrip: clamp((base.iceGrip || 0) + pl.iceGrip * d, 0, caps.iceGrip),
+      bonusHearts: clamp((base.bonusHearts || 0) + Math.floor(d / pl.heartEvery), 0, caps.bonusHearts),
+      coinBonus: clamp((base.coinBonus || 0) + Math.floor(d / pl.coinEvery), 0, caps.coinBonus)
+    };
+  }
+
+  /* Premium (유료) skins — ₩500 each. The game is static (no server), so:
+       1. ”구매 ₩500”을 누르면 paymentUrl(비워 두면 DONATION_CONFIG.url)을 새 탭으로 열어 금액(500)을 함께 전달합니다.
+       2. 입금 확인 후 받은 ”해금 코드”를 카드의 입력창에 넣으면 그 스킨이 영구 해금됩니다.
+     해금 코드 규칙 (대소문자·앞뒤 공백 무시):
+       · codes      : 모든 프리미엄 스킨에 통용되는 공용 코드 (기본 테스트 코드 'TOWER500')
+       · skinCodes  : 스킨별 전용 코드를 두고 싶을 때 그 스킨 id 배열에 추가
+       · 다른 결제 링크를 쓰려면 paymentUrl 에 카카오페이/토스/Ko-fi 주소를 넣으세요(비우면 DONATION_CONFIG.url 사용). */
+  var PREMIUM_CONFIG = {
+    priceKRW: 500,
+    paymentUrl: '',
+    codes: ['TOWER500'],
+    skinCodes: { royal: [], celestial: [], dragon: [] },
+    memo: '세계 타워 오르기 프리미엄 스킨'
+  };
+
+  /* Donation (후원하기) configuration — edit this one object to hook up a real link.
+     · url: leave '' to show the "not configured yet" notice.
+            e.g. 'https://qr.kakaopay.com/...' (카카오페이), 'https://toss.me/...' (토스),
+                 'https://ko-fi.com/...' (Ko-fi), 'https://paypal.me/...'
+     · {amount} placeholder is replaced with the chosen amount; without a placeholder
+       the amount is appended as ?<amountParam>=<amount> (e.g. ?amount=3000).
+     · amountParam: set to false/null to send the bare url without any amount parameter. */
+  var DONATION_CONFIG = {
+    url: '',
+    provider: '카카오페이 · 토스 · Ko-fi',
+    presets: [1000, 3000, 5000, 10000],
+    defaultAmount: 3000,
+    amountParam: 'amount',
+    recipient: '',
+    memo: '세계 타워 오르기 후원'
+  };
+
   return {
     WORLD_W: WORLD_W, VIEW_W: VIEW_W, VIEW_H: VIEW_H,
     STAGES: STAGES,
+    COIN_RULES: COIN_RULES, SKINS: SKINS, FUSION: FUSION, resolveAbility: resolveAbility,
+    DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG,
     MOVER_DWELL: MOVER_DWELL,
     moverDwell: moverDwell,
     moverLength: moverLength,
