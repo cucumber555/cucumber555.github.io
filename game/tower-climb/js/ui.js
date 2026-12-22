@@ -153,13 +153,18 @@
         s.modeRewards = {};
         const rawMR = (parsed.modeRewards && typeof parsed.modeRewards === 'object' && !Array.isArray(parsed.modeRewards)) ? parsed.modeRewards : {};
         (DATA.GAME_MODES || []).forEach(function (m) { if (rawMR[m.id]) s.modeRewards[m.id] = true; });
-        /* thief skin reward: granted flag and ownership always stay in sync */
-        if (s.modeRewards.thief && s.owned.indexOf('thief') === -1) s.owned.push('thief');
-        if (s.owned.indexOf('thief') !== -1) {
-          s.modeRewards.thief = true;
-          if (!s.copies.thief) s.copies.thief = 1;
-          if (!s.levels.thief) s.levels.thief = 1;
-        }
+        /* reward skin sync: every mode that grants a reward skin keeps its
+           granted flag and ownership in sync (thief → 그림자 도둑 · hard → 별 머리 등반가) */
+        (DATA.GAME_MODES || []).forEach(function (m) {
+          if (!m.rewardSkin) return;
+          const rs = m.rewardSkin;
+          if (s.modeRewards[m.id] && s.owned.indexOf(rs) === -1) s.owned.push(rs);
+          if (s.owned.indexOf(rs) !== -1) {
+            s.modeRewards[m.id] = true;
+            if (!s.copies[rs]) s.copies[rs] = 1;
+            if (!s.levels[rs]) s.levels[rs] = 1;
+          }
+        });
       }
       return s;
   }
@@ -480,6 +485,16 @@
      ========================================================= */
   const RESULT_ACTIONS = { clear: 'clear', fail: 'fail', pause: 'pause' };
 
+  /* 실패 원인 문구 — result.cause 기준(하드모드 추락 낙사는 원인이 더 분명하게) */
+  function failCauseText(result) {
+    const c = result && result.cause;
+    if (c === 'fall') return (result && result.hard) ? '높은 곳에서 추락했습니다!' : '발판 아래로 추락했습니다!';
+    if (c === 'police') return '순찰 경찰에게 붙잡혔습니다!';
+    if (c === 'bolt') return '낙하 볼트에 맞았습니다!';
+    if (c === 'hurt') return '장애물에 부딪혔습니다!';
+    return '';
+  }
+
   function showResult(result) {
     resultShown = true;
     const isClear = result.kind === 'clear';
@@ -491,7 +506,7 @@
     $('result-title').textContent = isClear ? result.stageName + ' 정상 정복!' : '하트를 모두 잃었어요';
     $('result-sub').textContent = isClear
       ? result.stageCity + ' · ' + result.heightM + 'm — ' + (isFinal ? '세계의 모든 타워를 정복했습니다!' : '세계의 타워를 하나 정복했습니다!')
-      : '도달 고도 ' + result.maxAltM + 'm / ' + result.heightM + 'm — 다시 도전해 보세요!';
+      : ((failCauseText(result) ? failCauseText(result) + ' ' : '') + '도달 고도 ' + result.maxAltM + 'm / ' + result.heightM + 'm — 다시 도전해 보세요!');
 
     const starsEl = $('result-stars');
     if (isClear) {
@@ -510,7 +525,7 @@
     let newBest = false, newStars = false;
     let firstClear = false;
     let clearBonus = 0;
-    let thiefReward = null;   /* 'earned' | 'owned' | null */
+    let rewardResults = [];   /* [{ modeId, skinId, status: 'earned' | 'owned' }] */
     if (isClear) {
       if (!prev || !prev.cleared || result.time < prev.time) newBest = true;
       if (!prev || result.stars > (prev.stars || 0)) newStars = true;
@@ -542,18 +557,26 @@
           mp.unlocked = 1;
         }
       }
-      /* thief mode reward: clearing Burj Khalifa (stage 12) grants the thief skin forever */
-      if (resultModeIds.indexOf('thief') !== -1 && result.stageIdx === STAGES.length - 1) {
-        if (skinOwned('thief')) {
-          save.modeRewards.thief = true;
-          thiefReward = 'owned';
-        } else {
-          save.owned.push('thief');
-          save.copies.thief = 1;
-          save.levels.thief = 1;
-          save.modeRewards.thief = true;
-          thiefReward = 'earned';
-        }
+      /* mode rewards: clearing Burj Khalifa (stage 12) with a reward mode ON
+         grants that mode's reward skin forever. With hard + thief both ON
+         both skins (star + thief) are granted together. Already-owned skins
+         are never granted twice. */
+      if (result.stageIdx === STAGES.length - 1) {
+        resultModeIds.forEach(function (mid) {
+          const m = modeInfo(mid);
+          if (!m || !m.rewardSkin) return;
+          const rs = m.rewardSkin;
+          if (skinOwned(rs)) {
+            save.modeRewards[mid] = true;
+            rewardResults.push({ modeId: mid, skinId: rs, status: 'owned' });
+          } else {
+            save.owned.push(rs);
+            save.copies[rs] = 1;
+            save.levels[rs] = 1;
+            save.modeRewards[mid] = true;
+            rewardResults.push({ modeId: mid, skinId: rs, status: 'earned' });
+          }
+        });
       }
       persist();
       updateWalletUI(true);
@@ -574,8 +597,17 @@
         stats.innerHTML += row('세계 완주', '★ ' + STAGES.length + ' / ' + STAGES.length + ' 타워 · ' + totalStars() + ' / ' + (STAGES.length * 3) + '★');
       }
       stats.innerHTML += row('게임모드', modeNamesText(resultModeIds) + (resultModeKey !== 'normal' ? ' <span class="badge">' + resultModeKey + '</span>' : ''));
-      if (thiefReward === 'earned') stats.innerHTML += row('도둑 스킨 선물', '🎁 영구 지급! 인벤토리(E)에서 장착할 수 있어요');
-      else if (thiefReward === 'owned') stats.innerHTML += row('도둑 스킨', '✓ 이미 보유 중');
+      rewardResults.forEach(function (rr) {
+        const rskin = SKIN_BY_ID[rr.skinId];
+        if (rr.skinId === 'thief') {
+          if (rr.status === 'earned') stats.innerHTML += row('도둑 스킨 선물', '🎁 영구 지급! 인벤토리(E)에서 장착할 수 있어요');
+          else stats.innerHTML += row('도둑 스킨', '✓ 이미 보유 중');
+          return;
+        }
+        const gift = (rskin && rskin.giftName) || ((rskin ? rskin.name : rr.skinId) + ' 스킨');
+        if (rr.status === 'earned') stats.innerHTML += row(gift, '🎁 ' + gift + ' 선물 — 영구 지급! 인벤토리(E)에서 장착할 수 있어요');
+        else stats.innerHTML += row(gift, '✓ 이미 보유 중');
+      });
     } else {
       stats.innerHTML =
         row('도달 고도', result.maxAltM + 'm / ' + result.heightM + 'm')

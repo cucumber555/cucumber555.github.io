@@ -1047,11 +1047,17 @@
      (its [id] gets a badge, an independent progress bucket and a card in
      the 🎮 게임모드 tab automatically). */
   var GAME_MODE_MAX = 2;
+  /* 하드모드 낙사 판정 기준(px): 공중 최고점(airPeakY)에서 이만큼 이상 떨어져 착지하면 즉시 낙사.
+     · 최대 점프 높이(기본 2단 점프 83.6px, 최강 점프 스킨 Lv.5 2단 점프 113.5px)보다 높아서
+       제자리 점프가 빗나가 같은 발판에 다시 내려앉는 것은 안전.
+     · 스프링 최대 높이(기본 130.9px)보다 낮아서 스프링을 놓치고 떨어지면 바로 낙사.
+     · 12개 스테이지 정상 등반 경로의 최대 하강(기본 스킨 29.5px · 최강 점프 스킨 39.7px)보다 충분히 큼. */
+  var HARD_FALL_LETHAL_PX = 120;
   var GAME_MODES = [
     { id: 'hard', name: '하드모드', en: 'HARD MODE', badge: '하드', icon: '♥', color: '#ff6a5a',
-      desc: '목숨은 단 1개! 스킨의 하트 보너스도 무시되고, 체크포인트가 잠겨 부활 없이 한 번의 실수로 바로 실패합니다.',
-      rules: ['목숨 1개 강제 (스킨 하트 보너스 무시)', '체크포인트 비활성 · 부활 없음', '1회 피격 · 낙하 시 즉시 실패'],
-      maxHearts: 1, noCheckpoints: true },
+      desc: '목숨은 단 1개! 스킨의 하트 보너스도 무시되고, 체크포인트가 잠겨 부활 없이 한 번의 실수로 바로 실패합니다. 높은 곳에서 떨어지면 낙사합니다. 부르즈 할리파를 완주하면 별 머리 스킨을 영구 선물로 받습니다.',
+      rules: ['목숨 1개 강제 (스킨 하트 보너스 무시)', '체크포인트 비활성 · 부활 없음', '1회 피격 · 낙하 시 즉시 실패', '높은 곳에서 추락 시 즉시 낙사 (' + HARD_FALL_LETHAL_PX + 'px 이상 · 발판 3~4칸 높이)', '부르즈 할리파 완주 시 별 머리 스킨 영구 지급'],
+      maxHearts: 1, noCheckpoints: true, fallLethalPx: HARD_FALL_LETHAL_PX, rewardSkin: 'star' },
     { id: 'thief', name: '도둑모드', en: 'THIEF MODE', badge: '도둑', icon: '🎒', color: '#ffd23e',
       desc: '장착 스킨과 상관없이 도둑 스킨으로 플레이! 모든 스테이지에 순찰 경찰이 배치되며, 부르즈 할리파를 완주하면 도둑 스킨을 영구 선물로 받습니다.',
       rules: ['전용 도둑 스킨으로 플레이 (장착 스킨은 그대로 유지)', '순찰 경찰 — 접촉 시 피격 · 넉백 · 무적', '부르즈 할리파 완주 시 도둑 스킨 영구 지급'],
@@ -1218,7 +1224,10 @@
       ability: { speedMul: 1.14, jumpMul: 1.12, coinBonus: 1, bonusHearts: 1, windResist: 0.4 } },
     /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 도둑모드로 부르즈 할리파를 완주하면 영구 지급 ---- */
     { id: 'thief', name: '그림자 도둑', en: 'SHADOW THIEF', price: 0, reward: true, rewardMode: 'thief',
-      desc: '검은 비니와 복면, 줄무늬 도둑 상의, 등에 멘 작은 보따리 — 도둑모드 완주 선물 (상점 미판매)', colors: ['#181a26', '#e8e8f0', '#b08040'] }
+      desc: '검은 비니와 복면, 줄무늬 도둑 상의, 등에 멘 작은 보따리 — 도둑모드 완주 선물 (상점 미판매)', colors: ['#181a26', '#e8e8f0', '#b08040'] },
+    /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 하드모드로 부르즈 할리파를 완주하면 영구 지급 ---- */
+    { id: 'star', name: '별 머리 등반가', en: 'STARHEAD CLIMBER', price: 0, reward: true, rewardMode: 'hard', giftName: '별 머리 스킨',
+      desc: '반짝이는 황금빛 별 머리와 밤하늘빛 재킷, 혜성 목도리 — 하드모드 완주 선물 (상점 미판매)', colors: ['#ffd93e', '#5a48c8', '#4ad8ff'] }
   ];
 
   var SKIN_BY_ID_INTERNAL = {};
@@ -1312,6 +1321,7 @@
     STAGES: STAGES,
     COIN_RULES: COIN_RULES, SKINS: SKINS, FUSION: FUSION, resolveAbility: resolveAbility,
     GAME_MODES: GAME_MODES, GAME_MODE_MAX: GAME_MODE_MAX, getGameMode: getGameMode, modeKey: modeKey,
+    HARD_FALL_LETHAL_PX: HARD_FALL_LETHAL_PX,
     policeForStage: policeForStage, POLICE_H: POLICE_H,
     DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG, ACCOUNT_CONFIG: ACCOUNT_CONFIG,
     sha256Hex: sha256Hex, hashCode: hashCode,

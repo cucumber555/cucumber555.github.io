@@ -16,6 +16,9 @@
   const CRUMBLE_DELAY = 0.45;
   const CRUMBLE_REGEN = 2.4;
   const CLEAR_SHOW_DELAY = 1.5;
+  /* 하드모드 낙사 기준(px): 공중 최고점과 착지 지점의 차이가 이 값 이상이면 즉시 낙사.
+     data.js의 GAME_MODES 설명 문구와 같은 값을 쓴다. */
+  const HARD_FALL_LETHAL_PX = (DATA && DATA.HARD_FALL_LETHAL_PX) || 120;
 
   let hooks = {};
   let ctx = null, canvas = null;
@@ -34,7 +37,8 @@
     stats: { falls: 0, hits: 0, jumps: 0, doubleJumps: 0, dashes: 0, springs: 0 },
     boltWarned: [], fireT: 0, dustT: 0, streakT: 0,
     skin: 'classic', skinLevel: 1, ability: null,
-    modes: [], modeKey: 'normal', hard: false, thief: false, playSkin: 'classic', police: []
+    modes: [], modeKey: 'normal', hard: false, thief: false, playSkin: 'classic', police: [],
+    failCause: null
   };
   G.ability = DATA.resolveAbility('classic', 1);
 
@@ -49,7 +53,7 @@
     G.stage = stage;
     G.stageIdx = idx;
     G.t = 0; G.clearT = 0; G.clearTime = 0; G.clearReported = false;
-    G.cleared = false; G.over = false; G.paused = false;
+    G.cleared = false; G.over = false; G.paused = false; G.failCause = null;
     /* ---- active game modes (hard · thief) ---- */
     const modeIds = Array.isArray(G.modes) ? G.modes : [];
     G.hard = modeIds.indexOf('hard') !== -1;
@@ -108,6 +112,7 @@
     const s = PHYS.createPlayerState(stage.start.x, stage.start.y);
     s.onGround = true; s.platformId = 0; s.coyote = C.COYOTE; s.jumpsLeft = 1; s.airDash = true;
     s.maxY = stage.start.y;
+    s.airPeakY = s.y; s.lastFallDist = 0;
     G.player = s;
 
     Input.left = Input.right = Input.jumpHeld = Input.dashHeld = false;
@@ -236,7 +241,7 @@
     p.x = G.respawn.x; p.y = G.respawn.y; p.vx = 0; p.vy = 0;
     p.onGround = true; p.platformId = -1; p.coyote = C.COYOTE; p.jumpsLeft = 1;
     p.usedDouble = false; p.dashT = 0; p.dashCd = 0; p.airDash = true; p.windV = 0; p.slippery = false;
-    p.lastLandId = -1;
+    p.lastLandId = -1; p.airPeakY = p.y; p.lastFallDist = 0;
     G.invuln = 1.6 * ((G.ability && G.ability.invulnMul) || 1); G.hurtT = 0.35;
     resetCrumble();
     G.camBottom = camTarget();
@@ -252,7 +257,7 @@
     TOWER.Audio.play(cause === 'fall' ? 'fall' : 'hurt');
     burst(G.player.x, G.player.y + 8, 16, ['#ff5a4a', '#ffd23e', '#ffffff'], { speed: 130, grav: 200 });
     if (G.hearts <= 0) {
-      G.over = true;
+      G.over = true; G.failCause = cause;
       TOWER.Audio.play('fail');
       if (hooks.onFail) hooks.onFail(resultSummary('fail', cause));
       return;
@@ -390,7 +395,24 @@
     Input.jumpQueued = false; Input.dashQueued = false;
 
     const prevVy = p.vy;
+    const wasAir = !p.onGround;
     const ev = PHYS.step(p, inp, G.platforms, dt, VW);
+
+    /* ---- hard-mode fall tracking: airPeakY = highest altitude while airborne ----
+       Reset while grounded; on a landing step (wasAir && onGround) the drop
+       from the air peak to the landing spot is the fall distance. Springs keep
+       the climber airborne (no 'land' event) so a full bounce is never scored
+       until the climber actually lands on a platform. */
+    let landedFallDist = 0;
+    if (p.onGround) {
+      if (wasAir) {
+        landedFallDist = p.airPeakY - p.y;
+        p.lastFallDist = landedFallDist;
+      }
+      p.airPeakY = p.y;
+    } else if (p.y > p.airPeakY) {
+      p.airPeakY = p.y;
+    }
 
     for (let i = 0; i < ev.length; i++) {
       const e = ev[i];
@@ -430,6 +452,14 @@
           }
         }
       }
+    }
+
+    /* ---- hard mode: a fall from a high spot is instantly lethal ----
+       Only when hard mode is ON (normal · thief-only never apply this).
+       With 1 heart in hard mode, loseHeart('fall') ends the run at once. */
+    if (G.hard && wasAir && p.onGround && landedFallDist >= HARD_FALL_LETHAL_PX && !G.cleared) {
+      loseHeart('fall');
+      if (G.over) return;
     }
 
     /* ---- thief mode patrol police ---- */
@@ -720,6 +750,7 @@
       ability: G.ability ? { id: G.ability.id, name: G.ability.name, level: G.ability.level, speedMul: +G.ability.speedMul.toFixed(3), jumpMul: +G.ability.jumpMul.toFixed(3), windResist: +G.ability.windResist.toFixed(3), invulnMul: +G.ability.invulnMul.toFixed(3), iceGrip: +G.ability.iceGrip.toFixed(3), bonusHearts: G.ability.bonusHearts, coinBonus: G.ability.coinBonus } : null,
       stageIdx: G.stageIdx, stageId: st.id, stageNo: st.no, stageName: st.name, stageCity: st.city,
       heightM: st.heightM, heightPx: st.heightPx,
+      hardFallLimitPx: HARD_FALL_LETHAL_PX, failCause: G.failCause || null,
       altitudePx: Math.round(p.y), altitudeM: Math.min(st.heightM, Math.max(0, Math.round((p.y / st.heightPx) * st.heightM))),
       progress: Math.max(0, Math.min(1, p.y / st.heightPx)),
       time: +G.t.toFixed(2), clearTime: G.cleared ? +G.clearTime.toFixed(2) : null,
@@ -733,6 +764,7 @@
         onGround: p.onGround, platformId: p.platformId, jumpsLeft: p.jumpsLeft, usedDouble: p.usedDouble,
         dashCd: +p.dashCd.toFixed(2), dashT: +p.dashT.toFixed(2), slippery: p.slippery, airDash: p.airDash,
         windV: +p.windV.toFixed(1), maxY: +p.maxY.toFixed(1),
+        airPeakY: +(+p.airPeakY || 0).toFixed(1), lastFallDist: +(p.lastFallDist || 0).toFixed(1),
         invuln: +G.invuln.toFixed(2), state: playerStateNow(), face: p.face
       },
       camBottom: +G.camBottom.toFixed(1), floorY: G.baseFloor,
@@ -832,6 +864,7 @@
       const p = G.player;
       p.x = clamp(x, C.W / 2, VW - C.W / 2); p.y = y; p.vx = opts.vx || 0; p.vy = opts.vy || 0;
       p.onGround = !!opts.onGround; p.platformId = -1; p.jumpsLeft = 1; p.usedDouble = false; p.dashT = 0; p.dashCd = 0; p.windV = 0;
+      p.airPeakY = p.y; p.lastFallDist = 0;
       G.camBottom = camTarget();
       if (hooks.onHud) hooks.onHud(snapshot());
     },
@@ -886,6 +919,7 @@
     getPlaySkin: function () { return G.playSkin || G.skin; },
     getSkin: function () { return G.skin; },
     getSkinLevel: function () { return G.skinLevel; },
+    HARD_FALL_LETHAL_PX: HARD_FALL_LETHAL_PX,
     getAbility: function () { return G.ability; },
     snapshot: snapshot, debug: debug
   };

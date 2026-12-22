@@ -62,7 +62,9 @@
     celestial: { k: '#1a2044', c: '#ffe14a', C: '#c8a81a', s: '#eaf2ff', S: '#a8c0f0', e: '#2a3a7a', w: '#ffe14a', j: '#eaf2ff', J: '#a8c0f0', p: '#c8d8ff', P: '#8098d0', b: '#ffe14a', B: '#c8a81a', r: '#ffe9a6', R: '#c8a84a', o: '#ffe14a' },
     dragon: { k: '#2a0a0a', c: '#fff2d8', C: '#d8b890', s: '#ffb070', S: '#d88448', e: '#ffe14a', w: '#ffffff', j: '#e8382a', J: '#9a1c14', p: '#8a2c1c', P: '#5a1a10', b: '#ff9a2a', B: '#c85a10', r: '#ffb03a', R: '#c86a1a', o: '#4a1810' },
     /* 도둑모드 전용 보상 스킨 — 검은 비니·복면, 줄무늬 상의, 작은 보따리 */
-    thief: { k: '#07080f', c: '#1c1f2e', C: '#30344a', s: '#f2c9a0', S: '#c89468', e: '#ffffff', w: '#ffffff', j: '#eef0f8', J: '#2a2e44', p: '#22243a', P: '#10111c', b: '#6a4a24', B: '#4a3018', r: '#14161f', R: '#0a0c14', o: '#101018' }
+    thief: { k: '#07080f', c: '#1c1f2e', C: '#30344a', s: '#f2c9a0', S: '#c89468', e: '#ffffff', w: '#ffffff', j: '#eef0f8', J: '#2a2e44', p: '#22243a', P: '#10111c', b: '#6a4a24', B: '#4a3018', r: '#14161f', R: '#0a0c14', o: '#101018' },
+    /* 하드모드 완주 보상 스킨 — 반짝이는 황금 별 머리, 밤하늘빛 재킷, 혜성 목도리 */
+    star: { k: '#2a1608', c: '#ffd93e', C: '#e0a018', s: '#ffe9a6', S: '#e8b860', e: '#3a2208', w: '#fff6a8', j: '#5a48c8', J: '#3a2c90', p: '#2a2a5a', P: '#1a1840', b: '#ffd93e', B: '#c8891a', r: '#4ad8ff', R: '#1c88c0', o: '#241a3c' }
   };
   const BASE = [
     '....kkkk....',
@@ -333,6 +335,80 @@
       // small loot sack slung on the back
       box(-2, 8, 3, 5, '#a67a3e'); p(-2, 8, '#d0a45e'); p(0, 9, '#7a5424'); p(-3, 10, '#8a6230'); p(-4, 11, '#6a4a1c'); p(-3, 12, '#6a4a1c');
       p(-1, 7, '#5a3c18'); p(0, 7, '#5a3c18'); p(-1, 10, '#ffd23e');
+    } else if (skinId === 'star') {
+      /* 별 머리: 등반가 머리를 덮는 반짝이는 황금 5각 별 (귀여운 얼굴 포함) */
+      const STAR_MAP = [
+        '.....YY.....',
+        '....YWWY....',
+        '....YWWY....',
+        'YYYYYWWYYYYY',
+        '.YYYYYYYYYD.',
+        '..YYYYYYDD..',
+        '..YYYYYYDD..',
+        '.YYYY..YDDD.',
+        '.YYY....DDD.'
+      ];
+      const STAR_COL = { Y: '#ffd93e', W: '#fff6a8', D: '#e0a018' };
+      const OUT = '#3a2008';
+      const cells = {};
+      for (let r = 0; r < STAR_MAP.length; r++) {
+        for (let c = 0; c < 12; c++) {
+          const ch = STAR_MAP[r][c];
+          if (ch !== '.' && ch !== ' ') cells[c + ',' + r] = STAR_COL[ch];
+        }
+      }
+      const sy = -1;
+      function hasStar(c, r) { return cells[c + ',' + r] !== undefined; }
+      /* 1px dark outline around the star for crisp contrast on any sky */
+      for (let r = -1; r <= 9; r++) {
+        for (let c = -1; c <= 12; c++) {
+          if (hasStar(c, r)) continue;
+          if (hasStar(c - 1, r) || hasStar(c + 1, r) || hasStar(c, r - 1) || hasStar(c, r + 1)) p(c, sy + r, OUT);
+        }
+      }
+      /* fill the V notch between the two bottom points so no base scarf peeks through */
+      p(5, sy + 8, OUT); p(6, sy + 8, OUT);
+      /* golden star body */
+      for (let r = 0; r < STAR_MAP.length; r++) {
+        for (let c = 0; c < 12; c++) {
+          const col = cells[c + ',' + r];
+          if (col) p(c, sy + r, col);
+        }
+      }
+      /* twinkling star glints around the head */
+      const tw = Math.floor(tt * 5) % 2 === 0;
+      const tw2 = Math.floor(tt * 3.5 + 1) % 2 === 0;
+      p(5, sy + 1, tw ? '#ffffff' : '#fff6a8'); p(5, sy + 2, tw ? '#ffffff' : '#fff6a8');
+      if (tw) {
+        p(10, -2, '#ffffff'); p(9, -1, '#fff6a8'); p(10, -1, '#ffffff'); p(11, -1, '#fff6a8'); p(10, 0, '#fff6a8');
+      } else {
+        p(10, -1, '#fff6a8');
+      }
+      if (tw2) {
+        p(-2, 3, '#ffffff'); p(-1, 4, '#fff6a8'); p(-2, 5, '#fff6a8');
+        p(13, 6, '#fff6a8'); p(12, 7, '#ffffff');
+      } else {
+        p(-1, 4, '#fff6a8');
+      }
+      /* cute face on the star: glossy eyes, rosy cheeks, tiny smile */
+      if (state === 'hurt') {
+        p(4, sy + 4, OUT); p(3, sy + 5, OUT); p(4, sy + 5, OUT);
+        p(7, sy + 4, OUT); p(7, sy + 5, OUT); p(8, sy + 5, OUT);
+      } else {
+        p(4, sy + 4, '#3a2208'); p(4, sy + 5, '#3a2208');
+        p(7, sy + 4, '#3a2208'); p(7, sy + 5, '#3a2208');
+        if (tw2) { p(4, sy + 4, '#ffffff'); p(7, sy + 4, '#ffffff'); }
+      }
+      p(3, sy + 5, '#ff9c6a'); p(8, sy + 5, '#ff9c6a');
+      p(5, sy + 6, '#c8681a'); p(6, sy + 6, '#c8681a');
+      /* chest star emblem */
+      const em = Math.floor(tt * 3) % 2 === 0 ? '#fff6a8' : '#ffd93e';
+      p(5, 9, '#fff6a8'); p(4, 10, em); p(5, 10, '#ffffff'); p(6, 10, em); p(5, 11, '#ffd93e');
+      /* comet-trail sparkles while airborne or dashing */
+      if (state === 'jump' || state === 'doublejump' || state === 'dash') {
+        const dy = state === 'dash' ? 2 : 0;
+        p(-2, 6 + dy, '#ffe98a'); p(-3, 8 + dy, '#ffd93e'); p(-1, 11 + dy, '#4ad8ff'); p(-2, 13 + dy, '#4ad8ff');
+      }
     }
   }
 
