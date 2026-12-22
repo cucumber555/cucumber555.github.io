@@ -1340,6 +1340,176 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
 }
 
 /* =========================================================
+   INVENTORY TOPBAR · ACCOUNT SETTINGS BUTTON
+   (인벤토리 탭 우측 상단 — 계정 설정으로 가는 버튼)
+   ========================================================= */
+.inv-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 10px;
+}
+.inv-topbar-title {
+  font-family: var(--en);
+  font-size: clamp(10px, 1.5vmin, 12px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7f95cc;
+}
+.account-open-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5em 1em;
+  font-weight: 700;
+  color: #fff6cf;
+  background: linear-gradient(#3a2c6a, #1c1648);
+  border-color: var(--gold);
+  border-bottom-color: #8a5a10;
+  white-space: nowrap;
+}
+.account-open-btn:hover { border-color: #fff1b8; filter: brightness(1.12); }
+
+/* =========================================================
+   ACCOUNT MODAL (계정 설정 · 계정 연동 · 클라우드 저장)
+   ========================================================= */
+.account-overlay { z-index: 50; padding: clamp(8px, 2vmin, 20px); }
+.account-card {
+  width: min(440px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(#14286a, #0a1744);
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  box-shadow: 0 8px 0 #020612, inset 0 1px 0 rgba(255, 255, 255, .1);
+  overflow: hidden;
+  text-align: left;
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(4, 8, 28, .55);
+  border-bottom: 2px solid #2c4a9a;
+  flex: none;
+}
+.account-head-title { min-width: 0; }
+.account-head h2 { margin: 2px 0 0; font-size: clamp(17px, 2.8vmin, 22px); color: #fff6cf; }
+#btn-account-close { flex: none; width: 44px; height: 44px; }
+.account-msg {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: clamp(11.5px, 1.7vmin, 13.5px);
+  font-weight: 700;
+  line-height: 1.45;
+  background: rgba(24, 60, 120, .75);
+  border-bottom: 1px solid #3a5cba;
+  color: #dbeaff;
+  flex: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.account-msg.ok { background: rgba(20, 92, 62, .82); color: #b6ffd8; border-bottom-color: #28c878; }
+.account-msg.warn { background: rgba(110, 40, 36, .84); color: #ffd2c8; border-bottom-color: #ff6a5a; }
+.account-body {
+  flex: 1;
+  overflow: auto;
+  padding: clamp(12px, 2vmin, 18px) clamp(12px, 2.2vmin, 20px);
+  -webkit-overflow-scrolling: touch;
+}
+.acc-intro { margin: 0 0 12px; font-size: clamp(12px, 1.8vmin, 14px); line-height: 1.6; color: #c3d0f0; word-break: keep-all; }
+.acc-intro b, .acc-hint b { color: var(--gold); }
+.acc-note { margin: 10px 0 0; font-size: clamp(11px, 1.6vmin, 12.5px); line-height: 1.5; color: #9db0de; word-break: keep-all; }
+.acc-actions { display: flex; flex-direction: column; gap: 8px; }
+.acc-main-btn { width: 100%; min-height: 44px; }
+.acc-mode-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.acc-mode-tab {
+  flex: 1;
+  min-height: 44px;
+  font-family: var(--kr);
+  font-weight: 700;
+  font-size: clamp(12.5px, 1.9vmin, 15px);
+  color: #b8c6ee;
+  background: #0c1a48;
+  border: 2px solid #2c4a9a;
+  border-bottom-width: 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.acc-mode-tab:hover { border-color: var(--line2); color: #fff6cf; }
+.acc-mode-tab:active { transform: translateY(2px); }
+.acc-mode-tab.active {
+  background: linear-gradient(#ffe07a, #f0a82a);
+  color: #2a1904;
+  border-color: #fff1b8;
+  border-bottom-color: #8a5a10;
+}
+.acc-form { display: flex; flex-direction: column; gap: 10px; }
+.acc-field { display: flex; flex-direction: column; gap: 4px; }
+.acc-label { font-size: clamp(11px, 1.6vmin, 12.5px); font-weight: 700; color: #9db0de; }
+.acc-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55em 0.75em;
+  font-family: var(--kr);
+  font-size: clamp(13px, 1.9vmin, 15px);
+  color: var(--cream);
+  background: #081334;
+  border: 2px solid #3a5cba;
+  border-radius: 5px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.acc-input::placeholder { color: #5f74a8; }
+.acc-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 210, 62, .22); }
+.acc-hint { margin: 0; font-size: clamp(10.5px, 1.55vmin, 12px); line-height: 1.5; color: #9db0de; word-break: keep-all; }
+.acc-hint.warn {
+  padding: 7px 9px;
+  border-radius: 5px;
+  color: #ffd2c8;
+  background: rgba(110, 40, 36, .6);
+  border: 1px solid #ff6a5a;
+}
+.acc-submit { width: 100%; min-height: 44px; margin-top: 2px; }
+.acc-back { margin-top: 12px; align-self: flex-start; min-height: 44px; }
+.acc-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: linear-gradient(#182f78, #0d1c50);
+  border: 2px solid var(--line2);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #020612;
+}
+.acc-avatar {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: #2a1904;
+  background: linear-gradient(#ffe07a, #f0a82a);
+  border: 2px solid #fff1b8;
+  border-radius: 6px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18);
+}
+.acc-user-info { min-width: 0; }
+.acc-user-name { margin: 0 0 2px; font-size: clamp(15px, 2.3vmin, 18px); font-weight: 700; color: #fff6cf; overflow-wrap: anywhere; }
+.acc-user-id, .acc-sync-time { margin: 0; font-size: clamp(11px, 1.65vmin, 13px); color: #9db0de; overflow-wrap: anywhere; }
+.acc-user-id b { color: #ffe9a6; font-family: var(--en); }
+.acc-sync-time b { color: #8affc0; font-family: var(--en); font-size: 0.95em; }
+
+/* =========================================================
    RESPONSIVE
    ========================================================= */
 @media (max-width: 900px) {
@@ -1373,6 +1543,9 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
   .inv-preview-wrap { width: 88px; height: 96px; }
   canvas.inv-big-preview { width: 78px; height: 84px; }
   .skin-code-input { font-size: 10px; padding: 0.34em 0.4em; }
+  .account-card { max-height: 94vh; }
+  .acc-input { font-size: 16px; }
+  .inv-topbar { margin-bottom: 8px; }
 }
 @media (orientation: portrait) and (max-width: 720px) {
   #s-game { justify-content: flex-start; padding-top: 12vh; }

@@ -1190,11 +1190,23 @@
     memo: '세계 타워 오르기 후원'
   };
 
+  /* Account link (계정 연동 · 클라우드 저장 동기화) configuration.
+     · apiUrl: Cloudflare Worker 주소. 예) 'https://tower-climb-redeem.내닉네임.workers.dev'
+              (끝의 / 는 자동으로 정리됩니다.)
+     · 이 값을 비워 두면 게임은 PREMIUM_CONFIG.redeemApiUrl 을 대신 씁니다.
+       같은 Cloudflare Worker 하나를 1회용 코드와 계정 연동에 함께 쓰므로,
+       둘 중 한 곳에만 주소를 넣어도 두 기능이 모두 동작합니다.
+     · 둘 다 비어 있으면 계정 만들기/연결하기를 눌렀을 때 친절한 설정 안내만 보여 주고,
+       절대 가짜 성공을 내지 않습니다. (진행 데이터는 localStorage 에 그대로 유지) */
+  var ACCOUNT_CONFIG = {
+    apiUrl: 'https://dawn-salad-2752.cucu365.workers.dev/'
+  };
+
   return {
     WORLD_W: WORLD_W, VIEW_W: VIEW_W, VIEW_H: VIEW_H,
     STAGES: STAGES,
     COIN_RULES: COIN_RULES, SKINS: SKINS, FUSION: FUSION, resolveAbility: resolveAbility,
-    DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG,
+    DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG, ACCOUNT_CONFIG: ACCOUNT_CONFIG,
     sha256Hex: sha256Hex, hashCode: hashCode,
     MOVER_DWELL: MOVER_DWELL,
     moverDwell: moverDwell,

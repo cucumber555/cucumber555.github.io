@@ -12,6 +12,11 @@
   const Audio = TOWER.Audio;
   const TArt = TOWER.Art;
   const SAVE_KEY = 'tower_climb_8bit_v1';
+  /* 계정 세션 토큰은 게임 세이브(SAVE_KEY)와 완전히 분리된 키에만 보관합니다.
+     session = { token, username, displayName, lastSyncAt } — saveData 에는 절대 섞이지 않습니다. */
+  const SESSION_KEY = 'towerClimbSession_v1';
+  const AUTO_SYNC_DELAY = 1200;   /* 진행 저장 후 자동 PUT /save 디바운스 (ms) */
+  const ACCOUNT_NO_SERVER_MSG = '아직 계정 서버 URL이 설정되지 않았습니다. js/data.js의 ACCOUNT_CONFIG.apiUrl(또는 PREMIUM_CONFIG.redeemApiUrl)에 Cloudflare Worker 주소를 입력해 주세요.';
   const $ = function (id) { return document.getElementById(id); };
   const SKINS = DATA.SKINS || [];
   const SKIN_BY_ID = {};
@@ -19,6 +24,7 @@
   const COIN_RULES = DATA.COIN_RULES || { perCoin: 1, firstClearBonus: 40, repeatClearBonus: 10 };
   const DONATION = DATA.DONATION_CONFIG || { url: '', presets: [1000, 3000, 5000, 10000], defaultAmount: 3000, amountParam: 'amount' };
   const PREMIUM = DATA.PREMIUM_CONFIG || { priceKRW: 500, paymentUrl: '', redeemApiUrl: '', codes: [], skinCodes: {}, codeHashes: [], skinCodeHashes: {} };
+  const ACCOUNT = DATA.ACCOUNT_CONFIG || { apiUrl: '' };
   const FUSION = DATA.FUSION || { maxLevel: 5, maxCopies: 9 };
 
   let save = loadSave();
@@ -28,6 +34,19 @@
   let toastTimer = 0, tipTimer = 0, bannerTimer = 0;
   const hudCache = {};
   let resultShown = false;
+
+  /* ---- account / cloud-save state ---- */
+  let account = loadSession();          /* { token, username, displayName, lastSyncAt } | null */
+  let accountOpen = false;
+  let accountView = 'home';             /* 'home' | 'link' | 'session' */
+  let linkMode = 'register';            /* 'register' | 'login' */
+  let accountBusy = false;
+  let accountDirty = false;             /* local progress changed since the last successful upload */
+  let applyingRemote = false;           /* true while server saveData is being applied (skip auto-push) */
+  let autoSyncTimer = 0;
+  let autoSyncInFlight = false;
+  let saveRevision = 0;
+  let accountMsgTimer = 0;
 
   /* =========================================================
      save data
@@ -50,7 +69,12 @@
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return defaultSave();
-      const parsed = JSON.parse(raw);
+      return normalizeSave(JSON.parse(raw));
+    } catch (e) { return defaultSave(); }
+  }
+  /* Parses/sanitizes a save object (localStorage OR server saveData from 계정 연동)
+     into the current shape, running the same migrations as loadSave(). */
+  function normalizeSave(parsed) {
       const s = defaultSave();
       if (parsed && typeof parsed === 'object') {
         s.unlocked = Math.max(1, Math.min(STAGES.length, parseInt(parsed.unlocked, 10) || 1));
@@ -100,10 +124,13 @@
         });
       }
       return s;
-    } catch (e) { return defaultSave(); }
   }
   function persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ }
+    if (!applyingRemote) {
+      saveRevision += 1;
+      scheduleAutoSync();
+    }
   }
   function fmtNum(n) { return String(Math.floor(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function updateWalletUI(bump) {
@@ -561,6 +588,7 @@
 
   function closeShop() {
     if (!shopOpen) return;
+    if (accountOpen) closeAccount();
     shopOpen = false;
     $('shop').hidden = true;
     if (shopAutoPaused) {
@@ -1145,6 +1173,503 @@
   }
 
   /* =========================================================
+     ACCOUNT LINK · CLOUD SAVE (계정 설정 / 계정 연동 / 자동 동기화)
+     ========================================================= */
+  /* 계정 세션은 SAVE_KEY 와 별도인 SESSION_KEY 에만 보관한다 (saveData 에 토큰이 섞이지 않음). */
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.token !== 'string' || !/^[0-9a-f]{64}$/.test(parsed.token)) return null;
+      return {
+        token: parsed.token,
+        username: String(parsed.username || '').trim().toLowerCase(),
+        displayName: String(parsed.displayName || parsed.username || ''),
+        lastSyncAt: (typeof parsed.lastSyncAt === 'string' && parsed.lastSyncAt) ? parsed.lastSyncAt : null
+      };
+    } catch (e) { return null; }
+  }
+  function persistSession() {
+    try {
+      if (account) localStorage.setItem(SESSION_KEY, JSON.stringify(account));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  /* 계정 서버 베이스 URL: ACCOUNT_CONFIG.apiUrl 우선, 비어 있으면 PREMIUM_CONFIG.redeemApiUrl 재사용.
+     (같은 Cloudflare Worker 하나로 1회용 코드 + 계정 연동을 함께 쓰기 위함) */
+  function accountApiBase() {
+    const acct = (DATA.ACCOUNT_CONFIG && typeof DATA.ACCOUNT_CONFIG === 'object') ? DATA.ACCOUNT_CONFIG : ACCOUNT;
+    const rawAccount = String((acct && acct.apiUrl) || '').trim();
+    const rawPremium = String((PREMIUM && PREMIUM.redeemApiUrl) || '').trim();
+    const raw = rawAccount || rawPremium;
+    return raw ? raw.replace(/\/+$/, '') : '';
+  }
+
+  function fmtSyncTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    const p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+      p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function hasLocalProgress() {
+    if (!save) return false;
+    if (save.wallet > 0) return true;
+    if (save.unlocked > 1) return true;
+    if (Array.isArray(save.owned) && save.owned.length > 1) return true;
+    if (save.best && Object.keys(save.best).length > 0) return true;
+    return false;
+  }
+
+  /* ---- 서버 저장 동기화 ---- */
+  function setSyncStatus(text) {
+    const el = $('acc-session-status');
+    if (el) el.textContent = text;
+  }
+
+  function scheduleAutoSync() {
+    if (!account) return;
+    accountDirty = true;
+    if (!accountApiBase()) return;   /* 서버 URL 미설정 → 가만히 로컬 저장만 유지 */
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(function () {
+      autoSyncTimer = 0;
+      pushSaveToServer().then(function (out) {
+        /* 이전 요청이 아직 진행 중이었으면 잠시 뒤 다시 시도 (변경 유실 방지) */
+        if (out && out.error === 'busy') scheduleAutoSync();
+      });
+    }, AUTO_SYNC_DELAY);
+  }
+
+  /* PUT /save — 현재 로컬 save 전체를 계정 저장소로 올립니다. */
+  function pushSaveToServer() {
+    if (!account) return Promise.resolve({ ok: false, error: 'no-session' });
+    const apiBase = accountApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    if (autoSyncInFlight) return Promise.resolve({ ok: false, error: 'busy' });
+    const token = account.token;
+    const rev = saveRevision;
+    let payload;
+    try { payload = JSON.parse(JSON.stringify(save)); } catch (e) { payload = save; }
+    autoSyncInFlight = true;
+    if (accountOpen && accountView === 'session') setSyncStatus('동기화 중…');
+    return fetch(apiBase + '/save', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ saveData: payload })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      autoSyncInFlight = false;
+      if (out.res.ok && out.data && out.data.ok === true) {
+        if (account && account.token === token) {
+          account.lastSyncAt = out.data.updatedAt || new Date().toISOString();
+          if (saveRevision === rev) accountDirty = false;
+          persistSession();
+          renderAccountUI();
+        }
+        if (saveRevision !== rev) scheduleAutoSync();
+        if (accountOpen && accountView === 'session') setSyncStatus('마지막 동기화 ' + fmtSyncTime(account ? account.lastSyncAt : null) + ' · 자동 저장됨');
+        return { ok: true, updatedAt: out.data.updatedAt };
+      }
+      if (out.res.status === 401) {
+        invalidateSession(out.data && out.data.error);
+        return { ok: false, error: 'unauthorized' };
+      }
+      const msg = (out.data && out.data.error) ? String(out.data.error) : ('동기화에 실패했어요. (HTTP ' + out.res.status + ')');
+      if (accountOpen && accountView === 'session') setSyncStatus('동기화 실패 — ' + msg);
+      return { ok: false, error: msg };
+    }).catch(function () {
+      autoSyncInFlight = false;
+      if (accountOpen && accountView === 'session') setSyncStatus('동기화 실패 — 인터넷 연결을 확인해 주세요. (로컬 저장은 유지됩니다)');
+      return { ok: false, error: 'network' };
+    });
+  }
+
+  /* GET /save — 서버의 최신 진행 데이터를 받아 이 기기에 반영합니다. */
+  function pullSaveFromServer() {
+    if (!account) return Promise.resolve({ ok: false, error: 'no-session' });
+    const apiBase = accountApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    const token = account.token;
+    return fetch(apiBase + '/save', {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + token }
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      if (out.res.ok && out.data && out.data.ok === true) {
+        if (!account || account.token !== token) return { ok: false, error: 'stale' };
+        if (out.data.user) {
+          account.username = String(out.data.user.username || account.username).trim().toLowerCase();
+          account.displayName = String(out.data.user.displayName || account.displayName);
+        }
+        if (typeof out.data.updatedAt === 'string' && out.data.updatedAt) account.lastSyncAt = out.data.updatedAt;
+        persistSession();
+        let changed = false;
+        if (out.data.saveData && typeof out.data.saveData === 'object' && !Array.isArray(out.data.saveData)) {
+          changed = applyServerSave(out.data.saveData);
+        }
+        accountDirty = false;
+        renderAccountUI();
+        return { ok: true, changed: changed, updatedAt: out.data.updatedAt };
+      }
+      if (out.res.status === 401) {
+        invalidateSession(out.data && out.data.error);
+        return { ok: false, error: 'unauthorized' };
+      }
+      const msg = (out.data && out.data.error) ? String(out.data.error) : ('불러오기에 실패했어요. (HTTP ' + out.res.status + ')');
+      return { ok: false, error: msg };
+    }).catch(function () {
+      return { ok: false, error: 'network' };
+    });
+  }
+
+  /* 서버에서 받은 saveData 를 localStorage(save)와 살아 있는 게임 상태 전체에 즉시 반영. */
+  function applyServerSave(rawSaveData) {
+    const incoming = normalizeSave(rawSaveData);
+    const changed = JSON.stringify(incoming) !== JSON.stringify(save);
+    if (!changed) return false;
+    applyingRemote = true;
+    save = incoming;
+    persist();                 /* applyingRemote → 자동 PUT 유발 안 함 */
+    applyingRemote = false;
+    refreshAfterSaveChange();
+    return true;
+  }
+
+  /* HUD · 지갑 · 스킨 · 스테이지 셀렉트 · 인벤토리까지 한 번에 갱신 */
+  function refreshAfterSaveChange() {
+    applyMute();
+    Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
+    for (const k in hudCache) delete hudCache[k];
+    updateWalletUI(false);
+    refreshTitle();
+    if (screen === 's-stages') renderStageList();
+    if (shopOpen) { renderShop(); setShopTab(shopTab); }
+    window.dispatchEvent(new CustomEvent('tower-save-updated'));
+  }
+
+  /* 세션이 만료·무효화됐을 때: 로그인 정보만 지우고 게임 세이브는 그대로 유지. */
+  function invalidateSession(reason) {
+    if (!account) return;
+    clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+    account = null;
+    accountDirty = false;
+    persistSession();
+    if (accountOpen) {
+      setAccountView('home');
+      showAccountMsg(reason ? String(reason) : '세션이 만료되었습니다. 계정 연동에서 다시 연결해 주세요.', 'warn', 6000);
+    }
+  }
+
+  /* 「지금 동기화」 — 올리지 못한 로컬 변경이 있으면 PUT, 아니면 GET 으로 최신 상태를 받아옵니다. */
+  function syncNow() {
+    if (!account) return Promise.resolve(false);
+    if (accountBusy) return Promise.resolve(false);
+    const apiBase = accountApiBase();
+    if (!apiBase) { showAccountMsg(ACCOUNT_NO_SERVER_MSG, 'warn'); return Promise.resolve(false); }
+    clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+    accountBusy = true; setAccountBusy(true, 'sync');
+    if (accountDirty) {
+      setSyncStatus('내 진행 데이터를 서버로 올리는 중…');
+      return pushSaveToServer().then(function (out) {
+        accountBusy = false; setAccountBusy(false);
+        if (out.ok) {
+          showAccountMsg('동기화 완료 — 내 진행 데이터를 서버에 저장했습니다.', 'ok', 5000);
+          setSyncStatus('마지막 동기화 ' + fmtSyncTime(account ? account.lastSyncAt : null) + ' · 서버 저장 완료');
+          renderAccountUI();
+          return true;
+        }
+        accountSyncFailedMessage(out);
+        return false;
+      });
+    }
+    setSyncStatus('서버의 최신 데이터를 확인하는 중…');
+    return pullSaveFromServer().then(function (out) {
+      accountBusy = false; setAccountBusy(false);
+      if (out.ok) {
+        if (out.changed) {
+          showAccountMsg('다른 기기에서 바뀐 진행 데이터를 이 기기에 반영했습니다.', 'ok', 5000);
+          setSyncStatus('마지막 동기화 ' + fmtSyncTime(account ? account.lastSyncAt : null) + ' · 최신 상태');
+        } else {
+          showAccountMsg('이미 최신 상태입니다.', 'ok', 4000);
+          setSyncStatus('마지막 동기화 ' + fmtSyncTime(account ? account.lastSyncAt : null) + ' · 최신 상태');
+        }
+        renderAccountUI();
+        return true;
+      }
+      accountSyncFailedMessage(out);
+      return false;
+    });
+  }
+  function accountSyncFailedMessage(out) {
+    if (out.error === 'busy') { showAccountMsg('동기화가 진행 중이에요. 잠시 후 다시 시도해 주세요.', 'warn', 4000); return; }
+    if (out.error === 'no-server') { showAccountMsg(ACCOUNT_NO_SERVER_MSG, 'warn'); return; }
+    if (out.error === 'unauthorized' || out.error === 'network') {
+      if (out.error === 'network') showAccountMsg('서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.', 'warn', 6000);
+      return;
+    }
+    showAccountMsg('동기화에 실패했어요. ' + out.error, 'warn', 6000);
+  }
+
+  /* ---- 계정 모달 UI ---- */
+  function showAccountMsg(text, kind, holdMs) {
+    const el = $('account-msg');
+    if (!el) return;
+    clearTimeout(accountMsgTimer);
+    if (!text) { el.hidden = true; el.textContent = ''; el.className = 'account-msg'; return; }
+    el.textContent = text;
+    el.className = 'account-msg' + (kind ? ' ' + kind : '');
+    el.hidden = false;
+    if (holdMs) accountMsgTimer = setTimeout(function () { el.hidden = true; }, holdMs);
+  }
+
+  function setAccountBusy(busy, which) {
+    accountBusy = !!busy;
+    ['btn-register', 'btn-login', 'btn-sync-now', 'btn-logout', 'btn-account-link', 'btn-mode-register', 'btn-mode-login'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.disabled = !!busy;
+    });
+    const rb = $('btn-register');
+    if (rb) rb.textContent = (busy && which === 'register') ? '만드는 중…' : '계정 만들기';
+    const lb = $('btn-login');
+    if (lb) lb.textContent = (busy && which === 'login') ? '연결하는 중…' : '연결하기';
+    const sb = $('btn-sync-now');
+    if (sb) sb.textContent = (busy && which === 'sync') ? '동기화 중…' : '지금 동기화';
+    const ob = $('btn-logout');
+    if (ob) ob.textContent = (busy && which === 'logout') ? '해제하는 중…' : '연결 해제';
+  }
+
+  function renderAccountUI() {
+    if (account) {
+      if ($('acc-user-displayname')) $('acc-user-displayname').textContent = account.displayName || account.username;
+      if ($('acc-user-username')) $('acc-user-username').textContent = account.username;
+      if ($('acc-last-sync')) $('acc-last-sync').textContent = fmtSyncTime(account.lastSyncAt);
+    }
+    if ($('login-overwrite-note')) $('login-overwrite-note').hidden = linkMode !== 'login' || !hasLocalProgress();
+  }
+
+  function setLinkMode(mode) {
+    linkMode = mode === 'login' ? 'login' : 'register';
+    const reg = linkMode === 'register';
+    $('btn-mode-register').classList.toggle('active', reg);
+    $('btn-mode-login').classList.toggle('active', !reg);
+    $('btn-mode-register').setAttribute('aria-selected', reg ? 'true' : 'false');
+    $('btn-mode-login').setAttribute('aria-selected', reg ? 'false' : 'true');
+    $('account-register-form').hidden = !reg;
+    $('account-login-form').hidden = reg;
+    $('login-overwrite-note').hidden = reg || !hasLocalProgress();
+    showAccountMsg('');
+  }
+
+  function setAccountView(view) {
+    accountView = (view === 'link' || view === 'session') ? view : 'home';
+    $('acc-view-home').hidden = accountView !== 'home';
+    $('acc-view-link').hidden = accountView !== 'link';
+    $('acc-view-session').hidden = accountView !== 'session';
+    if (accountView === 'link') setLinkMode(linkMode);
+    if (accountView === 'session') {
+      renderAccountUI();
+      setSyncStatus('게임 진행이 바뀌면 자동으로 동기화됩니다. 다른 기기에서 바꾼 내용은 새로고침하거나 「지금 동기화」로 받아옵니다.');
+    } else if (accountView === 'home') {
+      /* 연동 전 홈에서는 버튼만 */
+    }
+    const body = document.querySelector('.account-body');
+    if (body) body.scrollTop = 0;
+  }
+
+  function openAccount() {
+    if (!shopOpen) return false;
+    accountOpen = true;
+    const modal = $('account');
+    if (modal) modal.hidden = false;
+    showAccountMsg('');
+    if (account) {
+      renderAccountUI();
+      setAccountView('session');
+    } else {
+      setAccountView('home');
+    }
+    Audio.play('click');
+    return true;
+  }
+
+  function closeAccount() {
+    if (!accountOpen) return;
+    accountOpen = false;
+    const modal = $('account');
+    if (modal) modal.hidden = true;
+    showAccountMsg('');
+    clearTimeout(accountMsgTimer);
+    Audio.play('click');
+  }
+
+  function validateRegisterInput(displayName, username, password) {
+    const dn = String(displayName || '').trim();
+    if (dn.length < 1 || dn.length > 24) return '표시 이름은 1~24자로 입력해 주세요.';
+    const un = String(username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(un)) return '아이디는 영문 소문자·숫자·밑줄(_)만 사용해 3~20자로 입력해 주세요.';
+    const pw = String(password || '');
+    if (pw.length < 4 || pw.length > 64) return '비밀번호는 4~64자로 입력해 주세요.';
+    return '';
+  }
+
+  /* 만들기 — 현재 로컬 진행 데이터 전체를 계정 저장소(DB)로 옮겨 저장하고 세션을 받습니다. */
+  function doRegister() {
+    if (accountBusy) return Promise.resolve(false);
+    const displayName = $('acc-reg-displayname').value.trim();
+    const usernameRaw = $('acc-reg-username').value;
+    const username = usernameRaw.trim().toLowerCase();
+    const password = $('acc-reg-password').value;
+    const invalid = validateRegisterInput(displayName, usernameRaw, password);
+    if (invalid) { showAccountMsg(invalid, 'warn'); Audio.play('hurt'); return Promise.resolve(false); }
+    const apiBase = accountApiBase();
+    if (!apiBase) { showAccountMsg(ACCOUNT_NO_SERVER_MSG, 'warn'); Audio.play('hurt'); return Promise.resolve(false); }
+    setAccountBusy(true, 'register');
+    showAccountMsg('계정을 만드는 중…', '', 15000);
+    let payload;
+    try { payload = JSON.parse(JSON.stringify(save)); } catch (e) { payload = save; }
+    return fetch(apiBase + '/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: displayName, username: username, password: password, saveData: payload })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      setAccountBusy(false);
+      if (out.res.ok && out.data && out.data.ok === true && out.data.token) {
+        account = {
+          token: String(out.data.token),
+          username: String((out.data.user && out.data.user.username) || username).trim().toLowerCase(),
+          displayName: String((out.data.user && out.data.user.displayName) || displayName),
+          lastSyncAt: out.data.updatedAt || new Date().toISOString()
+        };
+        persistSession();
+        accountDirty = false;
+        clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+        $('acc-reg-password').value = '';
+        $('acc-login-password').value = '';
+        Audio.unlock(); Audio.play('buy');
+        setAccountView('session');
+        setSyncStatus('계정이 만들어졌고 현재 진행 데이터가 계정에 저장되었습니다. 진행 상황이 바뀌면 자동으로 동기화됩니다.');
+        showAccountMsg('계정 연동 완료! 다른 기기에서 아이디 「' + account.username + '」(으)로 연결하면 이어서 플레이할 수 있어요.', 'ok', 6000);
+        return true;
+      }
+      const msg = (out.data && out.data.error)
+        ? String(out.data.error)
+        : ('계정을 만들지 못했어요. (HTTP ' + out.res.status + ')');
+      showAccountMsg(msg, 'warn');
+      Audio.play('hurt');
+      return false;
+    }).catch(function () {
+      setAccountBusy(false);
+      showAccountMsg('서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.', 'warn');
+      Audio.play('hurt');
+      return false;
+    });
+  }
+
+  /* 연결하기 — 아이디·비밀번호로 로그인해 서버의 saveData 를 이 기기에 즉시 반영합니다. */
+  function doLogin() {
+    if (accountBusy) return Promise.resolve(false);
+    const username = $('acc-login-username').value.trim().toLowerCase();
+    const password = $('acc-login-password').value;
+    if (!username) { showAccountMsg('아이디를 입력해 주세요.', 'warn'); return Promise.resolve(false); }
+    if (!password) { showAccountMsg('비밀번호를 입력해 주세요.', 'warn'); return Promise.resolve(false); }
+    const apiBase = accountApiBase();
+    if (!apiBase) { showAccountMsg(ACCOUNT_NO_SERVER_MSG, 'warn'); Audio.play('hurt'); return Promise.resolve(false); }
+    setAccountBusy(true, 'login');
+    showAccountMsg('계정에 연결하는 중…', '', 15000);
+    return fetch(apiBase + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: username, password: password })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      setAccountBusy(false);
+      if (out.res.ok && out.data && out.data.ok === true && out.data.token) {
+        account = {
+          token: String(out.data.token),
+          username: String((out.data.user && out.data.user.username) || username).trim().toLowerCase(),
+          displayName: String((out.data.user && out.data.user.displayName) || username),
+          lastSyncAt: out.data.updatedAt || new Date().toISOString()
+        };
+        persistSession();
+        accountDirty = false;
+        clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+        $('acc-reg-password').value = '';
+        $('acc-login-password').value = '';
+        if (out.data.saveData && typeof out.data.saveData === 'object' && !Array.isArray(out.data.saveData)) {
+          applyServerSave(out.data.saveData);
+        }
+        Audio.unlock(); Audio.play('buy');
+        setAccountView('session');
+        setSyncStatus('계정에 저장된 진행 데이터를 이 기기에 불러왔습니다. 진행 상황이 바뀌면 자동으로 동기화됩니다.');
+        showAccountMsg('연결 완료! ' + account.displayName + '님의 진행 데이터를 이어서 플레이합니다.', 'ok', 6000);
+        return true;
+      }
+      const msg = (out.data && out.data.error)
+        ? String(out.data.error)
+        : ('연결하지 못했어요. (HTTP ' + out.res.status + ')');
+      showAccountMsg(msg, 'warn');
+      Audio.play('hurt');
+      return false;
+    }).catch(function () {
+      setAccountBusy(false);
+      showAccountMsg('서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.', 'warn');
+      Audio.play('hurt');
+      return false;
+    });
+  }
+
+  /* 연결 해제 — 서버 세션을 지우고(가능하면) 이 기기의 로그인 정보만 제거. 게임 세이브는 유지. */
+  function doLogout() {
+    if (accountBusy) return Promise.resolve(false);
+    if (!account) { setAccountView('home'); return Promise.resolve(false); }
+    const token = account.token;
+    const apiBase = accountApiBase();
+    clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+    setAccountBusy(true, 'logout');
+    showAccountMsg('연결을 해제하는 중…', '', 10000);
+    const finish = function () {
+      account = null;
+      accountDirty = false;
+      persistSession();
+      setAccountBusy(false);
+      $('acc-login-password').value = '';
+      setAccountView('home');
+      showAccountMsg('연결이 해제되었습니다. 게임 진행 데이터는 이 기기에 그대로 남아 있어요.', 'ok', 5000);
+      return true;
+    };
+    if (!apiBase) return Promise.resolve(finish());
+    return fetch(apiBase + '/auth/logout', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token }
+    }).catch(function () { return null; }).then(function () { return finish(); });
+  }
+
+  /* 페이지를 닫거나 새로고침하기 직전에 아직 못 올린 변경이 있으면 keepalive 로 마지막 저장을 시도. */
+  function flushPendingSave() {
+    if (!account || !accountDirty) return;
+    const apiBase = accountApiBase();
+    if (!apiBase) return;
+    try {
+      fetch(apiBase + '/save', {
+        method: 'PUT',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + account.token },
+        body: JSON.stringify({ saveData: save })
+      }).catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
+  /* =========================================================
      audio / mute
      ========================================================= */
   function applyMute() {
@@ -1175,6 +1700,14 @@
 
   function onKeyDown(e) {
     const code = e.code || '';
+    const t = e.target;
+    const typing = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
+    if (accountOpen) {
+      /* 계정 모달이 열려 있으면 입력칸 타이핑을 방해하지 않고 Esc 로만 닫습니다. */
+      if (code === 'Escape') { e.preventDefault(); closeAccount(); return; }
+      if (code === 'KeyM' && !typing) { e.preventDefault(); toggleMute(); return; }
+      return;
+    }
     if (shopOpen) {
       if (code === 'KeyM') { e.preventDefault(); toggleMute(); return; }
       if (code === 'Escape') { e.preventDefault(); closeShop(); return; }
@@ -1288,6 +1821,20 @@
     $('shop').addEventListener('pointerdown', function (e) { if (e.target === $('shop')) closeShop(); });
     $('btn-donate').addEventListener('click', function () { Audio.unlock(); donateClick(); });
 
+    /* account settings (인벤토리 → 계정 설정 → 계정 연동) */
+    $('btn-account').addEventListener('click', function () { Audio.unlock(); openAccount(); });
+    $('btn-account-close').addEventListener('click', function () { closeAccount(); });
+    $('account').addEventListener('pointerdown', function (e) { if (e.target === $('account')) closeAccount(); });
+    $('btn-account-link').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); showAccountMsg(''); setLinkMode('register'); setAccountView('link'); });
+    $('btn-account-back').addEventListener('click', function () { Audio.play('click'); showAccountMsg(''); setAccountView('home'); });
+    $('btn-mode-register').addEventListener('click', function () { Audio.play('click'); setLinkMode('register'); });
+    $('btn-mode-login').addEventListener('click', function () { Audio.play('click'); setLinkMode('login'); });
+    $('account-register-form').addEventListener('submit', function (e) { e.preventDefault(); Audio.unlock(); doRegister(); });
+    $('account-login-form').addEventListener('submit', function (e) { e.preventDefault(); Audio.unlock(); doLogin(); });
+    $('btn-sync-now').addEventListener('click', function () { Audio.unlock(); syncNow(); });
+    $('btn-logout').addEventListener('click', function () { Audio.play('click'); doLogout(); });
+    window.addEventListener('pagehide', flushPendingSave);
+
     bindHold($('tbtn-left'), 'left');
     bindHold($('tbtn-right'), 'right');
     bindHold($('tbtn-jump'), 'jump');
@@ -1350,7 +1897,15 @@
     startTitleLoop();
     startThumbLoop();
     setInterval(function () { if (shopOpen) paintShopPreviews(); }, 120);
+    renderAccountUI();
     showScreen('s-title');
+    /* 저장된 세션이 있으면 서버의 최신 진행 데이터를 조용히 받아옵니다 (다른 기기에서 바꾼 내용 반영).
+       서버 URL 미설정 · 오프라인이어도 게임은 localStorage 만으로 정상 동작합니다. */
+    if (account && accountApiBase()) {
+      pullSaveFromServer().then(function (out) {
+        if (out && out.ok) renderAccountUI();
+      });
+    }
   }
 
   TOWER.UI = {
@@ -1382,7 +1937,30 @@
     shopTab: function () { return shopTab; },
     skins: SKINS,
     donate: function () { return donateClick(); },
-    buildDonateUrl: buildDonateUrl
+    buildDonateUrl: buildDonateUrl,
+    /* account link (계정 연동) — test/debug helpers */
+    accountState: function () {
+      return {
+        linked: !!account,
+        username: account ? account.username : null,
+        displayName: account ? account.displayName : null,
+        lastSyncAt: account ? account.lastSyncAt : null,
+        open: accountOpen,
+        view: accountView,
+        linkMode: linkMode,
+        busy: accountBusy,
+        dirty: accountDirty,
+        apiBase: accountApiBase(),
+        hasLocalProgress: hasLocalProgress()
+      };
+    },
+    accountApiBase: accountApiBase,
+    accountToken: function () { return account ? account.token : null; },
+    openAccount: openAccount,
+    closeAccount: closeAccount,
+    syncNow: syncNow,
+    pushSave: pushSaveToServer,
+    pullSave: pullSaveFromServer
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

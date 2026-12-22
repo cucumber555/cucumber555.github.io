@@ -222,6 +222,10 @@
           </section>
         </section>
         <section class="shop-pane" id="pane-inventory" role="tabpanel" aria-labelledby="tab-inventory" hidden>
+          <div class="inv-topbar">
+            <span class="inv-topbar-title">인벤토리</span>
+            <button class="btn small account-open-btn" id="btn-account" type="button" aria-label="계정 설정 열기">⚙ 계정 설정</button>
+          </div>
           <div class="inv-current" id="inv-current">
             <div class="inv-preview-wrap"><canvas class="skin-preview inv-big-preview" id="inv-big-preview" width="104" height="112" data-skin="classic"></canvas></div>
             <div class="inv-current-info">
@@ -241,6 +245,69 @@
         <span class="only-pc"><kbd>S</kbd> 상점 · <kbd>E</kbd> 인벤토리 · <kbd>Esc</kbd> 닫기</span>
         <span class="only-touch">탭을 눌러 상점 · 인벤토리를 오가세요</span>
       </footer>
+    </div>
+  </div>
+
+  <!-- ============ ACCOUNT / CLOUD SAVE MODAL ============ -->
+  <div id="account" class="overlay account-overlay" hidden>
+    <div class="account-card" role="dialog" aria-modal="true" aria-labelledby="account-heading">
+      <header class="account-head">
+        <div class="account-head-title">
+          <p class="card-kicker">ACCOUNT</p>
+          <h2 id="account-heading">계정 설정</h2>
+        </div>
+        <button class="iconbtn" id="btn-account-close" type="button" aria-label="계정 설정 닫기">✕</button>
+      </header>
+      <p class="account-msg" id="account-msg" role="status" hidden></p>
+      <div class="account-body">
+        <!-- 연동 전: 계정 설정 홈 -->
+        <section class="acc-view" id="acc-view-home">
+          <p class="acc-intro">계정을 연동하면 <b>다른 기기에서도 이어서</b> 플레이할 수 있어요.<br>지금 이 기기에 저장된 진행 데이터(<b>코인 · 별 · 최고기록 · 보유 스킨 · 프리미엄 해금</b>)가 계정 데이터베이스에 그대로 저장되고, 다른 기기에서 같은 아이디로 연결하면 그대로 복원됩니다.</p>
+          <div class="acc-actions">
+            <button class="btn primary acc-main-btn" id="btn-account-link" type="button">계정 연동</button>
+          </div>
+          <p class="acc-note">계정이 없는 분은 <b>만들기</b>로 새로 만들고, 이미 만든 분은 <b>연결하기</b>로 로그인하세요.</p>
+        </section>
+
+        <!-- 연동 전: 계정 연동 (만들기 / 연결하기) -->
+        <section class="acc-view" id="acc-view-link" hidden>
+          <div class="acc-mode-tabs" role="tablist" aria-label="계정 연동 방법">
+            <button class="acc-mode-tab active" id="btn-mode-register" type="button" role="tab" aria-selected="true">만들기</button>
+            <button class="acc-mode-tab" id="btn-mode-login" type="button" role="tab" aria-selected="false">연결하기</button>
+          </div>
+          <form class="acc-form" id="account-register-form" novalidate autocomplete="off">
+            <label class="acc-field"><span class="acc-label">표시 이름</span><input class="acc-input" id="acc-reg-displayname" type="text" maxlength="24" autocomplete="nickname" placeholder="예: 타워등반가 (1~24자)"></label>
+            <label class="acc-field"><span class="acc-label">아이디</span><input class="acc-input" id="acc-reg-username" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자·숫자·밑줄(_) 3~20자"></label>
+            <label class="acc-field"><span class="acc-label">비밀번호</span><input class="acc-input" id="acc-reg-password" type="password" maxlength="64" autocomplete="new-password" placeholder="4~64자"></label>
+            <p class="acc-hint">계정을 만들면 이 기기에 저장된 진행 데이터 전체(코인·별·최고기록·보유/합성/장착 스킨·프리미엄 해금)가 <b>계정 저장소로 이동</b>됩니다.</p>
+            <button class="btn primary acc-submit" id="btn-register" type="submit">계정 만들기</button>
+          </form>
+          <form class="acc-form" id="account-login-form" novalidate autocomplete="off" hidden>
+            <label class="acc-field"><span class="acc-label">아이디</span><input class="acc-input" id="acc-login-username" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="아이디"></label>
+            <label class="acc-field"><span class="acc-label">비밀번호</span><input class="acc-input" id="acc-login-password" type="password" maxlength="64" autocomplete="current-password" placeholder="비밀번호"></label>
+            <p class="acc-hint warn" id="login-overwrite-note" hidden>이 기기에 이미 저장된 진행 데이터가 있으면 <b>계정 데이터로 덮어씁니다.</b> (연결하면 계정에 저장된 진행 상황이 이 기기에 적용됩니다)</p>
+            <button class="btn primary acc-submit" id="btn-login" type="submit">연결하기</button>
+          </form>
+          <button class="btn small acc-back" id="btn-account-back" type="button">← 계정 설정</button>
+        </section>
+
+        <!-- 연동 후: 내 계정 -->
+        <section class="acc-view" id="acc-view-session" hidden>
+          <div class="acc-user">
+            <span class="acc-avatar" id="acc-avatar" aria-hidden="true">★</span>
+            <div class="acc-user-info">
+              <p class="acc-user-name" id="acc-user-displayname">—</p>
+              <p class="acc-user-id">아이디 <b id="acc-user-username">—</b></p>
+              <p class="acc-sync-time">마지막 동기화 <b id="acc-last-sync">—</b></p>
+            </div>
+          </div>
+          <div class="acc-actions">
+            <button class="btn primary acc-main-btn" id="btn-sync-now" type="button">지금 동기화</button>
+            <button class="btn acc-main-btn" id="btn-logout" type="button">연결 해제</button>
+          </div>
+          <p class="acc-note" id="acc-session-status">게임 진행이 바뀌면 자동으로 동기화됩니다. 다른 기기에서 바꾼 내용은 새로고침하거나 「지금 동기화」로 받아옵니다.</p>
+        </section>
+      </div>
     </div>
   </div>
 
