@@ -1510,6 +1510,149 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
 .acc-sync-time b { color: #8affc0; font-family: var(--en); font-size: 0.95em; }
 
 /* =========================================================
+   GAME MODES — badges (stage select · HUD) & 🎮 게임모드 tab
+   ========================================================= */
+.mode-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mode-badge {
+  font-family: var(--kr);
+  font-weight: 800;
+  font-size: clamp(10px, 1.5vmin, 12px);
+  line-height: 1.25;
+  padding: 0.16em 0.5em;
+  border-radius: 3px;
+  border: 1px solid #3a5cba;
+  background: rgba(6, 12, 40, .85);
+  color: #cfe0ff;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 #040818;
+}
+.mode-badge.mode-normal { color: #9fb2e0; }
+.mode-badge.mode-hard {
+  color: #2a0606;
+  background: linear-gradient(#ff8a7a, #e8483c);
+  border-color: #ffd0c8;
+  text-shadow: none;
+}
+.mode-badge.mode-thief {
+  color: #2a1c02;
+  background: linear-gradient(#ffe07a, #e8a81a);
+  border-color: #fff1b8;
+  text-shadow: none;
+}
+.mode-progress-note { font-size: clamp(10px, 1.5vmin, 12px); font-weight: 600; color: #9fb2e0; margin-left: 4px; }
+.stages-mode-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px clamp(12px, 2vmin, 20px);
+  background: rgba(8, 16, 48, .72);
+  border-bottom: 1px solid #1c3272;
+  flex: none;
+}
+.mode-bar-label { font-size: clamp(10.5px, 1.6vmin, 12px); font-weight: 700; letter-spacing: .04em; color: #7f95cc; }
+.stages-mode-bar .mode-badges { flex: 1; min-width: 0; }
+.stages-mode-bar .btn { min-height: 34px; }
+#hud-modes { margin-top: 0.15em; }
+#hud-modes .mode-badge { font-size: 0.68em; padding: 0.14em 0.45em; box-shadow: 0 1px 0 #040818; }
+
+.mode-status-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; flex-wrap: wrap; }
+.mode-count { font-family: var(--en), var(--kr); font-weight: 700; font-size: clamp(12px, 1.8vmin, 14px); color: var(--gold); }
+.mode-status-hint { font-size: clamp(10px, 1.5vmin, 12px); color: #9db0de; }
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 8px;
+  border: 2px solid #2c4a9a;
+  background: linear-gradient(#14286a, #0b1846);
+  box-shadow: 0 4px 0 #020612;
+}
+.mode-card.mode-hard { border-color: #8a3a3a; }
+.mode-card.mode-thief { border-color: #8a6a2a; }
+.mode-card.on.mode-hard { border-color: #ff7a6a; box-shadow: 0 4px 0 #020612, 0 0 0 2px rgba(255, 106, 90, .25), 0 0 18px rgba(255, 106, 90, .2); }
+.mode-card.on.mode-thief { border-color: var(--gold); box-shadow: 0 4px 0 #020612, 0 0 0 2px rgba(255, 210, 62, .25), 0 0 18px rgba(255, 210, 62, .2); }
+.mode-card-top { display: flex; align-items: center; gap: 10px; }
+.mode-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  border-radius: 6px;
+  background: rgba(4, 8, 28, .6);
+  border: 1px solid #3a5cba;
+}
+.mode-title-wrap { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mode-name { font-size: clamp(14px, 2.1vmin, 17px); color: #fff6cf; }
+.mode-en { font-family: var(--en); font-size: .62em; letter-spacing: .1em; color: var(--sky); }
+.mode-state {
+  flex: none;
+  font-family: var(--en);
+  font-weight: 800;
+  font-size: clamp(11px, 1.7vmin, 13px);
+  padding: 0.2em 0.6em;
+  border-radius: 4px;
+  border: 1px solid #3a5cba;
+  background: #0c1844;
+  color: #7f95cc;
+}
+.mode-card.on .mode-state { background: linear-gradient(#ffe07a, #f0a82a); color: #2a1904; border-color: #fff1b8; }
+.mode-desc { margin: 0; font-size: clamp(11px, 1.6vmin, 12.5px); line-height: 1.55; color: #c3d0f0; word-break: keep-all; }
+.mode-rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.mode-rules li { position: relative; padding-left: 12px; font-size: clamp(10.5px, 1.5vmin, 12px); line-height: 1.45; color: #a9bce8; word-break: keep-all; }
+.mode-rules li::before { content: '▸'; position: absolute; left: 0; color: var(--gold); }
+.mode-reward-line {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: clamp(10.5px, 1.5vmin, 12px);
+  font-weight: 700;
+  line-height: 1.45;
+  color: #ffe1b0;
+  background: rgba(70, 40, 14, .72);
+  border: 1px solid #b8862a;
+  word-break: keep-all;
+}
+.mode-reward-line.owned { color: #b6ffd8; background: rgba(14, 60, 42, .72); border-color: #28c878; }
+.mode-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+.mode-prog-note { font-size: clamp(10px, 1.45vmin, 11.5px); color: #9db0de; }
+.mode-toggle { min-height: 40px; min-width: 104px; }
+.mode-toggle.on {
+  background: linear-gradient(#ffe07a, #f0a82a) !important;
+  color: #2a1904 !important;
+  border-color: #fff1b8 !important;
+  border-bottom-color: #8a5a10 !important;
+  font-weight: 800;
+}
+.mode-reward-note {
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  font-size: clamp(10.5px, 1.55vmin, 12px);
+  line-height: 1.55;
+  color: #c3d0f0;
+  background: rgba(6, 12, 40, .7);
+  border: 1px solid #3a5cba;
+  border-radius: 5px;
+  word-break: keep-all;
+}
+.mode-reward-note b { color: var(--gold); }
+.skin-reward-tag {
+  font-size: .62em;
+  font-weight: 800;
+  padding: .12em .45em;
+  border-radius: 3px;
+  background: linear-gradient(#ffe07a, #e8a81a);
+  color: #2a1c02;
+  border: 1px solid #fff1b8;
+  white-space: nowrap;
+}
+
+/* =========================================================
    RESPONSIVE
    ========================================================= */
 @media (max-width: 900px) {
@@ -1535,9 +1678,14 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
   .stage-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; }
   .chip { font-size: 9px; }
   .shop-head { padding: 8px 10px; gap: 6px; }
-  .shop-tab { font-size: 12px; padding: 0.42em 0.62em; }
+  .shop-tabs { gap: 4px; }
+  .shop-tab { font-size: 11px; padding: 0.4em 0.42em; }
   .shop-wallet { font-size: 12px; padding: 0.24em 0.6em; }
   .shop-wallet .wallet-label { display: none; }
+  .stages-mode-bar { padding: 6px 8px; gap: 6px; }
+  .mode-grid { grid-template-columns: 1fr; }
+  .mode-toggle { min-height: 44px; }
+  .stages-mode-bar .btn { min-height: 38px; }
   .skin-preview-wrap { width: 58px; height: 70px; }
   canvas.skin-preview { width: 52px; height: 57px; }
   .inv-preview-wrap { width: 88px; height: 96px; }

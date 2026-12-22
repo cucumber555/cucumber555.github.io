@@ -1035,6 +1035,100 @@
     ]
   };
 
+  /* =========================================================
+     GAME MODES (게임모드 레지스트리 — 확장 가능)
+     =========================================================
+     Each entry is one toggleable mode. Players can switch on up to
+     GAME_MODE_MAX modes at once; the sorted id combination becomes the
+     progress key (no modes = 'normal', ['hard','thief'] = 'hard+thief').
+     Progress is stored per key in save.modeProgress (normal keeps using
+     the original top-level save.unlocked / save.best untouched).
+     To add a new mode: push an entry here and handle its rules in game.js
+     (its [id] gets a badge, an independent progress bucket and a card in
+     the 🎮 게임모드 tab automatically). */
+  var GAME_MODE_MAX = 2;
+  var GAME_MODES = [
+    { id: 'hard', name: '하드모드', en: 'HARD MODE', badge: '하드', icon: '♥', color: '#ff6a5a',
+      desc: '목숨은 단 1개! 스킨의 하트 보너스도 무시되고, 체크포인트가 잠겨 부활 없이 한 번의 실수로 바로 실패합니다.',
+      rules: ['목숨 1개 강제 (스킨 하트 보너스 무시)', '체크포인트 비활성 · 부활 없음', '1회 피격 · 낙하 시 즉시 실패'],
+      maxHearts: 1, noCheckpoints: true },
+    { id: 'thief', name: '도둑모드', en: 'THIEF MODE', badge: '도둑', icon: '🎒', color: '#ffd23e',
+      desc: '장착 스킨과 상관없이 도둑 스킨으로 플레이! 모든 스테이지에 순찰 경찰이 배치되며, 부르즈 할리파를 완주하면 도둑 스킨을 영구 선물로 받습니다.',
+      rules: ['전용 도둑 스킨으로 플레이 (장착 스킨은 그대로 유지)', '순찰 경찰 — 접촉 시 피격 · 넉백 · 무적', '부르즈 할리파 완주 시 도둑 스킨 영구 지급'],
+      forcedSkin: 'thief', police: true, rewardSkin: 'thief' }
+  ];
+  function getGameMode(id) {
+    for (var i = 0; i < GAME_MODES.length; i++) if (GAME_MODES[i].id === id) return GAME_MODES[i];
+    return null;
+  }
+  /* sorted, de-duplicated mode id combination → progress key ('normal' for none) */
+  function modeKey(ids) {
+    var list = [];
+    (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      if (getGameMode(id) && list.indexOf(id) === -1) list.push(id);
+    });
+    if (!list.length) return 'normal';
+    list.sort();
+    return list.join('+');
+  }
+
+  /* =========================================================
+     THIEF MODE — patrol police layout (deterministic, per stage)
+     =========================================================
+     Cops only pace on top of solid static platforms. They never stand
+     on a checkpoint platform, directly above a checkpoint, on the intro
+     rows right above the start, on springs/crumble beams or on the
+     summit flag. That guarantees every tower stays climbable and no
+     respawn/start point is ever camped. */
+  var POLICE_H = 14;   /* collision height of a cop above the platform top */
+  function buildPolice(stage) {
+    var cps = stage.platforms.filter(function (p) { return !!p.cp; });
+    var eligible = [];
+    stage.platforms.forEach(function (p, i) {
+      if (p.move) return;
+      if (p.kind === 'summit' || p.kind === 'spring' || p.kind === 'crumble' || p.kind === 'megacrumble') return;
+      if (p.w < 46) return;
+      if (p.cp) return;
+      if (p.y < 110) return;                /* calm intro rows above the start */
+      if (p.y < 220 && p.x < stage.start.x + 90 && p.x + p.w > stage.start.x - 90) return;
+      /* never directly above a checkpoint (same columns, within 110px higher) */
+      for (var j = 0; j < cps.length; j++) {
+        var c = cps[j];
+        if (p.y > c.y && p.y - c.y <= 110 && p.x < c.x + c.w && p.x + p.w > c.x) return;
+      }
+      /* keep the summit flag area clear */
+      if (p.y > stage.goal.y - 80 && p.x < stage.goal.x + 56 && p.x + p.w > stage.goal.x - 56) return;
+      eligible.push({ p: p, index: i });
+    });
+    var count = Math.max(2, Math.min(6, Math.round(stage.heightPx / 420)));
+    var chosen = [];
+    for (var k = 0; k < count; k++) {
+      var target = stage.heightPx * (k + 0.5) / count;
+      var best = null, bestD = Infinity;
+      for (var e = 0; e < eligible.length; e++) {
+        var el = eligible[e];
+        if (chosen.indexOf(el) !== -1) continue;
+        var d = Math.abs(el.p.y - target) + (el.p.w < 50 ? 30 : 0);
+        if (d < bestD) { bestD = d; best = el; }
+      }
+      if (best) chosen.push(best);
+    }
+    chosen.sort(function (a, b) { return a.p.y - b.p.y; });
+    var out = [];
+    chosen.forEach(function (el, idx) {
+      var p = el.p;
+      var margin = 6;
+      var x1 = p.x + margin, x2 = p.x + p.w - margin;
+      if (x2 - x1 < 12) return;
+      out.push({
+        x1: x1, x2: x2, y: p.y, platId: el.index + 1, h: POLICE_H,
+        speed: 22 + (idx % 3) * 4 + (stage.no % 3) * 2,   /* 22..34 px/s — well below the 112 px/s climber */
+        phase: +(((idx * 0.37) + (stage.no * 0.13)) % 1).toFixed(3)
+      });
+    });
+    return out;
+  }
+
   /* Height order (real-world metres):
      236 → 330 → 333 → 508 → 530 → 541 → 555 → 599 → 601 → 632 → 679 → 828 */
   var STAGES = [namsan, eiffel, tokyo, taipei, guangzhou, onewtc, lotte, pingan, makkah, shanghai, merdeka, burj];
@@ -1048,7 +1142,13 @@
       if (p.kind === 'crumble' || p.kind === 'megacrumble') p.crumble = true;
       if (p.kind === 'summit') p.summit = true;
     });
+    st.police = buildPolice(st);
   });
+  function policeForStage(stage) {
+    if (!stage) return [];
+    if (!stage.police) stage.police = buildPolice(stage);
+    return stage.police;
+  }
 
   /* =========================================================
      SHOP — coin wallet, skins (+ classic) & donation config
@@ -1115,7 +1215,10 @@
       ability: { jumpMul: 1.12, windResist: 0.5, bonusHearts: 1, invulnMul: 1.5 } },
     { id: 'dragon', name: '불꽃 드래곤 등반가', en: 'FLAME DRAGON', price: 500, dupPrice: 500, premium: true,
       desc: '뿔 달린 드래곤 후드와 불꽃 날개·꼬리, 황금 눈의 전설의 등반가', colors: ['#e8382a', '#ff9a2a', '#ffe14a'],
-      ability: { speedMul: 1.14, jumpMul: 1.12, coinBonus: 1, bonusHearts: 1, windResist: 0.4 } }
+      ability: { speedMul: 1.14, jumpMul: 1.12, coinBonus: 1, bonusHearts: 1, windResist: 0.4 } },
+    /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 도둑모드로 부르즈 할리파를 완주하면 영구 지급 ---- */
+    { id: 'thief', name: '그림자 도둑', en: 'SHADOW THIEF', price: 0, reward: true, rewardMode: 'thief',
+      desc: '검은 비니와 복면, 줄무늬 도둑 상의, 등에 멘 작은 보따리 — 도둑모드 완주 선물 (상점 미판매)', colors: ['#181a26', '#e8e8f0', '#b08040'] }
   ];
 
   var SKIN_BY_ID_INTERNAL = {};
@@ -1168,7 +1271,9 @@
     redeemApiUrl: '',
     codes: [],
     skinCodes: { royal: [], celestial: [], dragon: [] },
-    codeHashes: ['858035abb84127dab0d2b97c6ff5b69868acc6320b81a7537f5683f380cbd9a6'],
+    /* 기본 코드 해시는 비워 둡니다. (예전 테스트 코드 TOWER500 해시는 제거 — 이제 서버에서 발급한 1회용 코드만 해금됩니다.)
+       로컬 해시 폴백을 직접 쓰려면 TOWER_HASH('내코드') 로 뽑은 값을 여기에 넣으세요. */
+    codeHashes: [],
     skinCodeHashes: { royal: [], celestial: [], dragon: [] },
     memo: '세계 타워 오르기 프리미엄 스킨'
   };
@@ -1206,6 +1311,8 @@
     WORLD_W: WORLD_W, VIEW_W: VIEW_W, VIEW_H: VIEW_H,
     STAGES: STAGES,
     COIN_RULES: COIN_RULES, SKINS: SKINS, FUSION: FUSION, resolveAbility: resolveAbility,
+    GAME_MODES: GAME_MODES, GAME_MODE_MAX: GAME_MODE_MAX, getGameMode: getGameMode, modeKey: modeKey,
+    policeForStage: policeForStage, POLICE_H: POLICE_H,
     DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG, ACCOUNT_CONFIG: ACCOUNT_CONFIG,
     sha256Hex: sha256Hex, hashCode: hashCode,
     MOVER_DWELL: MOVER_DWELL,

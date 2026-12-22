@@ -33,7 +33,8 @@
     wind: null, tipIndex: 0, tipsShown: [],
     stats: { falls: 0, hits: 0, jumps: 0, doubleJumps: 0, dashes: 0, springs: 0 },
     boltWarned: [], fireT: 0, dustT: 0, streakT: 0,
-    skin: 'classic', skinLevel: 1, ability: null
+    skin: 'classic', skinLevel: 1, ability: null,
+    modes: [], modeKey: 'normal', hard: false, thief: false, playSkin: 'classic', police: []
   };
   G.ability = DATA.resolveAbility('classic', 1);
 
@@ -49,12 +50,27 @@
     G.stageIdx = idx;
     G.t = 0; G.clearT = 0; G.clearTime = 0; G.clearReported = false;
     G.cleared = false; G.over = false; G.paused = false;
-    G.maxHearts = MAX_HEARTS + ((G.ability && G.ability.bonusHearts) || 0);
+    /* ---- active game modes (hard · thief) ---- */
+    const modeIds = Array.isArray(G.modes) ? G.modes : [];
+    G.hard = modeIds.indexOf('hard') !== -1;
+    G.thief = modeIds.indexOf('thief') !== -1;
+    G.modeKey = DATA.modeKey ? DATA.modeKey(modeIds) : 'normal';
+    G.playSkin = G.thief ? 'thief' : G.skin;
+    G.ability = DATA.resolveAbility(G.playSkin, G.playSkin === 'thief' ? 1 : (G.skinLevel || 1));
+    /* HARD: always exactly 1 heart — skin bonus hearts are ignored */
+    G.maxHearts = G.hard ? 1 : (MAX_HEARTS + ((G.ability && G.ability.bonusHearts) || 0));
     G.hearts = G.maxHearts; G.invuln = 0; G.hurtT = 0; G.shake = 0;
     G.particles = []; G.floaters = [];
     G.wind = null; G.tipIndex = 0; G.tipsShown = [];
     G.stats = { falls: 0, hits: 0, jumps: 0, doubleJumps: 0, dashes: 0, springs: 0 };
     G.fireT = 0; G.dustT = 0; G.streakT = 0;
+    G.police = G.thief ? (DATA.policeForStage ? DATA.policeForStage(stage) : []).map(function (pc, i) {
+      return {
+        id: i, x: pc.x1 + (pc.x2 - pc.x1) * pc.phase, x1: pc.x1, x2: pc.x2, y: pc.y,
+        h: pc.h || DATA.POLICE_H || 14, dir: pc.phase < 0.5 ? 1 : -1, speed: pc.speed, platId: pc.platId, alert: false
+      };
+    }) : [];
+    G.boltWarned = [];
 
     const plats = [];
     plats.push({
@@ -228,7 +244,7 @@
     burst(p.x, p.y + 8, 12, ['#8affc0', '#ffffff', '#ffd23e'], { speed: 100, grav: 120 });
   }
 
-  function loseHeart(cause) {
+  function loseHeart(cause, opts) {
     if (G.cleared || G.over || G.invuln > 0 || !G.active) return;
     G.hearts = Math.max(0, G.hearts - 1);
     if (cause === 'fall') G.stats.falls++; else G.stats.hits++;
@@ -239,6 +255,19 @@
       G.over = true;
       TOWER.Audio.play('fail');
       if (hooks.onFail) hooks.onFail(resultSummary('fail', cause));
+      return;
+    }
+    /* Thief mode police touch: lose 1 heart, get knocked back away from the
+       cop and become briefly invulnerable (no teleport back to checkpoint). */
+    if (cause === 'police') {
+      const p = G.player;
+      const cop = opts && opts.cop;
+      const push = cop ? (p.x >= cop.x ? 1 : -1) : -p.face;
+      p.vx = push * 190; p.vy = 175;
+      p.onGround = false; p.platformId = -1; p.coyote = 0; p.jumpsLeft = 1; p.usedDouble = false;
+      p.dashT = 0; p.airDash = true; p.slippery = false;
+      G.invuln = 1.7 * ((G.ability && G.ability.invulnMul) || 1); G.hurtT = 0.45;
+      ringBurst(p.x, p.y + 8, '#ffd23e');
       return;
     }
     respawnPlayer();
@@ -271,6 +300,7 @@
       coins: got, totalCoins: total, hearts: G.hearts, maxHearts: G.maxHearts, stars: stars,
       parTime: st.parTime, star3Time: st.star3Time,
       falls: G.stats.falls, hits: G.stats.hits, heightM: st.heightM,
+      modes: G.modes.slice(), modeKey: G.modeKey, hard: G.hard, thief: G.thief, playSkin: G.playSkin,
       maxAltM: Math.round(Math.min(st.heightPx, G.player.maxY) / st.heightPx * st.heightM)
     };
   }
@@ -402,6 +432,27 @@
       }
     }
 
+    /* ---- thief mode patrol police ---- */
+    if (G.thief && G.police.length && !G.cleared && !G.over) {
+      for (let i = 0; i < G.police.length; i++) {
+        const cop = G.police[i];
+        cop.x += cop.dir * cop.speed * dt;
+        if (cop.x <= cop.x1) { cop.x = cop.x1; cop.dir = 1; }
+        else if (cop.x >= cop.x2) { cop.x = cop.x2; cop.dir = -1; }
+        cop.alert = Math.abs(cop.x - p.x) < 68 && Math.abs(cop.y - p.y) < 60;
+      }
+      if (G.invuln <= 0) {
+        for (let i = 0; i < G.police.length; i++) {
+          const cop = G.police[i];
+          if (PHYS.rectsOverlap(p.x - C.W / 2, p.y, C.W, C.H, cop.x - 5, cop.y, 10, cop.h)) {
+            loseHeart('police', { cop: cop });
+            break;
+          }
+        }
+        if (G.over) return;
+      }
+    }
+
     /* ---- coins ---- */
     for (let i = 0; i < G.coins.length; i++) {
       const c = G.coins[i];
@@ -414,8 +465,8 @@
       }
     }
 
-    /* ---- checkpoints ---- */
-    if (p.onGround) {
+    /* ---- checkpoints (disabled in hard mode) ---- */
+    if (p.onGround && !G.hard) {
       for (let i = 0; i < G.cps.length; i++) {
         const cp = G.cps[i];
         if (cp.active) continue;
@@ -564,7 +615,7 @@
       const cp = G.cps[i];
       const sy = SY(cp.y);
       if (sy < -40 || sy > VH + 30) continue;
-      TArt.drawCheckpoint(ctx, cp.x, sy, cp.active, G.t);
+      TArt.drawCheckpoint(ctx, cp.x, sy, cp.active, G.t, G.hard);
     }
 
     /* goal flag */
@@ -596,6 +647,16 @@
       }
     }
 
+    /* thief-mode patrol police */
+    if (G.thief && G.police.length) {
+      for (let i = 0; i < G.police.length; i++) {
+        const cop = G.police[i];
+        const sy = SY(cop.y);
+        if (sy < -26 || sy > VH + 26) continue;
+        TArt.drawPolice(ctx, cop.x, sy, cop.dir >= 0 ? 1 : -1, G.t, !!cop.alert);
+      }
+    }
+
     /* particles behind player (rings, streaks, flashes) */
     for (let i = 0; i < G.particles.length; i++) {
       const q = G.particles[i];
@@ -622,7 +683,8 @@
     const blink = G.invuln > 0 && !G.cleared;
     const state = playerStateNow();
     const animT = G.cleared ? G.clearT : (state === 'run' ? G.t : G.t);
-    TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, { blink: blink, blinkT: G.t, skin: G.skin });
+    const drawSkin = G.playSkin || G.skin;
+    TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, { blink: blink, blinkT: G.t, skin: drawSkin });
     ctx.restore();
     /* fusion (합성) aura around the climber — stronger with each level */
     TArt.drawFusionAura(ctx, p.x, psy, (G.ability && G.ability.level) || 1, G.cleared ? G.t + G.clearT : G.t);
@@ -652,6 +714,9 @@
     const got = G.coins.filter(function (c) { return c.got; }).length;
     return {
       active: G.active, paused: G.paused, over: G.over, cleared: G.cleared, skin: G.skin, skinLevel: G.skinLevel,
+      playSkin: G.playSkin || G.skin, modes: G.modes.slice(), modeKey: G.modeKey, hard: !!G.hard, thief: !!G.thief,
+      checkpointsDisabled: !!G.hard,
+      police: G.police.map(function (c) { return { x: +c.x.toFixed(1), y: c.y, x1: c.x1, x2: c.x2, dir: c.dir, alert: !!c.alert, platId: c.platId }; }),
       ability: G.ability ? { id: G.ability.id, name: G.ability.name, level: G.ability.level, speedMul: +G.ability.speedMul.toFixed(3), jumpMul: +G.ability.jumpMul.toFixed(3), windResist: +G.ability.windResist.toFixed(3), invulnMul: +G.ability.invulnMul.toFixed(3), iceGrip: +G.ability.iceGrip.toFixed(3), bonusHearts: G.ability.bonusHearts, coinBonus: G.ability.coinBonus } : null,
       stageIdx: G.stageIdx, stageId: st.id, stageNo: st.no, stageName: st.name, stageCity: st.city,
       heightM: st.heightM, heightPx: st.heightPx,
@@ -774,19 +839,34 @@
     setTime: function (t) { G.t = t; },
     setInvuln: function (t) { G.invuln = t; },
     hurt: function (cause) { G.invuln = 0; loseHeart(cause || 'bolt'); },
+    hurtByPolice: function () { G.invuln = 0; const cop = G.police[0] || null; loseHeart('police', { cop: cop }); },
     collectAllCoins: function () { G.coins.forEach(function (c) { c.got = true; }); },
     breakCrumble: function (id) { const pl = G.platforms[id]; if (pl && pl.crumble) { pl.state = 'broken'; pl.dead = true; pl.timer = CRUMBLE_REGEN; } },
     firework: firework,
     input: function () { return Object.assign({}, Input); },
-    windAt: function (y) { return G.stage ? windAt(G.stage, y, G.t) : null; }
+    windAt: function (y) { return G.stage ? windAt(G.stage, y, G.t) : null; },
+    police: function () { return G.police.map(function (c) { return { x: +c.x.toFixed(1), y: c.y, x1: c.x1, x2: c.x2, dir: c.dir, alert: !!c.alert }; }); }
   };
+
+  /* Set the active game modes (array of GAME_MODES ids, max GAME_MODE_MAX).
+     Applied when the next stage is built — call before startStage(). */
+  function setModes(ids) {
+    const valid = (DATA.GAME_MODES || []).map(function (m) { return m.id; });
+    const list = [];
+    (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      if (valid.indexOf(id) !== -1 && list.indexOf(id) === -1) list.push(id);
+    });
+    G.modes = list.slice(0, DATA.GAME_MODE_MAX || 2);
+    return G.modes.slice();
+  }
 
   function setSkin(id, level) {
     G.skin = (typeof id === 'string' && id) ? id : 'classic';
     G.skinLevel = Math.max(1, Math.floor(Number(level) || 1));
-    G.ability = DATA.resolveAbility(G.skin, G.skinLevel);
+    if (G.thief) { G.playSkin = 'thief'; G.ability = DATA.resolveAbility('thief', 1); }
+    else { G.playSkin = G.skin; G.ability = DATA.resolveAbility(G.skin, G.skinLevel); }
     if (G.active && G.stage && G.maxHearts) {
-      const newMax = MAX_HEARTS + (G.ability.bonusHearts || 0);
+      const newMax = G.hard ? 1 : (MAX_HEARTS + (G.ability.bonusHearts || 0));
       const delta = newMax - G.maxHearts;
       G.maxHearts = newMax;
       if (delta > 0 && !G.over) G.hearts = Math.min(newMax, G.hearts + delta);
@@ -801,7 +881,9 @@
     isActive: function () { return G.active; }, isPaused: function () { return G.paused; },
     isOver: function () { return G.over; }, isCleared: function () { return G.cleared; },
     keyDown: keyDown, keyUp: keyUp, releaseAll: releaseAll,
-    setSkin: setSkin,
+    setSkin: setSkin, setModes: setModes,
+    getModes: function () { return G.modes.slice(); },
+    getPlaySkin: function () { return G.playSkin || G.skin; },
     getSkin: function () { return G.skin; },
     getSkinLevel: function () { return G.skinLevel; },
     getAbility: function () { return G.ability; },

@@ -60,7 +60,9 @@
     pirate: { k: '#120c1c', c: '#1c2440', C: '#0c1228', s: '#f0c090', S: '#c89058', e: '#141020', w: '#ffffff', j: '#b83030', J: '#7a1c1c', p: '#3a3248', P: '#241e34', b: '#8a5a2a', B: '#5a3818', r: '#ffd23e', R: '#c89a1a', o: '#2a2020' },
     royal: { k: '#1a1024', c: '#ffd23e', C: '#c8891a', s: '#ffd9b0', S: '#e2a878', e: '#241432', w: '#ffffff', j: '#ffe07a', J: '#d0901a', p: '#9aa8c8', P: '#5a6588', b: '#2a5ad8', B: '#16348a', r: '#2a5ad8', R: '#16348a', o: '#5a4a2a' },
     celestial: { k: '#1a2044', c: '#ffe14a', C: '#c8a81a', s: '#eaf2ff', S: '#a8c0f0', e: '#2a3a7a', w: '#ffe14a', j: '#eaf2ff', J: '#a8c0f0', p: '#c8d8ff', P: '#8098d0', b: '#ffe14a', B: '#c8a81a', r: '#ffe9a6', R: '#c8a84a', o: '#ffe14a' },
-    dragon: { k: '#2a0a0a', c: '#fff2d8', C: '#d8b890', s: '#ffb070', S: '#d88448', e: '#ffe14a', w: '#ffffff', j: '#e8382a', J: '#9a1c14', p: '#8a2c1c', P: '#5a1a10', b: '#ff9a2a', B: '#c85a10', r: '#ffb03a', R: '#c86a1a', o: '#4a1810' }
+    dragon: { k: '#2a0a0a', c: '#fff2d8', C: '#d8b890', s: '#ffb070', S: '#d88448', e: '#ffe14a', w: '#ffffff', j: '#e8382a', J: '#9a1c14', p: '#8a2c1c', P: '#5a1a10', b: '#ff9a2a', B: '#c85a10', r: '#ffb03a', R: '#c86a1a', o: '#4a1810' },
+    /* 도둑모드 전용 보상 스킨 — 검은 비니·복면, 줄무늬 상의, 작은 보따리 */
+    thief: { k: '#07080f', c: '#1c1f2e', C: '#30344a', s: '#f2c9a0', S: '#c89468', e: '#ffffff', w: '#ffffff', j: '#eef0f8', J: '#2a2e44', p: '#22243a', P: '#10111c', b: '#6a4a24', B: '#4a3018', r: '#14161f', R: '#0a0c14', o: '#101018' }
   };
   const BASE = [
     '....kkkk....',
@@ -317,6 +319,20 @@
       p(-3, 13, fl === 0 ? '#ffe14a' : '#ff8a2a'); p(-2, 13, fl === 1 ? '#ffe14a' : '#ff8a2a'); p(-2, 14, fl === 2 ? '#ffe14a' : '#ff5a2a');
       // ember sparks by the snout
       p(10, 5 - (fl === 1 ? 1 : 0), fl === 0 ? '#ffe14a' : '#ff8a2a');
+    } else if (skinId === 'thief') {
+      // black beanie: folded cuff + a tiny gold thread
+      box(2, 2, 8, 1, '#262a3e'); box(1, 3, 10, 1, '#3a3f58'); p(4, 3, '#5a6080'); p(7, 3, '#5a6080'); p(6, 1, '#ffd23e');
+      // black mask over nose & mouth, knot tails fluttering behind
+      box(2, 5, 8, 1, '#14161f'); box(3, 6, 6, 1, '#14161f');
+      const wv = Math.round(Math.sin(tt * 8));
+      p(0, 5, '#14161f'); p(-1, 6 + (wv > 0 ? 1 : 0), '#14161f'); p(-2, 6 + (wv > 0 ? 1 : 0), '#0a0c14');
+      // striped burglar shirt (white / dark horizontal bands)
+      box(2, 9, 8, 1, '#2a2e44'); box(2, 10, 8, 1, '#eef0f8'); box(1, 9, 1, 1, '#2a2e44'); box(10, 9, 1, 1, '#2a2e44');
+      // belt with gold buckle
+      box(3, 11, 6, 1, '#14161f'); p(5, 11, '#ffd23e');
+      // small loot sack slung on the back
+      box(-2, 8, 3, 5, '#a67a3e'); p(-2, 8, '#d0a45e'); p(0, 9, '#7a5424'); p(-3, 10, '#8a6230'); p(-4, 11, '#6a4a1c'); p(-3, 12, '#6a4a1c');
+      p(-1, 7, '#5a3c18'); p(0, 7, '#5a3c18'); p(-1, 10, '#ffd23e');
     }
   }
 
@@ -737,9 +753,77 @@
     }
   }
 
+  /* =========================================================
+     THIEF MODE — patrol police NPC (12x16 pixel sprite)
+     Navy cap with gold badge · blue uniform · flashlight with beam.
+     feetScreenY is the platform top; facing: 1 right / -1 left.
+     alert=true shows a blinking "!" above the cap. */
+  function drawPolice(ctx, cx, feetScreenY, facing, t, alert) {
+    const x0 = Math.round(cx) - 6;
+    const y0 = Math.round(feetScreenY) - 16;
+    const f = facing < 0 ? -1 : 1;
+    const tt = t || 0;
+    function pp(cx2, cy, c) {
+      const px2 = f > 0 ? x0 + cx2 : x0 + (11 - cx2);
+      ctx.fillStyle = c; ctx.fillRect(px2, y0 + cy, 1, 1);
+    }
+    function box(cx2, cy, w, h, c) {
+      const px2 = f > 0 ? x0 + cx2 : x0 + (12 - cx2 - w);
+      ctx.fillStyle = c; ctx.fillRect(px2, y0 + cy, w, h);
+    }
+    const step = Math.floor(tt * 5) % 2;
+    /* ground shadow */
+    ctx.fillStyle = 'rgba(4,8,28,0.42)';
+    ctx.fillRect(x0 + 1, y0 + 15, 10, 1);
+    /* boots & legs (shuffling patrol step) */
+    box(3, 13, 2, 2, '#151c3a'); box(7, 13, 2, 2, '#151c3a');
+    box(2, 15, 3, 1, '#0a0e20'); box(7, 15, 3, 1, '#0a0e20');
+    if (step) { pp(2, 15, '#1c2444'); pp(9, 15, '#1c2444'); }
+    /* uniform torso + belt + gold badge */
+    box(2, 9, 8, 4, '#2a56b8'); box(2, 9, 8, 1, '#3f74e0');
+    box(5, 9, 2, 4, '#1c3a88');
+    box(2, 12, 8, 1, '#12172c'); pp(5, 12, '#ffd23e'); pp(3, 10, '#ffd23e');
+    /* arms */
+    box(1, 9, 1, 3, '#234aa0'); box(10, 9, 1, 3, '#234aa0');
+    /* head + eyes */
+    box(3, 4, 6, 5, '#f0c8a0'); box(3, 4, 6, 1, '#d8a878');
+    pp(4, 6, '#14161f'); pp(7, 6, '#14161f');
+    /* police cap: crown, gold badge, dark brim */
+    box(2, 1, 8, 3, '#16224e'); box(2, 1, 8, 1, '#22336e'); box(3, 0, 6, 1, '#16224e');
+    box(1, 4, 10, 1, '#0c1330'); pp(5, 2, '#ffd23e'); pp(6, 2, '#ffe98a');
+    /* flashlight in the forward hand + pale yellow beam */
+    box(10, 9, 2, 2, '#c8d0e0'); pp(12, 9, '#ffe14a');
+    const lit = alert || (Math.floor(tt * 6) % 2 === 0);
+    if (lit) {
+      ctx.fillStyle = 'rgba(255,238,140,0.24)';
+      for (let k = 0; k < 3; k++) {
+        const bx2 = f > 0 ? x0 + 12 + k * 3 : x0 - 2 - k * 3;
+        ctx.fillRect(bx2, y0 + 8 + (k === 0 ? 1 : 0), 2, 2);
+      }
+    }
+    /* alert "!" (flashes while the climber is right beside the cop) */
+    if (alert) {
+      const yy = y0 - 7 + (Math.floor(tt * 8) % 2);
+      ctx.fillStyle = '#1b1030'; ctx.fillRect(Math.round(cx) - 2, yy - 1, 4, 7);
+      ctx.fillStyle = '#ff5a4a'; ctx.fillRect(Math.round(cx) - 1, yy, 2, 4);
+      ctx.fillStyle = '#ffe14a'; ctx.fillRect(Math.round(cx) - 1, yy + 5, 2, 1);
+    }
+  }
+
   /* checkpoint flag */
-  function drawCheckpoint(ctx, cx, topY, active, t) {
+  function drawCheckpoint(ctx, cx, topY, active, t, locked) {
     const x = Math.round(cx), y = Math.round(topY);
+    if (locked) {
+      /* hard mode: checkpoints are disabled — grey flag + red padlock */
+      rect(ctx, x - 1, y - 26, 2, 26, '#5a6488');
+      rect(ctx, x - 3, y - 28, 6, 3, '#6a7490');
+      rect(ctx, x + 1, y - 25, 12, 9, '#3a4268');
+      rect(ctx, x + 1, y - 25, 12, 2, '#5a6488');
+      rect(ctx, x + 4, y - 21, 6, 5, '#ff5a4a');
+      px(ctx, x + 5, y - 23, '#ffb0a0'); px(ctx, x + 8, y - 23, '#ffb0a0'); px(ctx, x + 5, y - 22, '#ffb0a0'); px(ctx, x + 8, y - 22, '#ffb0a0');
+      px(ctx, x + 6, y - 19, '#ffe14a'); px(ctx, x + 7, y - 19, '#ffe14a');
+      return;
+    }
     rect(ctx, x - 1, y - 26, 2, 26, active ? '#fff2b8' : '#9aa4c0');
     rect(ctx, x - 3, y - 28, 6, 3, active ? '#ffd23e' : '#6a7490');
     if (active) {
@@ -2906,6 +2990,7 @@
     PAL: PAL, SKIN_PAL: SKIN_PAL, FRAMES: FRAMES,
     rect: rect, px: px, disc: disc, hash2: hash2, mulberry32: mulberry32,
     getFrame: getFrame, drawClimber: drawClimber, drawClimberPreview: drawClimberPreview, drawFusionAura: drawFusionAura,
+    drawPolice: drawPolice,
     drawPlatform: drawPlatform, drawCheckpoint: drawCheckpoint, drawGoal: drawGoal,
     drawCoin: drawCoin, drawBolt: drawBolt, drawBackdrop: drawBackdrop,
     drawTitleScene: drawTitleScene, drawMiniTower: drawMiniTower, drawStageThumb: drawStageThumb

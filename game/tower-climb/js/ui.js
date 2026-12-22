@@ -26,6 +26,8 @@
   const PREMIUM = DATA.PREMIUM_CONFIG || { priceKRW: 500, paymentUrl: '', redeemApiUrl: '', codes: [], skinCodes: {}, codeHashes: [], skinCodeHashes: {} };
   const ACCOUNT = DATA.ACCOUNT_CONFIG || { apiUrl: '' };
   const FUSION = DATA.FUSION || { maxLevel: 5, maxCopies: 9 };
+  const GAME_MODES = DATA.GAME_MODES || [];
+  const GAME_MODE_MAX = DATA.GAME_MODE_MAX || 2;
 
   let save = loadSave();
   let screen = 's-title';
@@ -54,7 +56,7 @@
   /* `v` records which stage layout a save was written for (STAGES.length).
      The 8-tower build had no `v`, so an older save is recognised by prevV < 12
      and its `unlocked` count is remapped into the 12-tower height order below. */
-  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 } }; }
+  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 }, activeModes: [], modeProgress: {}, modeRewards: {} }; }
   function legacyWallet(best) {
     /* Older saves (before the shop existed) have no `wallet`: credit the coins
        recorded in their best runs once as the starting wallet. */
@@ -122,6 +124,42 @@
           const b = s.best[st.id];
           if (b && b.cleared && s.unlocked < STAGES.length && s.unlocked < idx + 2) s.unlocked = Math.min(STAGES.length, idx + 2);
         });
+        /* ---- game modes (하위 호환: 예전 저장 파일에는 없음 → 일반 모드) ----
+           normal progress stays in the untouched top-level unlocked/best;
+           every other mode combination lives in modeProgress[key]. */
+        s.activeModes = [];
+        const validModeIds = (DATA.GAME_MODES || []).map(function (m) { return m.id; });
+        (Array.isArray(parsed.activeModes) ? parsed.activeModes : []).forEach(function (id) {
+          if (validModeIds.indexOf(id) !== -1 && s.activeModes.indexOf(id) === -1 && s.activeModes.length < (DATA.GAME_MODE_MAX || 2)) s.activeModes.push(id);
+        });
+        s.modeProgress = {};
+        const rawMP = (parsed.modeProgress && typeof parsed.modeProgress === 'object' && !Array.isArray(parsed.modeProgress)) ? parsed.modeProgress : {};
+        Object.keys(rawMP).forEach(function (key) {
+          if (key === 'normal') return;
+          const mp = rawMP[key];
+          if (!mp || typeof mp !== 'object' || Array.isArray(mp)) return;
+          const cleanBest = {};
+          STAGES.forEach(function (st) {
+            const b = (mp.best && typeof mp.best === 'object') ? mp.best[st.id] : null;
+            if (b && typeof b === 'object') cleanBest[st.id] = b;
+          });
+          let u = Math.max(1, Math.min(STAGES.length, parseInt(mp.unlocked, 10) || 1));
+          STAGES.forEach(function (st, idx) {
+            const b = cleanBest[st.id];
+            if (b && b.cleared) u = Math.max(u, Math.min(STAGES.length, idx + 2));
+          });
+          s.modeProgress[key] = { unlocked: u, best: cleanBest };
+        });
+        s.modeRewards = {};
+        const rawMR = (parsed.modeRewards && typeof parsed.modeRewards === 'object' && !Array.isArray(parsed.modeRewards)) ? parsed.modeRewards : {};
+        (DATA.GAME_MODES || []).forEach(function (m) { if (rawMR[m.id]) s.modeRewards[m.id] = true; });
+        /* thief skin reward: granted flag and ownership always stay in sync */
+        if (s.modeRewards.thief && s.owned.indexOf('thief') === -1) s.owned.push('thief');
+        if (s.owned.indexOf('thief') !== -1) {
+          s.modeRewards.thief = true;
+          if (!s.copies.thief) s.copies.thief = 1;
+          if (!s.levels.thief) s.levels.thief = 1;
+        }
       }
       return s;
   }
@@ -159,6 +197,49 @@
   }
 
   /* =========================================================
+     GAME MODES — helpers (progress is stored per mode combination)
+     ========================================================= */
+  function modeInfo(id) {
+    for (let i = 0; i < GAME_MODES.length; i++) if (GAME_MODES[i].id === id) return GAME_MODES[i];
+    return null;
+  }
+  function normalizeActiveModes(list) {
+    const valid = GAME_MODES.map(function (m) { return m.id; });
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(function (id) {
+      if (valid.indexOf(id) !== -1 && out.indexOf(id) === -1 && out.length < GAME_MODE_MAX) out.push(id);
+    });
+    return out;
+  }
+  function activeModes() { return normalizeActiveModes(save.activeModes || []); }
+  function currentModeKey() { return DATA.modeKey ? DATA.modeKey(activeModes()) : 'normal'; }
+  /* normal → original top-level { unlocked, best } ; any mode combo → its own bucket (starts at stage 1 only) */
+  function progressFor(key) {
+    if (key === 'normal') return { unlocked: save.unlocked, best: save.best };
+    const mp = (save.modeProgress && save.modeProgress[key]) ? save.modeProgress[key] : null;
+    return mp ? { unlocked: Math.max(1, mp.unlocked || 1), best: mp.best || {} } : { unlocked: 1, best: {} };
+  }
+  function ensureModeProgress(key) {
+    if (key === 'normal') return { unlocked: save.unlocked, best: save.best };
+    if (!save.modeProgress || typeof save.modeProgress !== 'object') save.modeProgress = {};
+    if (!save.modeProgress[key]) save.modeProgress[key] = { unlocked: 1, best: {} };
+    return save.modeProgress[key];
+  }
+  function modeNamesText(ids) {
+    const list = normalizeActiveModes(ids);
+    if (!list.length) return '일반 모드';
+    return list.map(function (id) { const m = modeInfo(id); return m ? m.name : id; }).join(' + ');
+  }
+  function modeBadgesHtml(ids) {
+    const list = normalizeActiveModes(ids);
+    if (!list.length) return '<span class="mode-badge mode-normal">일반</span>';
+    return list.map(function (id) {
+      const m = modeInfo(id);
+      return '<span class="mode-badge mode-' + id + '">' + (m ? m.badge : id) + '</span>';
+    }).join('');
+  }
+
+  /* =========================================================
      screens
      ========================================================= */
   function showScreen(id) {
@@ -188,9 +269,14 @@
   function renderStageList() {
     const list = $('stage-list');
     list.innerHTML = '';
+    const modes = activeModes();
+    const key = currentModeKey();
+    const prog = progressFor(key);
+    const bestMap = prog.best || {};
+    list.setAttribute('data-mode-key', key);
     STAGES.forEach(function (st, idx) {
-      const locked = (idx + 1) > save.unlocked;
-      const best = save.best[st.id];
+      const locked = (idx + 1) > prog.unlocked;
+      const best = bestMap[st.id];
       const card = document.createElement('article');
       card.className = 'stage-card' + (locked ? ' locked' : '') + (best && best.cleared ? ' cleared' : '');
       card.setAttribute('data-idx', String(idx));
@@ -223,7 +309,10 @@
       }
       list.appendChild(card);
     });
-    $('total-stars').textContent = '★ ' + totalStars() + ' / ' + (STAGES.length * 3);
+    const starsNow = STAGES.reduce(function (n, st) { const b = bestMap[st.id]; return n + (b && b.stars ? b.stars : 0); }, 0);
+    $('total-stars').textContent = '★ ' + starsNow + ' / ' + (STAGES.length * 3);
+    const bar = $('stages-modes');
+    if (bar) bar.innerHTML = modeBadgesHtml(modes) + (key !== 'normal' ? '<span class="mode-progress-note">' + modeNamesText(modes) + ' 전용 진행도</span>' : '');
     updateWalletUI(false);
     drawStageThumbs(true);
   }
@@ -251,6 +340,7 @@
     $('tip').hidden = true;
     $('toast').className = 'toast';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    Game.setModes(activeModes());
     showScreen('s-game');
     Game.startStage(idx);
   }
@@ -311,6 +401,13 @@
     setText('hud-coins', String(snap.coins));
     setText('hud-coins-total', String(snap.totalCoins));
     if (hudCache.walletVal !== save.wallet) updateWalletUI(false);
+    /* active game mode badges ([하드] [도둑] / [일반]) — reflects the running stage's modes */
+    const mh = modeBadgesHtml(snap.modes || []);
+    if (hudCache.modes !== mh) {
+      hudCache.modes = mh;
+      const hm = $('hud-modes');
+      if (hm) { hm.innerHTML = mh; hm.hidden = false; }
+    }
 
     const pct = Math.round(Math.max(0, Math.min(1, snap.progress)) * 1000) / 10;
     if (hudCache.prog !== pct) {
@@ -406,17 +503,21 @@
       starsEl.hidden = true;
     }
 
-    const prev = save.best[result.stageId];
+    const resultModeIds = Array.isArray(result.modes) ? normalizeActiveModes(result.modes) : activeModes();
+    const resultModeKey = DATA.modeKey ? DATA.modeKey(resultModeIds) : 'normal';
+    const prog = progressFor(resultModeKey);
+    const prev = (prog.best && prog.best[result.stageId]) || null;
     let newBest = false, newStars = false;
     let firstClear = false;
     let clearBonus = 0;
+    let thiefReward = null;   /* 'earned' | 'owned' | null */
     if (isClear) {
       if (!prev || !prev.cleared || result.time < prev.time) newBest = true;
       if (!prev || result.stars > (prev.stars || 0)) newStars = true;
       firstClear = !(prev && prev.cleared);
       clearBonus = firstClear ? (COIN_RULES.firstClearBonus || 0) : (COIN_RULES.repeatClearBonus || 0);
       save.wallet += clearBonus;
-      save.best[result.stageId] = {
+      const record = {
         cleared: true,
         time: (prev && prev.cleared && prev.time < result.time) ? prev.time : result.time,
         coins: Math.max(result.coins, (prev && prev.coins) || 0),
@@ -424,8 +525,35 @@
         stars: Math.max(result.stars, (prev && prev.stars) || 0),
         clears: ((prev && prev.clears) || 0) + 1
       };
-      if (result.stageIdx + 1 < STAGES.length && save.unlocked < result.stageIdx + 2) {
-        save.unlocked = result.stageIdx + 2;
+      if (resultModeKey === 'normal') {
+        /* normal mode keeps using the original top-level fields */
+        save.best[result.stageId] = record;
+        if (result.stageIdx + 1 < STAGES.length && save.unlocked < result.stageIdx + 2) {
+          save.unlocked = result.stageIdx + 2;
+        }
+      } else {
+        /* mode combination → independent unlock / best / stars bucket */
+        const mp = ensureModeProgress(resultModeKey);
+        if (!mp.best || typeof mp.best !== 'object') mp.best = {};
+        mp.best[result.stageId] = record;
+        if (result.stageIdx + 1 < STAGES.length && (mp.unlocked || 1) < result.stageIdx + 2) {
+          mp.unlocked = Math.min(STAGES.length, result.stageIdx + 2);
+        } else if (!mp.unlocked) {
+          mp.unlocked = 1;
+        }
+      }
+      /* thief mode reward: clearing Burj Khalifa (stage 12) grants the thief skin forever */
+      if (resultModeIds.indexOf('thief') !== -1 && result.stageIdx === STAGES.length - 1) {
+        if (skinOwned('thief')) {
+          save.modeRewards.thief = true;
+          thiefReward = 'owned';
+        } else {
+          save.owned.push('thief');
+          save.copies.thief = 1;
+          save.levels.thief = 1;
+          save.modeRewards.thief = true;
+          thiefReward = 'earned';
+        }
       }
       persist();
       updateWalletUI(true);
@@ -445,12 +573,16 @@
       if (isFinal) {
         stats.innerHTML += row('세계 완주', '★ ' + STAGES.length + ' / ' + STAGES.length + ' 타워 · ' + totalStars() + ' / ' + (STAGES.length * 3) + '★');
       }
+      stats.innerHTML += row('게임모드', modeNamesText(resultModeIds) + (resultModeKey !== 'normal' ? ' <span class="badge">' + resultModeKey + '</span>' : ''));
+      if (thiefReward === 'earned') stats.innerHTML += row('도둑 스킨 선물', '🎁 영구 지급! 인벤토리(E)에서 장착할 수 있어요');
+      else if (thiefReward === 'owned') stats.innerHTML += row('도둑 스킨', '✓ 이미 보유 중');
     } else {
       stats.innerHTML =
         row('도달 고도', result.maxAltM + 'm / ' + result.heightM + 'm')
         + row('진행 시간', fmtTime(result.time))
         + row('모은 코인', '★ ' + result.coins + ' / ' + result.totalCoins)
         + row('지갑 적립', '+★ ' + result.coins + ' · 보유 ★ ' + fmtNum(save.wallet) + ' (주운 코인은 그대로 남아요)')
+        + row('게임모드', modeNamesText(resultModeIds) + (resultModeKey !== 'normal' ? ' <span class="badge">' + resultModeKey + '</span>' : ''))
         + row('낙하 · 피격', result.falls + '회 · ' + result.hits + '회');
     }
 
@@ -516,8 +648,8 @@
   let donateAmount = DONATION.defaultAmount || 3000;
 
   function skinOwned(id) { return save.owned.indexOf(id) !== -1; }
-  function shopSkins() { return SKINS.filter(function (s) { return s.id !== 'classic'; }); }
-  function coinSkins() { return SKINS.filter(function (s) { return s.id !== 'classic' && !s.premium; }); }
+  function shopSkins() { return SKINS.filter(function (s) { return s.id !== 'classic' && !s.reward; }); }
+  function coinSkins() { return SKINS.filter(function (s) { return s.id !== 'classic' && !s.premium && !s.reward; }); }
   function premiumSkins() { return SKINS.filter(function (s) { return !!s.premium; }); }
   function premiumPrice(skin) { return (PREMIUM && PREMIUM.priceKRW) || (skin && skin.price) || 500; }
   function copiesOf(id) { return Math.max(1, Math.min(FUSION.maxCopies || 9, parseInt(save.copies[id], 10) || 1)); }
@@ -554,15 +686,16 @@
   }
 
   function setShopTab(tab) {
-    shopTab = tab === 'inventory' ? 'inventory' : 'shop';
-    const onShop = shopTab === 'shop';
-    $('tab-shop').classList.toggle('active', onShop);
-    $('tab-inventory').classList.toggle('active', !onShop);
-    $('tab-shop').setAttribute('aria-selected', onShop ? 'true' : 'false');
-    $('tab-inventory').setAttribute('aria-selected', onShop ? 'false' : 'true');
-    $('pane-shop').hidden = !onShop;
-    $('pane-inventory').hidden = onShop;
-    if (!onShop) renderInventory();
+    shopTab = (tab === 'inventory' || tab === 'modes') ? tab : 'shop';
+    ['shop', 'inventory', 'modes'].forEach(function (t) {
+      const on = shopTab === t;
+      const tb = $('tab-' + t);
+      if (tb) { tb.classList.toggle('active', on); tb.setAttribute('aria-selected', on ? 'true' : 'false'); }
+      const pane = $('pane-' + t);
+      if (pane) pane.hidden = !on;
+    });
+    if (shopTab === 'inventory') renderInventory();
+    if (shopTab === 'modes') renderModes();
     paintShopPreviews();
   }
 
@@ -581,7 +714,7 @@
     modal.hidden = false;
     showShopMsg('');
     renderShop();
-    setShopTab(tab === 'inventory' ? 'inventory' : 'shop');
+    setShopTab(tab);
     updateWalletUI(false);
     if (wasClosed) Audio.play('click');
   }
@@ -599,7 +732,7 @@
   }
 
   function toggleShop(tab) {
-    const t = tab === 'inventory' ? 'inventory' : 'shop';
+    const t = (tab === 'inventory' || tab === 'modes') ? tab : 'shop';
     if (shopOpen) {
       if (shopTab === t) closeShop();
       else { setShopTab(t); Audio.play('click'); }
@@ -672,6 +805,12 @@
     const nm = document.createElement('b'); nm.className = 'skin-name'; nm.textContent = skin.name;
     const en = document.createElement('small'); en.className = 'skin-en'; en.textContent = skin.en;
     title.appendChild(nm); title.appendChild(en);
+    if (skin.reward) {
+      const rb = document.createElement('span');
+      rb.className = 'skin-reward-tag';
+      rb.textContent = '보상 전용';
+      title.appendChild(rb);
+    }
     if (owned && skin.id !== 'classic') {
       const lb = document.createElement('span');
       lb.className = 'skin-level' + (lv >= 2 ? ' on' : '');
@@ -894,9 +1033,124 @@
   function renderShop() {
     renderShopGrid();
     renderInventory();
+    renderModes();
     buildDonateButtons();
     syncDonateSelection();
     updateWalletUI(false);
+  }
+
+  /* =========================================================
+     GAME MODES TAB — toggle cards (max 2 ON), independent progress
+     ========================================================= */
+  function refreshModeUI() {
+    const bar = $('stages-modes');
+    if (bar) {
+      const modes = activeModes();
+      const key = currentModeKey();
+      bar.innerHTML = modeBadgesHtml(modes) + (key !== 'normal' ? '<span class="mode-progress-note">' + modeNamesText(modes) + ' 전용 진행도</span>' : '');
+    }
+    if (screen === 's-stages') renderStageList();
+  }
+
+  function toggleMode(id) {
+    const mode = modeInfo(id);
+    if (!mode) return false;
+    const cur = activeModes();
+    const idx = cur.indexOf(id);
+    if (idx !== -1) {
+      cur.splice(idx, 1);
+      save.activeModes = cur;
+      persist();
+      Audio.unlock(); Audio.play('click');
+      renderModes();
+      refreshModeUI();
+      showShopMsg('[' + mode.name + '] OFF — ' + modeNamesText(cur) + '(으)로 플레이합니다.', 'ok');
+      return true;
+    }
+    if (cur.length >= GAME_MODE_MAX) {
+      Audio.play('hurt');
+      showShopMsg('최대 ' + GAME_MODE_MAX + '개까지 선택할 수 있어요. 다른 모드를 끄고 다시 선택해 주세요.', 'warn');
+      return false;
+    }
+    cur.push(id);
+    save.activeModes = cur;
+    persist();
+    Audio.unlock(); Audio.play('buy');
+    renderModes();
+    refreshModeUI();
+    showShopMsg('[' + mode.name + '] ON — ' + modeNamesText(cur) + ' (' + cur.length + '/' + GAME_MODE_MAX + ')', 'ok');
+    return true;
+  }
+
+  function renderModes() {
+    const grid = $('mode-grid');
+    if (!grid) return;
+    const cur = activeModes();
+    grid.innerHTML = '';
+    GAME_MODES.forEach(function (mode) {
+      const on = cur.indexOf(mode.id) !== -1;
+      const card = document.createElement('article');
+      card.className = 'mode-card mode-' + mode.id + (on ? ' on' : ' off');
+      card.setAttribute('data-mode', mode.id);
+      card.setAttribute('data-on', on ? '1' : '0');
+
+      const top = document.createElement('div');
+      top.className = 'mode-card-top';
+      const ico = document.createElement('span');
+      ico.className = 'mode-icon'; ico.textContent = mode.icon || '🎮';
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'mode-title-wrap';
+      const name = document.createElement('b'); name.className = 'mode-name'; name.textContent = mode.name;
+      const en = document.createElement('small'); en.className = 'mode-en'; en.textContent = mode.en;
+      titleWrap.appendChild(name); titleWrap.appendChild(en);
+      const state = document.createElement('span');
+      state.className = 'mode-state'; state.textContent = on ? 'ON' : 'OFF';
+      top.appendChild(ico); top.appendChild(titleWrap); top.appendChild(state);
+      card.appendChild(top);
+
+      const desc = document.createElement('p');
+      desc.className = 'mode-desc'; desc.textContent = mode.desc;
+      card.appendChild(desc);
+
+      const rules = document.createElement('ul');
+      rules.className = 'mode-rules';
+      (mode.rules || []).forEach(function (r) {
+        const li = document.createElement('li'); li.textContent = r; rules.appendChild(li);
+      });
+      card.appendChild(rules);
+
+      if (mode.rewardSkin) {
+        const rw = document.createElement('p');
+        const ownedR = skinOwned(mode.rewardSkin);
+        rw.className = 'mode-reward-line' + (ownedR ? ' owned' : '');
+        const rskin = SKIN_BY_ID[mode.rewardSkin];
+        const rname = rskin ? rskin.name : mode.rewardSkin;
+        rw.textContent = ownedR ? ('보상: ' + rname + ' ✓ 보유 중') : ('보상: ' + rname + ' — 부르즈 할리파 완주 시 영구 지급');
+        card.appendChild(rw);
+      }
+
+      const foot = document.createElement('div');
+      foot.className = 'mode-foot';
+      const pnote = document.createElement('span');
+      pnote.className = 'mode-prog-note';
+      const mk = DATA.modeKey ? DATA.modeKey([mode.id]) : mode.id;
+      const mp = save.modeProgress && save.modeProgress[mk];
+      const done = (mp && mp.best) ? STAGES.filter(function (st) { return mp.best[st.id] && mp.best[st.id].cleared; }).length : 0;
+      pnote.textContent = '전용 기록: ' + done + ' / ' + STAGES.length + ' 타워';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn small mode-toggle' + (on ? ' on' : '');
+      btn.id = 'btn-mode-' + mode.id;
+      btn.setAttribute('data-mode', mode.id);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? 'ON · 끄기' : 'OFF · 켜기';
+      btn.addEventListener('click', function () { toggleMode(mode.id); });
+      foot.appendChild(pnote); foot.appendChild(btn);
+      card.appendChild(foot);
+      grid.appendChild(card);
+    });
+    const cnt = $('mode-count');
+    if (cnt) cnt.textContent = '선택 ' + cur.length + ' / ' + GAME_MODE_MAX;
   }
 
   function paintShopPreviews() {
@@ -1048,11 +1302,21 @@
     return hashes.indexOf(digest) !== -1;
   }
 
-  /* 1회용 코드 검증 서버(Cloudflare Workers) 주소. 비어 있으면 로컬 해시 검증으로 폴백. */
+  /* 1회용 코드 검증 서버(Cloudflare Workers) 주소.
+     PREMIUM_CONFIG.redeemApiUrl 우선, 비어 있으면 ACCOUNT_CONFIG.apiUrl 재사용
+     (계정 연동과 같은 Worker 하나를 함께 쓰므로 둘 중 한 곳에만 넣어도 서버 검증을 탑니다.
+      둘 다 비어 있으면 로컬 해시 설정이 있을 때만 로컬 검증, 없으면 미설정 안내.) */
   function redeemApiBase() {
-    const raw = String((PREMIUM && PREMIUM.redeemApiUrl) || '').trim();
+    const rawPremium = String((PREMIUM && PREMIUM.redeemApiUrl) || '').trim();
+    const acct = (DATA.ACCOUNT_CONFIG && typeof DATA.ACCOUNT_CONFIG === 'object') ? DATA.ACCOUNT_CONFIG : ACCOUNT;
+    const rawAccount = String((acct && acct.apiUrl) || '').trim();
+    const raw = rawPremium || rawAccount;
     return raw ? raw.replace(/\/+$/, '') : '';
   }
+  function hasLocalCodeConfig(id) {
+    return premiumCodesFor(id).length > 0 || premiumCodeHashesFor(id).length > 0;
+  }
+  const REDEEM_NO_SERVER_MSG = '아직 해금 코드 검증 서버 URL이 설정되지 않았습니다. js/data.js의 PREMIUM_CONFIG.redeemApiUrl(또는 ACCOUNT_CONFIG.apiUrl)에 Cloudflare Worker 주소를 입력해 주세요.';
 
   /* 서버 응답을 기다리는 동안 해당 스킨의 해금 버튼을 잠그고 "확인 중..." 으로 바꿉니다. */
   function setUnlockBusy(id, busy) {
@@ -1143,6 +1407,12 @@
     if (!code) { showShopMsg('해금 코드를 입력해 주세요.', 'warn'); return false; }
     const apiBase = redeemApiBase();
     if (apiBase) return unlockPremiumOnServer(skin, code, apiBase);
+    if (!hasLocalCodeConfig(id)) {
+      /* 서버 URL도 없고 로컬 코드 설정도 없음 — 가짜 해금 없이 정확한 설정 안내 */
+      showShopMsg(REDEEM_NO_SERVER_MSG, 'warn', 7000);
+      Audio.play('hurt');
+      return false;
+    }
     if (!verifyPremiumCode(id, code)) {
       showShopMsg('해금 코드가 올바르지 않아요. 입금 후 받은 코드를 다시 확인해 주세요.', 'warn');
       Audio.play('hurt');
@@ -1222,6 +1492,8 @@
     if (save.unlocked > 1) return true;
     if (Array.isArray(save.owned) && save.owned.length > 1) return true;
     if (save.best && Object.keys(save.best).length > 0) return true;
+    if (save.modeProgress && Object.keys(save.modeProgress).length > 0) return true;
+    if (save.modeRewards && Object.keys(save.modeRewards).length > 0) return true;
     return false;
   }
 
@@ -1345,11 +1617,12 @@
   /* HUD · 지갑 · 스킨 · 스테이지 셀렉트 · 인벤토리까지 한 번에 갱신 */
   function refreshAfterSaveChange() {
     applyMute();
+    Game.setModes(activeModes());
     Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
     for (const k in hudCache) delete hudCache[k];
     updateWalletUI(false);
     refreshTitle();
-    if (screen === 's-stages') renderStageList();
+    if (screen === 's-stages') renderStageList(); else refreshModeUI();
     if (shopOpen) { renderShop(); setShopTab(shopTab); }
     window.dispatchEvent(new CustomEvent('tower-save-updated'));
   }
@@ -1713,16 +1986,17 @@
       if (code === 'Escape') { e.preventDefault(); closeShop(); return; }
       if (code === 'KeyS') { e.preventDefault(); toggleShop('shop'); return; }
       if (code === 'KeyE') { e.preventDefault(); toggleShop('inventory'); return; }
-      if (code === 'Tab') { e.preventDefault(); toggleShop(shopTab === 'shop' ? 'inventory' : 'shop'); return; }
+      if (code === 'KeyG') { e.preventDefault(); toggleShop('modes'); return; }
+      if (code === 'Tab') { e.preventDefault(); toggleShop(shopTab === 'shop' ? 'inventory' : (shopTab === 'inventory' ? 'modes' : 'shop')); return; }
       if (KEY_ACTIONS[code] || code === 'KeyP' || code === 'Enter') e.preventDefault();
       return;
     }
-    /* Shop / inventory hotkeys: S = shop tab, E = inventory tab — works on the
+    /* Shop / inventory / game-mode hotkeys: S = shop, E = inventory, G = game modes — works on the
        title, stage select and during a climb (desktop hides the touch button). */
-    if ((code === 'KeyS' || code === 'KeyE') && (screen === 's-title' || screen === 's-stages' || (screen === 's-game' && $('result').hidden && !resultShown))) {
+    if ((code === 'KeyS' || code === 'KeyE' || code === 'KeyG') && (screen === 's-title' || screen === 's-stages' || (screen === 's-game' && $('result').hidden && !resultShown))) {
       e.preventDefault();
       Audio.unlock();
-      toggleShop(code === 'KeyS' ? 'shop' : 'inventory');
+      toggleShop(code === 'KeyS' ? 'shop' : (code === 'KeyE' ? 'inventory' : 'modes'));
       return;
     }
     if (screen === 's-game') {
@@ -1817,6 +2091,8 @@
     });
     $('tab-shop').addEventListener('click', function () { Audio.unlock(); setShopTab('shop'); Audio.play('click'); });
     $('tab-inventory').addEventListener('click', function () { Audio.unlock(); setShopTab('inventory'); Audio.play('click'); });
+    $('tab-modes').addEventListener('click', function () { Audio.unlock(); setShopTab('modes'); Audio.play('click'); });
+    if ($('btn-stages-modes')) $('btn-stages-modes').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); openShop('modes'); });
     $('btn-shop-close').addEventListener('click', function () { closeShop(); });
     $('shop').addEventListener('pointerdown', function (e) { if (e.target === $('shop')) closeShop(); });
     $('btn-donate').addEventListener('click', function () { Audio.unlock(); donateClick(); });
@@ -1883,6 +2159,7 @@
     applyMute();
     refreshTitle();
     updateWalletUI(false);
+    Game.setModes(activeModes());
     Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
     const gameCanvas = $('game');
     Game.init(gameCanvas, {
@@ -1912,7 +2189,7 @@
     init: init,
     screen: function () { return screen; },
     save: function () { return save; },
-    resetSave: function () { save = defaultSave(); persist(); Game.setSkin('classic', 1); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
+    resetSave: function () { save = defaultSave(); persist(); Game.setModes([]); Game.setSkin('classic', 1); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
     startStage: startStage,
     showScreen: showScreen,
     togglePause: togglePause,
@@ -1926,6 +2203,7 @@
     buyPremium: buyPremiumClick,
     unlockPremium: unlockPremium,
     verifyPremiumCode: verifyPremiumCode,
+    redeemApiBase: redeemApiBase,
     hashCode: DATA.hashCode,
     fuseSkin: fuseSkin,
     canFuse: canFuseSkin,
@@ -1935,6 +2213,18 @@
     wallet: function () { return save.wallet; },
     shopOpen: function () { return shopOpen; },
     shopTab: function () { return shopTab; },
+    /* game modes — test/debug helpers */
+    activeModes: activeModes,
+    currentModeKey: currentModeKey,
+    progressFor: progressFor,
+    toggleMode: toggleMode,
+    modeBadgesHtml: modeBadgesHtml,
+    modeNamesText: modeNamesText,
+    modeState: function () {
+      const key = currentModeKey();
+      const prog = progressFor(key);
+      return { activeModes: activeModes(), key: key, unlocked: prog.unlocked, cleared: STAGES.filter(function (st) { return prog.best[st.id] && prog.best[st.id].cleared; }).length };
+    },
     skins: SKINS,
     donate: function () { return donateClick(); },
     buildDonateUrl: buildDonateUrl,
