@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T09:45:17.473Z",
+  "generatedAt": "2026-12-23T08:03:16.800Z",
   "allPass": true,
   "gameModes": [
     {
@@ -24,6 +24,13 @@
     "id": "thief",
     "name": "그림자 도둑",
     "reward": true,
+    "price": 0
+  },
+  "starSkin": {
+    "id": "star",
+    "name": "별 머리 등반가",
+    "reward": true,
+    "rewardMode": "hard",
     "price": 0
   },
   "checks": [
@@ -81,6 +88,11 @@
       "detail": ""
     },
     {
+      "name": "thief skin is bound to thief mode reward (rewardMode thief)",
+      "pass": true,
+      "detail": "thief"
+    },
+    {
       "name": "thief skin has no shop price",
       "pass": true,
       "detail": 0
@@ -89,6 +101,112 @@
       "name": "thief skin ability is neutral (= classic physics, reachability unchanged)",
       "pass": true,
       "detail": ""
+    },
+    {
+      "name": "star skin exists in SKINS",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "star skin is reward-only (not sold in shop)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "star skin is bound to hard mode reward (rewardMode hard)",
+      "pass": true,
+      "detail": "hard"
+    },
+    {
+      "name": "star skin has no shop price",
+      "pass": true,
+      "detail": 0
+    },
+    {
+      "name": "star skin ability is neutral (= classic physics, reachability unchanged)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "mode hard rewardSkin (star) is a reward-only skin for that mode",
+      "pass": true,
+      "detail": {
+        "reward": true,
+        "rewardMode": "hard"
+      }
+    },
+    {
+      "name": "mode thief rewardSkin (thief) is a reward-only skin for that mode",
+      "pass": true,
+      "detail": {
+        "reward": true,
+        "rewardMode": "thief"
+      }
+    },
+    {
+      "name": "hard mode entry carries rewardSkin = star",
+      "pass": true,
+      "detail": "star"
+    },
+    {
+      "name": "hard mode card explains the star skin reward",
+      "pass": true,
+      "detail": [
+        "목숨 1개 강제 (스킨 하트 보너스 무시)",
+        "체크포인트 비활성 · 부활 없음",
+        "1회 피격 · 낙하 시 즉시 실패",
+        "높은 곳에서 추락 시 즉시 낙사 (120px 이상 · 발판 3~4칸 높이)",
+        "부르즈 할리파 완주 시 별 머리 스킨 영구 지급"
+      ]
+    },
+    {
+      "name": "HARD_FALL_LETHAL_PX exposed by data.js",
+      "pass": true,
+      "detail": 120
+    },
+    {
+      "name": "hard mode entry carries fallLethalPx",
+      "pass": true,
+      "detail": 120
+    },
+    {
+      "name": "hard mode card explains high-fall lethality",
+      "pass": true,
+      "detail": [
+        "목숨 1개 강제 (스킨 하트 보너스 무시)",
+        "체크포인트 비활성 · 부활 없음",
+        "1회 피격 · 낙하 시 즉시 실패",
+        "높은 곳에서 추락 시 즉시 낙사 (120px 이상 · 발판 3~4칸 높이)",
+        "부르즈 할리파 완주 시 별 머리 스킨 영구 지급"
+      ]
+    },
+    {
+      "name": "hard mode card states the threshold in px",
+      "pass": true,
+      "detail": [
+        "목숨 1개 강제 (스킨 하트 보너스 무시)",
+        "체크포인트 비활성 · 부활 없음",
+        "1회 피격 · 낙하 시 즉시 실패",
+        "높은 곳에서 추락 시 즉시 낙사 (120px 이상 · 발판 3~4칸 높이)",
+        "부르즈 할리파 완주 시 별 머리 스킨 영구 지급"
+      ]
+    },
+    {
+      "name": "lethal limit is above every double jump peak (self jump-back is safe)",
+      "pass": true,
+      "detail": {
+        "limit": 120,
+        "doubleMax": 119.3,
+        "maxJumpMul": 1.16
+      }
+    },
+    {
+      "name": "lethal limit is below a full base spring bounce (missing the next ledge after a spring is lethal)",
+      "pass": true,
+      "detail": {
+        "limit": 120,
+        "springPeak": 135.2
+      }
     },
     {
       "name": "baseline reachability 12/12 (exact physics for hard & thief)",

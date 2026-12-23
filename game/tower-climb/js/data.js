@@ -1212,7 +1212,17 @@
     { id: 'pirate', name: '해적 선장', en: 'PIRATE CAPTAIN', price: 320,
       desc: '삼각 해적 모자와 안대, 금단추 붉은 코트의 바다 사나이', colors: ['#b83030', '#1c2440', '#ffd23e'],
       ability: { speedMul: 1.10, coinBonus: 1, bonusHearts: 1 } },
-    /* ---- 프리미엄(유료) 스킨 3종 — 각 ₩500, 해금 코드로 영구 해금 · 사본은 ★500 ---- */
+    /* ---- 코인 스킨 +3종 (기존 최고가 해적 선장 ★320 위 티어 — 비쌀수록 더 좋은 능력치) ---- */
+    { id: 'phoenix', name: '피닉스', en: 'SUN PHOENIX', price: 360,
+      desc: '재처럼 살아나는 태양 깃털과 불꽃 날개, 황금 볏의 불사조 등반가', colors: ['#ff7a1a', '#ffd23e', '#e8382a'],
+      ability: { speedMul: 1.10, jumpMul: 1.09, coinBonus: 1 } },
+    { id: 'cosmic', name: '성운 탐험가', en: 'COSMIC VOYAGER', price: 420,
+      desc: '별가루가 흐르는 성운 투구와 별자리 망토, 은하 나침반을 든 우주 탐험가', colors: ['#3a2a8a', '#8a5aff', '#4ad8ff'],
+      ability: { jumpMul: 1.11, windResist: 0.45, coinBonus: 1 } },
+    { id: 'emperor', name: '크로노 엠퍼러', en: 'CHRONO EMPEROR', price: 480,
+      desc: '시간의 톱니 왕관과 황금 시계태엽 갑옷, 빛나는 모래시계를 든 시간의 황제', colors: ['#ffd23e', '#7a4ad8', '#fff2b8'],
+      ability: { speedMul: 1.11, jumpMul: 1.10, coinBonus: 1 } },
+    /* ---- 프리미엄(유료) 스킨 6종 — 각 ₩500, 해금 코드로 영구 해금 · 사본은 ★500 ---- */
     { id: 'royal', name: '왕실 황금 기사', en: 'ROYAL GOLDEN KNIGHT', price: 500, dupPrice: 500, premium: true,
       desc: '왕관과 로열 블루 망토, 빛나는 황금 대검을 든 왕실 근위대', colors: ['#ffd23e', '#2a5ad8', '#fff2b8'],
       ability: { speedMul: 1.12, jumpMul: 1.10, coinBonus: 1 } },
@@ -1222,6 +1232,16 @@
     { id: 'dragon', name: '불꽃 드래곤 등반가', en: 'FLAME DRAGON', price: 500, dupPrice: 500, premium: true,
       desc: '뿔 달린 드래곤 후드와 불꽃 날개·꼬리, 황금 눈의 전설의 등반가', colors: ['#e8382a', '#ff9a2a', '#ffe14a'],
       ability: { speedMul: 1.14, jumpMul: 1.12, coinBonus: 1, bonusHearts: 1, windResist: 0.4 } },
+    /* ---- 프리미엄(유료) 스킨 +3종 — 각 ₩500, 서버 1회용 해금 코드로 영구 해금 · 사본은 ★500 ---- */
+    { id: 'eclipse', name: '월식 암흑 기사', en: 'ECLIPSE DARK KNIGHT', price: 500, dupPrice: 500, premium: true,
+      desc: '검은 해 일식 후광이 떠오른 월식 투구와 흑요석 판금 갑옷, 보랏빛 달 조각 검을 든 기사', colors: ['#241a3a', '#8a4aff', '#ffd23e'],
+      ability: { speedMul: 1.15, jumpMul: 1.12, coinBonus: 1, bonusHearts: 1, windResist: 0.45 } },
+    { id: 'valkyrie', name: '천공의 발키리', en: 'SKY VALKYRIE', price: 500, dupPrice: 500, premium: true,
+      desc: '날개 달린 은빛 투구와 백금 갑옷, 하늘을 가르는 청금빛 창을 든 전장의 발키리', colors: ['#eaf2ff', '#3cc8e8', '#ffd23e'],
+      ability: { speedMul: 1.15, jumpMul: 1.12, bonusHearts: 1, coinBonus: 1, invulnMul: 1.6, iceGrip: 0.5 } },
+    { id: 'seraph', name: '세라핌 대천사', en: 'SERAPH ARCHANGEL', price: 500, dupPrice: 500, premium: true,
+      desc: '여섯 날개와 황금 후광, 성화가 타오르는 성스러운 갑옷을 두른 대천사', colors: ['#fff6cf', '#ffb23e', '#7fd8ff'],
+      ability: { speedMul: 1.16, jumpMul: 1.12, windResist: 0.55, bonusHearts: 1, coinBonus: 1, invulnMul: 1.6, iceGrip: 0.5 } },
     /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 도둑모드로 부르즈 할리파를 완주하면 영구 지급 ---- */
     { id: 'thief', name: '그림자 도둑', en: 'SHADOW THIEF', price: 0, reward: true, rewardMode: 'thief',
       desc: '검은 비니와 복면, 줄무늬 도둑 상의, 등에 멘 작은 보따리 — 도둑모드 완주 선물 (상점 미판매)', colors: ['#181a26', '#e8e8f0', '#b08040'] },
@@ -1273,17 +1293,17 @@
   var PREMIUM_CONFIG = {
     priceKRW: 500,
     paymentUrl: '',
-    /* 1회용 코드 검증 서버(Cloudflare Workers) 주소.
+    /* 1회용 코드 검증 서버(Cloudflare Workers) 주소 — 오이언님의 실제 운영 Worker.
        예: 'https://tower-climb-redeem.내닉네임.workers.dev' (끝의 / 는 자동 정리)
-       비워 두면 위 codeHashes / skinCodeHashes 기반 로컬 검증(테스트·오프라인)으로 폴백합니다.
-       주소를 넣으면 게임이 그 서버의 <주소>/redeem 으로 코드를 보내 1회용 검증을 받습니다. */
-    redeemApiUrl: '',
+       이 주소로 <주소>/redeem · <주소>/leaderboard · <주소>/auth/* · <주소>/save 가 연결됩니다.
+       비워 두면 위 codeHashes / skinCodeHashes 기반 로컬 검증(테스트·오프라인)으로 폴백합니다. */
+    redeemApiUrl: 'https://dawn-salad-2752.cucu365.workers.dev',
     codes: [],
-    skinCodes: { royal: [], celestial: [], dragon: [] },
+    skinCodes: { royal: [], celestial: [], dragon: [], eclipse: [], valkyrie: [], seraph: [] },
     /* 기본 코드 해시는 비워 둡니다. (예전 테스트 코드 TOWER500 해시는 제거 — 이제 서버에서 발급한 1회용 코드만 해금됩니다.)
        로컬 해시 폴백을 직접 쓰려면 TOWER_HASH('내코드') 로 뽑은 값을 여기에 넣으세요. */
     codeHashes: [],
-    skinCodeHashes: { royal: [], celestial: [], dragon: [] },
+    skinCodeHashes: { royal: [], celestial: [], dragon: [], eclipse: [], valkyrie: [], seraph: [] },
     memo: '세계 타워 오르기 프리미엄 스킨'
   };
 
@@ -1304,6 +1324,75 @@
     memo: '세계 타워 오르기 후원'
   };
 
+  /* =========================================================
+     물감 (PAINTS) · 장착 아이템 (ITEMS) · 부가 기능 (ADDONS)
+     =========================================================
+     ── 물감(Paint) ──
+       코인(★)으로 색을 하나씩 구매해 인벤토리에서 내 스킨의 부위별 색을 바꿉니다.
+       · cap    : 모자·머리 포인트 (스프라이트 c / C 글자)
+       · jacket : 재킷·의상        (스프라이트 j / J 글자)
+       · scarf  : 목도리·포인트    (스프라이트 r / R 글자)
+       paintColors 는 { cap: paintId|null, jacket: paintId|null, scarf: paintId|null } —
+       null 이면 그 스킨 본연의 기본 색입니다. (기본 색으로 되돌리기 = 모두 null)
+     ── 장착 아이템(ITEMS) ──
+       꾸미기 전용 액세서리. 능력치·도달성에 영향을 주지 않습니다.
+       slot: 'hat'(머리, 1개) · 'back'(등/망토, 1개) — 한 슬롯에 1개만 착용 (equippedItems).
+     ── 부가 기능(ADDONS) ──
+       상점에서 코인으로 영구 설치(installedAddons)하는 기능 레지스트리.
+       새 부가 기능은 이 배열에 항목을 추가하고 ui.js 의 renderAddons / 동작을 연결하면 됩니다. */
+  var PAINT_PARTS = [
+    { id: 'cap', name: '모자 · 머리 포인트', short: '모자', desc: '모자·투구·머리 장식의 색을 바꿔요' },
+    { id: 'jacket', name: '재킷 · 의상', short: '재킷', desc: '재킷·상의의 주 색을 바꿔요' },
+    { id: 'scarf', name: '목도리 · 포인트', short: '목도리', desc: '목도리·장식 띠의 색을 바꿔요' }
+  ];
+  var PAINTS = [
+    { id: 'ruby', name: '루비 레드', en: 'RUBY RED', price: 40, color: '#e8283c', shade: '#a01424', light: '#ff6a78' },
+    { id: 'ocean', name: '오션 블루', en: 'OCEAN BLUE', price: 40, color: '#2478e8', shade: '#1248a0', light: '#6ab0ff' },
+    { id: 'emerald', name: '에메랄드', en: 'EMERALD', price: 40, color: '#1fb86a', shade: '#0e7840', light: '#6ae8a0' },
+    { id: 'violet', name: '바이올렛', en: 'VIOLET', price: 50, color: '#8848e8', shade: '#5224a8', light: '#b88aff' },
+    { id: 'sunset', name: '선셋 오렌지', en: 'SUNSET ORANGE', price: 50, color: '#ff7a28', shade: '#c0480c', light: '#ffb060' },
+    { id: 'sakura', name: '벚꽃 핑크', en: 'SAKURA PINK', price: 50, color: '#ff8ab8', shade: '#c85080', light: '#ffc0d8' },
+    { id: 'mint', name: '민트', en: 'MINT', price: 50, color: '#4ae8c8', shade: '#1a9c88', light: '#9affea' },
+    { id: 'ivory', name: '아이보리 화이트', en: 'IVORY WHITE', price: 60, color: '#f4f0e0', shade: '#b8b09a', light: '#ffffff' },
+    { id: 'gold', name: '골드', en: 'GOLD', price: 70, color: '#ffd23e', shade: '#c08a14', light: '#fff2a0' },
+    { id: 'obsidian', name: '옵시디언 블랙', en: 'OBSIDIAN BLACK', price: 70, color: '#2a2c3a', shade: '#10111c', light: '#555a78' }
+  ];
+  var ITEM_SLOTS = [
+    { id: 'hat', name: '머리', en: 'HAT', icon: '🎩' },
+    { id: 'back', name: '등 · 망토', en: 'BACK', icon: '🧣' }
+  ];
+  var ITEMS = [
+    { id: 'cap', slot: 'hat', name: '캡 모자', en: 'BASEBALL CAP', price: 80,
+      desc: '빨간 챙과 흰 앞면 패치가 달린 클래식 캡 모자', colors: ['#e8384a', '#ffffff', '#1c2440'] },
+    { id: 'beret', slot: 'hat', name: '베레모', en: 'ARTIST BERET', price: 110,
+      desc: '톡 쏟아지는 자줏빛 베레모와 작은 꼭지', colors: ['#8a3ad0', '#c88aff', '#3a1a6a'] },
+    { id: 'headphones', slot: 'hat', name: '헤드폰', en: 'HEADPHONES', price: 130,
+      desc: '머리를 감싸는 네온 헤드폰 — 리듬에 맞춰 반짝여요', colors: ['#00f0ff', '#ff2fa8', '#1c2440'] },
+    { id: 'explorer', slot: 'hat', name: '탐험가 헬멧', en: 'EXPLORER HELMET', price: 150,
+      desc: '사파리 탐험가의 카키색 헬멧과 고글', colors: ['#c8a860', '#8a6a2a', '#3a2a12'] },
+    { id: 'crown', slot: 'hat', name: '왕관', en: 'ROYAL CROWN', price: 200,
+      desc: '보석이 박힌 황금 왕관 — 어디서나 주인공처럼', colors: ['#ffd23e', '#ff4a5a', '#4a9aff'] },
+    { id: 'red_cape', slot: 'back', name: '빨간 망토', en: 'RED CAPE', price: 120,
+      desc: '바람에 펄럭이는 영웅의 빨간 망토', colors: ['#e8382a', '#a01818', '#ff7a6a'] },
+    { id: 'star_cape', slot: 'back', name: '별빛 망토', en: 'STARLIGHT CAPE', price: 180,
+      desc: '별이 반짝이는 밤하늘빛 망토', colors: ['#2a3a9a', '#4ad8ff', '#ffe14a'] },
+    { id: 'wings', slot: 'back', name: '작은 날개', en: 'TINY WINGS', price: 220,
+      desc: '하늘하늘 퍼덕이는 깃털 천사 날개', colors: ['#ffffff', '#c8d8ff', '#ffd23e'] },
+    { id: 'jetpack', slot: 'back', name: '제트팩', en: 'JETPACK', price: 260,
+      desc: '등에 멘 금속 제트팩 — 불꽃이 솟구쳐요!', colors: ['#9aa8c8', '#ff8a2a', '#ffd23e'] }
+  ];
+  var ADDONS = [
+    { id: 'speed_ranking', name: '스피드 랭킹', en: 'SPEED RANKING', icon: '🏆', price: 100,
+      desc: '타워 선택 화면의 모든 게임모드 × 타워 카드에 🏆 스피드 랭킹 아이콘을 설치합니다. 아이콘을 누르면 그 모드 · 타워의 최단 클리어 기록 순위표가 열려요.',
+      features: [
+        '모드 × 타워 카드마다 🏆 스피드 랭킹 아이콘 표시',
+        '순위 · 닉네임 · 기록 · 별 · 날짜가 담긴 최단 클리어 순위표',
+        '기기 내 상위 10개 기록 자동 저장 (오프라인에서도 즉시 동작)',
+        '서버 연결 시 전체 유저 상위 20명 랭킹 + 내 기록 자동 등록'
+      ],
+      localLimit: 10, serverLimit: 20 }
+  ];
+
   /* Account link (계정 연동 · 클라우드 저장 동기화) configuration.
      · apiUrl: Cloudflare Worker 주소. 예) 'https://tower-climb-redeem.내닉네임.workers.dev'
               (끝의 / 는 자동으로 정리됩니다.)
@@ -1313,13 +1402,15 @@
      · 둘 다 비어 있으면 계정 만들기/연결하기를 눌렀을 때 친절한 설정 안내만 보여 주고,
        절대 가짜 성공을 내지 않습니다. (진행 데이터는 localStorage 에 그대로 유지) */
   var ACCOUNT_CONFIG = {
-    apiUrl: 'https://dawn-salad-2752.cucu365.workers.dev/'
+    /* 계정 연동 · 클라우드 저장 · 스피드 랭킹 전체 유저 순위의 기본 Worker 주소 (끝의 / 없이) */
+    apiUrl: 'https://dawn-salad-2752.cucu365.workers.dev'
   };
 
   return {
     WORLD_W: WORLD_W, VIEW_W: VIEW_W, VIEW_H: VIEW_H,
     STAGES: STAGES,
     COIN_RULES: COIN_RULES, SKINS: SKINS, FUSION: FUSION, resolveAbility: resolveAbility,
+    PAINTS: PAINTS, PAINT_PARTS: PAINT_PARTS, ITEMS: ITEMS, ITEM_SLOTS: ITEM_SLOTS, ADDONS: ADDONS,
     GAME_MODES: GAME_MODES, GAME_MODE_MAX: GAME_MODE_MAX, getGameMode: getGameMode, modeKey: modeKey,
     HARD_FALL_LETHAL_PX: HARD_FALL_LETHAL_PX,
     policeForStage: policeForStage, POLICE_H: POLICE_H,

@@ -4,7 +4,8 @@
    Checks, with the real js/data.js + js/physics.js:
      · GAME_MODES registry (hard / thief), GAME_MODE_MAX = 2,
        modeKey() combinations ('normal' / 'hard' / 'thief' / 'hard+thief')
-     · thief reward skin exists (reward-only, neutral ability = classic physics)
+     · reward skins exist (thief → 도둑모드 · star → 하드모드), reward-only,
+       neutral ability (= classic physics) and bound to their rewardMode
      · every stage has a valid patrol-police layout for thief mode:
          - at least 1 cop per stage (target 2..6 spread over the altitude)
          - every patrol segment stays on top of a solid static platform
@@ -43,17 +44,58 @@ check(DATA.modeKey(['thief', 'hard']) === 'hard+thief' && DATA.modeKey(['hard', 
 check(DATA.modeKey(['hard', 'hard']) === 'hard', 'modeKey de-duplicates');
 check(DATA.modeKey(['nope']) === 'normal', 'modeKey ignores unknown ids');
 
-/* ---------- 2. thief reward skin ---------- */
+/* ---------- 2. reward skins (thief → 도둑모드 · star → 하드모드) ---------- */
+function neutralLikeClassic(id) {
+  const a = DATA.resolveAbility(id, 1), c = DATA.resolveAbility('classic', 1);
+  return a.speedMul === c.speedMul && a.jumpMul === c.jumpMul && a.windResist === c.windResist && a.invulnMul === c.invulnMul &&
+    a.iceGrip === c.iceGrip && a.bonusHearts === c.bonusHearts && a.coinBonus === c.coinBonus;
+}
 const thiefSkin = DATA.SKINS.filter(function (s) { return s.id === 'thief'; })[0];
 check(!!thiefSkin, 'thief skin exists in SKINS');
 if (thiefSkin) {
   check(thiefSkin.reward === true, 'thief skin is reward-only (not sold in shop)');
+  check(thiefSkin.rewardMode === 'thief', 'thief skin is bound to thief mode reward (rewardMode thief)', thiefSkin.rewardMode);
   check(!thiefSkin.premium && !(thiefSkin.price > 0), 'thief skin has no shop price', thiefSkin.price);
-  const ta = DATA.resolveAbility('thief', 1), ca = DATA.resolveAbility('classic', 1);
-  check(ta.speedMul === ca.speedMul && ta.jumpMul === ca.jumpMul && ta.windResist === ca.windResist && ta.invulnMul === ca.invulnMul &&
-        ta.iceGrip === ca.iceGrip && ta.bonusHearts === ca.bonusHearts && ta.coinBonus === ca.coinBonus,
-        'thief skin ability is neutral (= classic physics, reachability unchanged)');
+  check(neutralLikeClassic('thief'), 'thief skin ability is neutral (= classic physics, reachability unchanged)');
 }
+const starSkin = DATA.SKINS.filter(function (s) { return s.id === 'star'; })[0];
+check(!!starSkin, 'star skin exists in SKINS');
+if (starSkin) {
+  check(starSkin.reward === true, 'star skin is reward-only (not sold in shop)');
+  check(starSkin.rewardMode === 'hard', 'star skin is bound to hard mode reward (rewardMode hard)', starSkin.rewardMode);
+  check(!starSkin.premium && !(starSkin.price > 0), 'star skin has no shop price', starSkin.price);
+  check(neutralLikeClassic('star'), 'star skin ability is neutral (= classic physics, reachability unchanged)');
+}
+/* every rewardSkin declared by a mode must point at a real reward-only skin bound to that mode */
+DATA.GAME_MODES.forEach(function (m) {
+  if (!m.rewardSkin) return;
+  const rs = DATA.SKINS.filter(function (s) { return s.id === m.rewardSkin; })[0];
+  check(!!rs && rs.reward === true && rs.rewardMode === m.id,
+    'mode ' + m.id + ' rewardSkin (' + m.rewardSkin + ') is a reward-only skin for that mode', rs ? { reward: rs.reward, rewardMode: rs.rewardMode } : null);
+});
+
+/* ---------- 2b. hard-mode reward skin & fall lethality threshold ---------- */
+const FALL_LIMIT = DATA.HARD_FALL_LETHAL_PX;
+const hardMode = DATA.getGameMode('hard');
+check(!!hardMode && hardMode.rewardSkin === 'star', 'hard mode entry carries rewardSkin = star', hardMode && hardMode.rewardSkin);
+check(!!hardMode && (hardMode.rules || []).join(' ').indexOf('별 머리 스킨') !== -1, 'hard mode card explains the star skin reward', hardMode && hardMode.rules);
+check(typeof FALL_LIMIT === 'number' && FALL_LIMIT > 0, 'HARD_FALL_LETHAL_PX exposed by data.js', FALL_LIMIT);
+check(!!hardMode && hardMode.fallLethalPx === FALL_LIMIT, 'hard mode entry carries fallLethalPx', hardMode && hardMode.fallLethalPx);
+check(!!hardMode && (hardMode.rules || []).join(' ').indexOf('높은 곳에서 추락') !== -1, 'hard mode card explains high-fall lethality', hardMode && hardMode.rules);
+check(!!hardMode && (hardMode.rules || []).join(' ').indexOf(String(FALL_LIMIT) + 'px') !== -1, 'hard mode card states the threshold in px', hardMode && hardMode.rules);
+/* analytic max heights (crisp, continuous form of js/physics.js constants):
+   single 48.05px · double +40.61px · spring 135.2px; strongest jump skin is
+   the dragon (1.12) fused to Lv.5 (+0.04 → jumpMul 1.16). */
+let maxJumpMul = 0;
+DATA.SKINS.forEach(function (s) {
+  if (s.reward) return;                       /* thief = neutral skin (not used with bonuses) */
+  const a = DATA.resolveAbility(s.id, DATA.FUSION.maxLevel);
+  if (a.jumpMul > maxJumpMul) maxJumpMul = a.jumpMul;
+});
+const DBL_ANALYTIC = ((C.JUMP_V * C.JUMP_V) + (C.DJUMP_V * C.DJUMP_V)) / (2 * C.GRAVITY) * maxJumpMul * maxJumpMul;
+const SPRING_ANALYTIC = (C.SPRING_V * C.SPRING_V) / (2 * C.GRAVITY);
+check(FALL_LIMIT > DBL_ANALYTIC, 'lethal limit is above every double jump peak (self jump-back is safe)', { limit: FALL_LIMIT, doubleMax: +DBL_ANALYTIC.toFixed(2), maxJumpMul: +maxJumpMul.toFixed(2) });
+check(FALL_LIMIT < SPRING_ANALYTIC, 'lethal limit is below a full base spring bounce (missing the next ledge after a spring is lethal)', { limit: FALL_LIMIT, springPeak: +SPRING_ANALYTIC.toFixed(2) });
 
 /* ---------- 3. patrol police layout per stage ---------- */
 const JUMP_H = (C.JUMP_V * C.JUMP_V) / (2 * C.GRAVITY);   /* single jump apex ~48px */
@@ -130,6 +172,7 @@ fs.writeFileSync(outPath, JSON.stringify({
   maxActive: DATA.GAME_MODE_MAX,
   modeKeys: { none: DATA.modeKey([]), hard: DATA.modeKey(['hard']), thief: DATA.modeKey(['thief']), both: DATA.modeKey(['thief', 'hard']) },
   thiefSkin: thiefSkin ? { id: thiefSkin.id, name: thiefSkin.name, reward: !!thiefSkin.reward, price: thiefSkin.price } : null,
+  starSkin: starSkin ? { id: starSkin.id, name: starSkin.name, reward: !!starSkin.reward, rewardMode: starSkin.rewardMode, price: starSkin.price } : null,
   checks: checks, stages: stageReports, problems: problems
 }, null, 2));
 

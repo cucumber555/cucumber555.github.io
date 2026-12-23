@@ -37,6 +37,7 @@
     stats: { falls: 0, hits: 0, jumps: 0, doubleJumps: 0, dashes: 0, springs: 0 },
     boltWarned: [], fireT: 0, dustT: 0, streakT: 0,
     skin: 'classic', skinLevel: 1, ability: null,
+    paint: null, items: { hat: null, back: null },
     modes: [], modeKey: 'normal', hard: false, thief: false, playSkin: 'classic', police: [],
     failCause: null
   };
@@ -714,7 +715,9 @@
     const state = playerStateNow();
     const animT = G.cleared ? G.clearT : (state === 'run' ? G.t : G.t);
     const drawSkin = G.playSkin || G.skin;
-    TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, { blink: blink, blinkT: G.t, skin: drawSkin });
+    TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, {
+      blink: blink, blinkT: G.t, skin: drawSkin, paint: G.paint, items: G.items
+    });
     ctx.restore();
     /* fusion (합성) aura around the climber — stronger with each level */
     TArt.drawFusionAura(ctx, p.x, psy, (G.ability && G.ability.level) || 1, G.cleared ? G.t + G.clearT : G.t);
@@ -744,6 +747,8 @@
     const got = G.coins.filter(function (c) { return c.got; }).length;
     return {
       active: G.active, paused: G.paused, over: G.over, cleared: G.cleared, skin: G.skin, skinLevel: G.skinLevel,
+      paint: G.paint ? { cap: G.paint.cap ? G.paint.cap.color : null, jacket: G.paint.jacket ? G.paint.jacket.color : null, scarf: G.paint.scarf ? G.paint.scarf.color : null } : null,
+      items: { hat: (G.items && G.items.hat) || null, back: (G.items && G.items.back) || null },
       playSkin: G.playSkin || G.skin, modes: G.modes.slice(), modeKey: G.modeKey, hard: !!G.hard, thief: !!G.thief,
       checkpointsDisabled: !!G.hard,
       police: G.police.map(function (c) { return { x: +c.x.toFixed(1), y: c.y, x1: c.x1, x2: c.x2, dir: c.dir, alert: !!c.alert, platId: c.platId }; }),
@@ -909,12 +914,29 @@
     return G.skin;
   }
 
+  /* 물감 팔레트 (부위별 {color, shade, light} 또는 null) — 다음 프레임부터 바로 적용 */
+  function setPaint(paint) {
+    G.paint = (paint && (paint.cap || paint.jacket || paint.scarf)) ? paint : null;
+    return G.paint;
+  }
+  /* 장착 아이템 (꾸미기 전용 — 능력치·도달성에 영향 없음) */
+  function setItems(items) {
+    const next = { hat: null, back: null };
+    if (items && typeof items === 'object') {
+      if (typeof items.hat === 'string' && items.hat) next.hat = items.hat;
+      if (typeof items.back === 'string' && items.back) next.back = items.back;
+    }
+    G.items = next;
+    return next;
+  }
+
   TOWER.Game = {
     init: init, startStage: startStage, stop: stop, setPaused: setPaused,
     isActive: function () { return G.active; }, isPaused: function () { return G.paused; },
     isOver: function () { return G.over; }, isCleared: function () { return G.cleared; },
     keyDown: keyDown, keyUp: keyUp, releaseAll: releaseAll,
-    setSkin: setSkin, setModes: setModes,
+    setSkin: setSkin, setModes: setModes, setPaint: setPaint, setItems: setItems,
+    getPaint: function () { return G.paint; }, getItems: function () { return { hat: G.items.hat, back: G.items.back }; },
     getModes: function () { return G.modes.slice(); },
     getPlaySkin: function () { return G.playSkin || G.skin; },
     getSkin: function () { return G.skin; },

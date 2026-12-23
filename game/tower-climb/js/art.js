@@ -61,6 +61,14 @@
     royal: { k: '#1a1024', c: '#ffd23e', C: '#c8891a', s: '#ffd9b0', S: '#e2a878', e: '#241432', w: '#ffffff', j: '#ffe07a', J: '#d0901a', p: '#9aa8c8', P: '#5a6588', b: '#2a5ad8', B: '#16348a', r: '#2a5ad8', R: '#16348a', o: '#5a4a2a' },
     celestial: { k: '#1a2044', c: '#ffe14a', C: '#c8a81a', s: '#eaf2ff', S: '#a8c0f0', e: '#2a3a7a', w: '#ffe14a', j: '#eaf2ff', J: '#a8c0f0', p: '#c8d8ff', P: '#8098d0', b: '#ffe14a', B: '#c8a81a', r: '#ffe9a6', R: '#c8a84a', o: '#ffe14a' },
     dragon: { k: '#2a0a0a', c: '#fff2d8', C: '#d8b890', s: '#ffb070', S: '#d88448', e: '#ffe14a', w: '#ffffff', j: '#e8382a', J: '#9a1c14', p: '#8a2c1c', P: '#5a1a10', b: '#ff9a2a', B: '#c85a10', r: '#ffb03a', R: '#c86a1a', o: '#4a1810' },
+    /* ---- 새 코인 스킨 3종 (피닉스 · 성운 탐험가 · 크로노 엠퍼러) ---- */
+    phoenix: { k: '#3a1008', c: '#ffd23e', C: '#d88a14', s: '#ffe0c0', S: '#e8a878', e: '#3a1808', w: '#fff6a8', j: '#ff7a1a', J: '#c8440c', p: '#8a2c1c', P: '#5a1a10', b: '#ffd23e', B: '#c08a14', r: '#ffe14a', R: '#c89a1a', o: '#4a1c10' },
+    cosmic: { k: '#0a0a22', c: '#8a5aff', C: '#4a2ab0', s: '#e8d8ff', S: '#b8a0e8', e: '#4ad8ff', w: '#ffffff', j: '#3a2a8a', J: '#221858', p: '#1c1a44', P: '#100e2c', b: '#4ad8ff', B: '#1c88c0', r: '#8affea', R: '#3ab8c0', o: '#18163a' },
+    emperor: { k: '#241030', c: '#ffd23e', C: '#c08a14', s: '#ffe9c0', S: '#e0b080', e: '#7a4ad8', w: '#ffffff', j: '#7a4ad8', J: '#4a2a90', p: '#3a2a5a', P: '#221840', b: '#ffd23e', B: '#c08a14', r: '#fff2b8', R: '#c8a040', o: '#2a1c3a' },
+    /* ---- 새 프리미엄(₩500) 스킨 3종 (월식 암흑 기사 · 천공의 발키리 · 세라핌 대천사) ---- */
+    eclipse: { k: '#07060f', c: '#241a3a', C: '#140e26', s: '#d8c8f0', S: '#a890c8', e: '#b88aff', w: '#ffffff', j: '#2a2048', J: '#171030', p: '#1c1630', P: '#0e0a1c', b: '#8a4aff', B: '#5a2ab0', r: '#8a4aff', R: '#5a2ab0', o: '#120e20' },
+    valkyrie: { k: '#1a2440', c: '#eaf2ff', C: '#a8bce0', s: '#ffe0c0', S: '#e0b088', e: '#3cc8e8', w: '#ffffff', j: '#eaf2ff', J: '#8aa8d8', p: '#2a4a8a', P: '#162a58', b: '#3cc8e8', B: '#1c88a8', r: '#3cc8e8', R: '#1c88a8', o: '#c8a84a' },
+    seraph: { k: '#3a2408', c: '#fff6cf', C: '#d8b060', s: '#ffe9c8', S: '#e0b888', e: '#ff7a2a', w: '#ffffff', j: '#fff6cf', J: '#d8b060', p: '#ffb23e', P: '#c07a14', b: '#ffb23e', B: '#c07a14', r: '#7fd8ff', R: '#3a90c0', o: '#c88a2a' },
     /* 도둑모드 전용 보상 스킨 — 검은 비니·복면, 줄무늬 상의, 작은 보따리 */
     thief: { k: '#07080f', c: '#1c1f2e', C: '#30344a', s: '#f2c9a0', S: '#c89468', e: '#ffffff', w: '#ffffff', j: '#eef0f8', J: '#2a2e44', p: '#22243a', P: '#10111c', b: '#6a4a24', B: '#4a3018', r: '#14161f', R: '#0a0c14', o: '#101018' },
     /* 하드모드 완주 보상 스킨 — 반짝이는 황금 별 머리, 밤하늘빛 재킷, 혜성 목도리 */
@@ -321,6 +329,85 @@
       p(-3, 13, fl === 0 ? '#ffe14a' : '#ff8a2a'); p(-2, 13, fl === 1 ? '#ffe14a' : '#ff8a2a'); p(-2, 14, fl === 2 ? '#ffe14a' : '#ff5a2a');
       // ember sparks by the snout
       p(10, 5 - (fl === 1 ? 1 : 0), fl === 0 ? '#ffe14a' : '#ff8a2a');
+    } else if (skinId === 'phoenix') {
+      /* 피닉스 — 타오르는 불꽃 볏, 주황·금빛 날개, 불꽃 꼬리 */
+      p(4, -1, '#ff7a1a'); p(5, -1, '#ffd23e'); p(6, -1, '#ffe14a'); p(7, -1, '#ff9a2a'); p(8, -1, '#e8382a');
+      p(5, -2, '#ffd23e'); p(6, -2, '#fff2a0'); p(7, -2, '#ff9a2a'); p(3, 0, '#ff9a2a'); p(9, 0, '#ff9a2a');
+      const dy = Math.round(Math.sin(tt * 6));
+      p(-1, 5 + dy, '#ff7a1a'); p(-2, 4 + dy, '#ffd23e'); p(-2, 5 + dy, '#ff7a1a'); p(-3, 5 + dy, '#ffd23e');
+      p(-3, 6, '#ff9a2a'); p(-2, 6, '#e8382a'); p(-3, 7, '#ff7a1a'); p(-2, 7, '#ffd23e'); p(-1, 6, '#ffd23e'); p(-1, 7, '#e8382a');
+      p(12, 5 + dy, '#ff7a1a'); p(13, 4 + dy, '#ffd23e'); p(13, 5 + dy, '#ff7a1a'); p(14, 5 + dy, '#ffd23e');
+      p(14, 6, '#ff9a2a'); p(13, 6, '#e8382a'); p(14, 7, '#ff7a1a'); p(13, 7, '#ffd23e'); p(12, 6, '#ffd23e'); p(12, 7, '#e8382a');
+      const fl = Math.floor(tt * 8) % 3;
+      p(-1, 11, '#ff7a1a'); p(-2, 12, '#e8382a'); p(-3, 12, '#c82c1a');
+      p(-3, 13, fl === 0 ? '#ffe14a' : '#ff9a2a'); p(-2, 13, fl === 1 ? '#ffe14a' : '#ff9a2a'); p(-2, 14, fl === 2 ? '#ffe14a' : '#ff7a1a');
+      p(4, 9, '#ffd23e'); p(5, 9, '#ffe14a'); p(6, 10, '#ff9a2a'); p(7, 9, '#ffd23e');
+      p(8, 6, '#ffb03a'); p(9, 6, '#ff7a1a');
+    } else if (skinId === 'cosmic') {
+      /* 성운 탐험가 — 별가루 투구, 별자리 망토, 은하 나침반 */
+      box(2, 0, 8, 2, '#3a2a8a'); p(2, 0, '#8a5aff'); p(3, 0, '#8a5aff'); p(4, 0, '#ffffff'); p(6, 0, '#ff8ad8'); p(7, 0, '#4ad8ff'); p(8, 0, '#4ad8ff');
+      box(1, 1, 10, 1, '#4a2ab0'); p(1, 1, '#8a5aff'); p(10, 1, '#2a1c70');
+      box(3, 4, 6, 1, '#4ad8ff'); p(4, 4, '#ffffff'); p(5, 4, '#ffffff'); p(6, 4, '#b8f6ff');
+      const tw = Math.floor(tt * 4) % 2 === 0;
+      p(7, 4, tw ? '#ffffff' : '#4ad8ff');
+      p(-1, 6, tw ? '#ffe14a' : '#8affea'); p(-2, 7, '#4ad8ff'); p(12, 6, tw ? '#8affea' : '#ffe14a'); p(13, 7, '#8a5aff');
+      p(12, 9, tw ? '#ffffff' : '#ffe14a'); p(13, 10, '#4ad8ff'); p(13, 11, tw ? '#ffe14a' : '#ffffff'); p(12, 12, '#8a5aff'); p(11, 11, '#4ad8ff');
+      p(-1, 9, '#8a5aff'); p(-2, 9, tw ? '#ffe14a' : '#8a5aff'); p(-2, 10, '#4ad8ff'); p(-3, 10, '#8a5aff'); p(-3, 11, tw ? '#4ad8ff' : '#ffe14a'); p(-2, 11, '#8a5aff'); p(-1, 11, '#ffe14a');
+      p(5, 9, '#4ad8ff'); p(6, 9, '#ffffff'); p(6, 10, '#ffe14a'); p(5, 10, '#8affea');
+    } else if (skinId === 'emperor') {
+      /* 크로노 엠퍼러 — 시간의 톱니 왕관, 모래시계 지팡이, 시계태엽 견갑 */
+      box(3, 0, 6, 1, '#ffd23e'); p(3, 0, '#c08a14'); p(8, 0, '#c08a14'); p(4, 0, '#fff2b8'); p(5, 0, '#ff4a5a'); p(6, 0, '#fff2b8'); p(7, 0, '#4a9aff');
+      p(3, -1, '#ffd23e'); p(4, -2, '#ffd23e'); p(5, -1, '#c08a14'); p(6, -2, '#fff2b8'); p(7, -2, '#ffd23e'); p(6, -1, '#ffd23e'); p(8, -1, '#ffd23e');
+      box(12, 4, 1, 9, '#8a5a2a'); p(11, 3, '#ffd23e'); p(13, 3, '#ffd23e'); p(12, 2, '#fff2b8');
+      const gl = Math.floor(tt * 3) % 2 === 0;
+      p(11, 4, '#c08a14'); p(13, 4, '#c08a14');
+      box(11, 5, 3, 1, gl ? '#4ad8ff' : '#8affea'); box(11, 6, 3, 1, '#ffd23e'); box(11, 7, 3, 1, gl ? '#ffd23e' : '#4ad8ff'); p(12, 6, '#ffffff');
+      p(0, 8, '#ffd23e'); p(1, 8, '#fff2b8'); p(0, 9, '#7a4ad8'); p(1, 10, '#c08a14');
+      p(11, 8, '#fff2b8'); p(10, 8, '#ffd23e'); p(11, 9, '#7a4ad8'); p(10, 10, '#c08a14');
+      p(4, 9, '#fff2b8'); p(7, 9, '#fff2b8'); p(5, 9, '#ffd23e'); p(6, 9, '#ffd23e'); p(5, 10, '#7a4ad8'); p(6, 10, '#7a4ad8');
+    } else if (skinId === 'eclipse') {
+      /* 월식 암흑 기사 — 검은 월식 후광, 흑요석 판금, 보랏빛 달 조각 검 */
+      const gl = Math.floor(tt * 3) % 2 === 0;
+      p(4, -3, '#8a4aff'); p(5, -3, '#b88aff'); p(6, -3, '#b88aff'); p(7, -3, '#8a4aff'); p(3, -2, '#8a4aff'); p(8, -2, '#8a4aff');
+      p(2, -1, '#5a2ab0'); p(9, -1, '#5a2ab0'); p(5, -2, '#0a0614'); p(6, -2, '#0a0614'); p(4, -2, '#140e26'); p(7, -2, '#140e26');
+      p(5, -4, gl ? '#ffd23e' : '#8a4aff'); p(6, -4, gl ? '#8a4aff' : '#ffd23e');
+      box(3, 0, 6, 1, '#241a3a'); p(3, 0, '#8a4aff'); p(8, 0, '#8a4aff'); p(2, -1, '#241a3a'); p(9, -1, '#241a3a');
+      box(3, 4, 6, 1, '#140e26'); p(4, 4, '#b88aff'); p(5, 4, gl ? '#ffffff' : '#b88aff'); p(6, 4, '#8a4aff'); p(7, 4, gl ? '#8a4aff' : '#ffffff');
+      p(0, 7, '#8a4aff'); p(0, 8, '#3a2a5a'); p(1, 8, '#241a3a'); p(11, 7, '#241a3a'); p(11, 8, '#8a4aff'); p(10, 9, '#3a2a5a');
+      box(12, 4, 1, 9, '#b88aff'); p(13, 5, '#e8d8ff'); p(13, 6, '#8a4aff'); p(13, 7, '#e8d8ff'); p(13, 8, '#8a4aff'); p(13, 9, '#e8d8ff'); p(13, 10, '#b88aff'); p(11, 4, '#8a4aff'); p(11, 3, '#e8d8ff'); p(12, 2, '#8a4aff');
+      box(12, 13, 1, 2, '#140e26');
+      const wv = Math.round(Math.sin(tt * 6));
+      box(-2, 8, 2, 5, '#1c1630'); p(-1, 8, '#3a2a5a'); p(-2, 11, '#8a4aff'); p(-3, 10 + (wv > 0 ? 1 : 0), '#241a3a'); p(-2, 12, '#140e26'); p(-3, 12 + (wv > 0 ? 1 : 0), '#8a4aff');
+    } else if (skinId === 'valkyrie') {
+      /* 천공의 발키리 — 날개 달린 은빛 투구, 황금 띠, 청금빛 창 */
+      const dy = Math.round(Math.sin(tt * 6));
+      p(1, 0 + dy, '#ffffff'); p(0, 1 + dy, '#ffffff'); p(-1, 2 + dy, '#c8d8ff'); p(0, 2 + dy, '#ffffff'); p(0, 3, '#8aa8d8'); p(1, 1, '#eaf2ff');
+      p(10, 0 + dy, '#ffffff'); p(11, 1 + dy, '#ffffff'); p(12, 2 + dy, '#c8d8ff'); p(11, 2 + dy, '#ffffff'); p(11, 3, '#8aa8d8'); p(10, 1, '#eaf2ff');
+      box(2, 0, 8, 1, '#eaf2ff'); p(3, 0, '#ffffff'); p(4, 0, '#a8bce0'); p(5, 0, '#ffffff'); p(7, 0, '#a8bce0'); p(8, 0, '#ffffff');
+      box(2, 1, 8, 1, '#a8bce0'); p(2, 1, '#eaf2ff'); p(9, 1, '#8aa8d8');
+      box(2, 2, 8, 1, '#ffd23e'); p(4, 2, '#fff2b8'); p(6, 2, '#3cc8e8'); p(8, 2, '#fff2b8');
+      p(4, 4, '#ffffff'); p(7, 4, '#ffffff');
+      p(0, 8, '#ffd23e'); p(1, 8, '#fff2b8'); p(0, 9, '#3cc8e8'); p(10, 8, '#ffd23e'); p(11, 8, '#fff2b8'); p(11, 9, '#3cc8e8');
+      const wv = Math.round(Math.sin(tt * 6));
+      box(-2, 8, 2, 4, '#2a4a8a'); p(-1, 8, '#3cc8e8'); p(-2, 10, '#162a58'); p(-3, 9 + (wv > 0 ? 1 : 0), '#3cc8e8'); p(-3, 10 + (wv > 0 ? 1 : 0), '#162a58');
+      box(12, 2, 1, 11, '#ffd23e'); p(11, 2, '#fff2b8'); p(13, 2, '#fff2b8'); p(12, 0, '#ffffff'); p(12, 1, '#eaf2ff'); p(12, 12, '#8a5a2a');
+      p(13, 4, Math.floor(tt * 4) % 2 ? '#3cc8e8' : '#ffffff');
+    } else if (skinId === 'seraph') {
+      /* 세라핌 대천사 — 여섯 날개, 황금 후광, 성화 갑옷 */
+      const dy = Math.round(Math.sin(tt * 5));
+      const ray = Math.floor(tt * 4) % 2 === 0;
+      p(-1, 4 + dy, '#fff6cf'); p(-2, 4 + dy, '#ffffff'); p(-3, 4 + dy, '#ffe9a0'); p(-4, 5 + dy, '#ffffff'); p(-4, 6, '#ffb23e');
+      p(12, 4 + dy, '#fff6cf'); p(13, 4 + dy, '#ffffff'); p(14, 4 + dy, '#ffe9a0'); p(15, 5 + dy, '#ffffff'); p(15, 6, '#ffb23e');
+      p(-1, 7 + dy, '#ffffff'); p(-2, 7 + dy, '#fff6cf'); p(-3, 7 + dy, '#ffe9a0'); p(-4, 8 + dy, '#ffffff'); p(-4, 9, '#ffb23e');
+      p(12, 7 + dy, '#ffffff'); p(13, 7 + dy, '#fff6cf'); p(14, 7 + dy, '#ffe9a0'); p(15, 8 + dy, '#ffffff'); p(15, 9, '#ffb23e');
+      p(-1, 10, '#fff6cf'); p(-2, 10, '#ffe9a0'); p(-3, 11, '#ffffff'); p(-2, 11, '#ffb23e');
+      p(12, 10, '#fff6cf'); p(13, 10, '#ffe9a0'); p(14, 11, '#ffffff'); p(13, 11, '#ffb23e');
+      box(4, -2, 4, 1, '#ffe14a'); p(3, -1, '#fff6cf'); p(8, -1, '#fff6cf'); p(5, -2, '#ffffff'); p(6, -2, '#ffffff');
+      p(5, -3, ray ? '#ffffff' : '#ffd23e'); p(6, -3, ray ? '#ffd23e' : '#ffffff'); p(2, -2, ray ? '#ffd23e' : '#ffffff'); p(9, -2, ray ? '#ffffff' : '#ffd23e');
+      p(5, 0, '#ffb23e'); p(6, 0, '#ffd23e'); p(5, 1, '#ffe14a'); p(6, 1, '#ffb23e');
+      p(4, 4, ray ? '#ffffff' : '#ff7a2a'); p(7, 4, ray ? '#ff7a2a' : '#ffffff');
+      p(5, 9, '#ffd23e'); p(6, 9, '#fff6cf'); p(5, 10, '#7fd8ff'); p(6, 10, '#ffd23e');
+      p(10, 1 + dy, ray ? '#ffe14a' : '#fff6cf'); p(-2, 2, ray ? '#fff6cf' : '#ffe14a');
     } else if (skinId === 'thief') {
       // black beanie: folded cuff + a tiny gold thread
       box(2, 2, 8, 1, '#262a3e'); box(1, 3, 10, 1, '#3a3f58'); p(4, 3, '#5a6080'); p(7, 3, '#5a6080'); p(6, 1, '#ffd23e');
@@ -412,13 +499,103 @@
     }
   }
 
+  /* ---------------------------------------------------------
+     물감 (PAINT) — 스킨 팔레트에 부위별 색 덮어쓰기
+     paint = { cap?: {color, shade, light}, jacket?: {...}, scarf?: {...} } | null
+       · cap    → 스프라이트 c / C (모자·머리 포인트)
+       · jacket → 스프라이트 j / J (재킷·의상)
+       · scarf  → 스프라이트 r / R (목도리·포인트)
+     --------------------------------------------------------- */
+  function resolvePalette(skinId, paint) {
+    const base = SKIN_PAL[skinId] || PAL;
+    if (!paint) return base;
+    let out = null;
+    function ensure() { if (!out) { out = {}; for (const k in base) out[k] = base[k]; } return out; }
+    if (paint.cap) { ensure(); out.c = paint.cap.color; out.C = paint.cap.shade; }
+    if (paint.jacket) { ensure(); out.j = paint.jacket.color; out.J = paint.jacket.shade; }
+    if (paint.scarf) { ensure(); out.r = paint.scarf.color; out.R = paint.scarf.shade; }
+    return out || base;
+  }
+
+  /* ---------------------------------------------------------
+     장착 아이템 (ACCESSORIES) — 꾸미기 전용 8비트 도트
+     hat  : 머리 위에 (스킨 오버레이 다음에 그림)
+     back : 몸 뒤에 (기본 스프라이트보다 먼저 그림 — 망토·날개·제트팩)
+     --------------------------------------------------------- */
+  const ITEM_SLOT = { cap: 'hat', beret: 'hat', headphones: 'hat', explorer: 'hat', crown: 'hat', red_cape: 'back', star_cape: 'back', wings: 'back', jetpack: 'back' };
+  function drawItemOverlay(ctx, itemId, x0, y0, s, state, t) {
+    if (!itemId || !ITEM_SLOT[itemId]) return;
+    function p(cx, cy, c) { ctx.fillStyle = c; ctx.fillRect(x0 + cx * s, y0 + cy * s, s, s); }
+    function box(cx, cy, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x0 + cx * s, y0 + cy * s, w * s, h * s); }
+    const tt = t || 0;
+    if (itemId === 'cap') {
+      /* 캡 모자 — 빨간 왕관 + 흰 앞면 패치 + 앞으로 삐죽한 챙 */
+      box(2, -1, 8, 2, '#e8384a'); p(2, -1, '#ff8a94'); p(3, -1, '#ff8a94'); p(5, -2, '#e8384a'); p(6, -2, '#ff8a94'); p(8, 0, '#c8202a');
+      box(1, 1, 10, 1, '#c8202a'); p(1, 1, '#e8384a');
+      p(5, 0, '#ffffff'); p(6, 0, '#ffffff'); p(5, -1, '#fff2e0'); p(6, -1, '#fff2e0');
+      box(10, 2, 4, 1, '#c8202a'); p(13, 2, '#a01820'); p(11, 2, '#e8384a');
+    } else if (itemId === 'beret') {
+      /* 베레모 — 비스듬히 기울어진 자줏빛 베레모 + 꼭지 */
+      box(1, 0, 10, 2, '#8a3ad0'); p(1, 0, '#c88aff'); p(2, 0, '#c88aff'); p(3, -1, '#8a3ad0'); p(4, -1, '#c88aff'); p(5, -2, '#8a3ad0'); p(6, -2, '#c88aff'); p(7, -2, '#8a3ad0');
+      p(8, 0, '#a85af0'); p(9, 1, '#5a2a9a'); p(10, 2, '#8a3ad0'); p(0, 1, '#5a2a9a'); p(6, -3, '#c88aff'); p(6, -4, '#8a3ad0');
+      box(2, 2, 8, 1, '#5a2a9a');
+    } else if (itemId === 'headphones') {
+      /* 헤드폰 — 머리를 감싸는 밴드 + 양쪽 이어컵 (리듬에 맞춰 발광) */
+      const bl = Math.floor(tt * 4) % 2 === 0;
+      box(2, -1, 8, 1, '#00f0ff'); p(1, 0, '#00f0ff'); p(10, 0, '#00f0ff'); p(0, 1, '#00c8e0'); p(11, 1, '#00c8e0');
+      box(3, 0, 6, 1, '#1c2440'); p(4, -1, '#00f0ff'); p(7, -1, '#00f0ff');
+      box(0, 2, 2, 4, '#1c2440'); box(10, 2, 2, 4, '#1c2440');
+      p(0, 3, bl ? '#00f0ff' : '#00c8e0'); p(1, 3, '#1c2440'); p(10, 3, bl ? '#00f0ff' : '#00c8e0'); p(11, 3, '#1c2440');
+      p(0, 5, '#ff2fa8'); p(11, 5, '#ff2fa8'); p(1, 2, '#00f0ff'); p(10, 2, '#00f0ff');
+    } else if (itemId === 'explorer') {
+      /* 탐험가 헬멧 — 카키색 사파리 헬멧 + 고글 */
+      box(3, -1, 6, 1, '#c8a860'); p(4, -1, '#e8d090'); p(5, -2, '#c8a860'); p(6, -2, '#e8d090'); p(7, -1, '#e8d090');
+      box(2, 0, 8, 1, '#c8a860'); p(2, 0, '#e8d090'); p(8, 0, '#a8884a');
+      box(1, 1, 10, 1, '#b8944a'); p(1, 1, '#d8b870'); p(9, 1, '#8a6a2a');
+      box(0, 2, 12, 1, '#8a6a2a'); p(0, 2, '#a8884a'); p(11, 2, '#6a4e1a');
+      box(3, 3, 3, 1, '#4ad8ff'); box(6, 3, 3, 1, '#4ad8ff'); p(4, 3, '#ffffff'); p(7, 3, '#ffffff'); p(3, 3, '#1c88c0'); p(8, 3, '#1c88c0');
+      p(2, 3, '#c8a860'); p(9, 3, '#c8a860');
+    } else if (itemId === 'crown') {
+      /* 왕관 — 보석 박힌 황금 왕관 */
+      box(3, 0, 6, 1, '#ffd23e'); p(4, 0, '#ff4a5a'); p(6, 0, '#4a9aff'); p(8, 0, '#38d888'); p(3, 0, '#c8891a'); p(8, 0, '#c8891a');
+      box(3, -1, 6, 1, '#ffd23e'); p(3, -1, '#c8891a'); p(5, -1, '#fff2b8'); p(8, -1, '#c8891a');
+      p(3, -2, '#ffd23e'); p(4, -2, '#ffe07a'); p(5, -3, '#ffd23e'); p(6, -2, '#ffd23e'); p(7, -2, '#fff2b8'); p(8, -2, '#ffd23e'); p(6, -3, '#fff2b8');
+    } else if (itemId === 'red_cape') {
+      /* 빨간 망토 — 어깨에서 바람에 펄럭이며 흐르는 영웅 망토 */
+      const wv = Math.round(Math.sin(tt * 6));
+      box(-3, 7, 3, 7, '#d8302a'); p(-2, 7, '#ff7a6a'); p(-1, 7, '#e8382a'); p(-3, 8, '#a01818');
+      p(-4, 9 + (wv > 0 ? 1 : 0), '#e8382a'); p(-4, 10 + (wv > 0 ? 1 : 0), '#a01818'); p(-3, 13, '#a01818'); p(-2, 13 + (wv > 0 ? 1 : 0), '#e8382a');
+      p(0, 8, '#e8382a'); p(0, 9, '#a01818'); p(-1, 12, '#ff7a6a');
+    } else if (itemId === 'star_cape') {
+      /* 별빛 망토 — 밤하늘빛 망토에 반짝이는 별 */
+      const wv = Math.round(Math.sin(tt * 6));
+      const tw = Math.floor(tt * 4) % 2 === 0;
+      box(-3, 7, 3, 7, '#1c2a6a'); p(-2, 7, '#2a3a9a'); p(-1, 7, '#4a5ac8'); p(-3, 8, '#111a44');
+      p(-4, 9 + (wv > 0 ? 1 : 0), '#2a3a9a'); p(-4, 10 + (wv > 0 ? 1 : 0), '#111a44');
+      p(-2, 9, tw ? '#ffe14a' : '#ffffff'); p(-3, 11, '#4ad8ff'); p(-2, 12, tw ? '#ffffff' : '#ffe14a'); p(-1, 13, '#4ad8ff'); p(0, 8, '#4ad8ff');
+    } else if (itemId === 'wings') {
+      /* 작은 날개 — 하늘하늘 퍼덕이는 깃털 날개 */
+      const dy = Math.round(Math.sin(tt * 5));
+      p(-1, 6 + dy, '#ffffff'); p(-2, 6 + dy, '#ffffff'); p(-3, 7 + dy, '#e6f0ff'); p(-4, 7 + dy, '#ffffff'); p(-4, 8, '#c8d8ff'); p(-3, 8, '#ffffff'); p(-3, 9, '#e6f0ff'); p(-2, 9, '#c8d8ff'); p(-2, 10, '#e6f0ff');
+      p(12, 6 + dy, '#ffffff'); p(13, 6 + dy, '#ffffff'); p(14, 7 + dy, '#e6f0ff'); p(15, 7 + dy, '#ffffff'); p(15, 8, '#c8d8ff'); p(14, 8, '#ffffff'); p(14, 9, '#e6f0ff'); p(13, 9, '#c8d8ff'); p(13, 10, '#e6f0ff');
+      p(-1, 8, '#ffd23e'); p(12, 8, '#ffd23e');
+    } else if (itemId === 'jetpack') {
+      /* 제트팩 — 등에 멘 금속 탱크 두 개 + 솟구치는 불꽃 */
+      const fl = Math.floor(tt * 12) % 3;
+      box(-3, 7, 3, 5, '#8a98b8'); p(-3, 7, '#c8d4f0'); p(-2, 7, '#c8d4f0'); p(-1, 8, '#5a6888'); p(-3, 11, '#5a6888'); p(-1, 11, '#5a6888');
+      p(-2, 9, '#00f0ff'); p(-2, 8, '#ffd23e'); p(-3, 9, '#3cc8e8'); p(-1, 9, '#3cc8e8'); p(0, 8, '#ff8a2a');
+      p(-2, 12, fl === 0 ? '#fff2a0' : '#ffd23e'); p(-2, 13, fl === 1 ? '#ffd23e' : '#ff8a2a'); p(-1, 12, '#ff8a2a'); p(-1, 13, fl === 2 ? '#ffd23e' : '#ff5a1a'); p(-3, 12, '#ff8a2a'); p(-2, 14, fl === 0 ? '#ff8a2a' : '#fff2a0');
+    }
+  }
+
   function drawClimber(ctx, cx, feetScreenY, facing, state, animT, opts) {
     opts = opts || {};
     const frame = getFrame(state, animT);
     if (!frame) return;
     if (opts.blink && Math.floor((opts.blinkT || 0) * 18) % 2 === 0) return;
     const s = Math.max(1, Math.round(opts.scale || 1));
-    const pal = SKIN_PAL[opts.skin] || PAL;
+    const pal = resolvePalette(opts.skin, opts.paint);
+    const items = opts.items || null;
     const x0 = Math.round(cx - 6 * s);
     const y0 = Math.round(feetScreenY) - 16 * s;
     ctx.save();
@@ -427,6 +604,8 @@
       ctx.scale(-1, 1);
       ctx.translate(-x0, 0);
     }
+    /* back accessories (망토 · 날개 · 제트팩) sit behind the climber */
+    if (items && items.back) drawItemOverlay(ctx, items.back, x0, y0, s, state, animT);
     for (let r = 0; r < 16; r++) {
       const row = frame[r];
       for (let c = 0; c < 12; c++) {
@@ -439,6 +618,8 @@
       }
     }
     drawSkinOverlay(ctx, opts.skin, x0, y0, s, state, animT);
+    /* hat / head accessories sit on top of the skin overlay */
+    if (items && items.hat) drawItemOverlay(ctx, items.hat, x0, y0, s, state, animT);
     ctx.restore();
   }
 
@@ -483,15 +664,18 @@
     ctx.restore();
   }
 
-  /* Draw an animated climber preview into a small shop/inventory canvas. */
-  function drawClimberPreview(canvas, skinId, state, t, level) {
+  /* Draw an animated climber preview into a small shop/inventory canvas.
+     opts = { paint: {...}, items: { hat, back } } are optional (물감 · 장착 아이템). */
+  function drawClimberPreview(canvas, skinId, state, t, level, opts) {
     if (!canvas) return;
+    opts = opts || {};
     const c = canvas.getContext('2d');
     c.imageSmoothingEnabled = false;
     const W = canvas.width, H = canvas.height;
     c.clearRect(0, 0, W, H);
-    const s = Math.max(1, Math.floor(Math.min(W / 16, H / 21)));
-    const feetY = H - Math.round((H - 16 * s) / 2) - Math.round(s * 0.5);
+    /* rows -4..15 (20 rows) leave headroom for tall hats, halos & wings */
+    const s = Math.max(1, Math.floor(Math.min(W / 18, H / 22)));
+    const feetY = Math.round((H + 20 * s) / 2) - Math.round(s * 0.5);
     // little pixel pedestal shadow under the feet
     c.fillStyle = 'rgba(4, 8, 28, 0.55)';
     const rx = 5 * s, ry = Math.max(2, Math.round(s * 0.75));
@@ -499,8 +683,21 @@
       const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))));
       c.fillRect(Math.round(W / 2 - half), Math.round(feetY + 1 + dy), half * 2 + 1, 1);
     }
-    drawClimber(c, W / 2, feetY, 1, state || 'idle', t || 0, { skin: skinId || 'classic', scale: s });
+    drawClimber(c, W / 2, feetY, 1, state || 'idle', t || 0, {
+      skin: skinId || 'classic', scale: s, paint: opts.paint || null, items: opts.items || null
+    });
     drawFusionAura(c, W / 2, feetY, level || 1, t || 0, s);
+  }
+
+  /* Draw an accessory preview (classic climber wearing the item) for the shop/inventory item cards. */
+  function drawItemPreview(canvas, itemId, t) {
+    if (!canvas) return;
+    const slot = ITEM_SLOT[itemId] || 'hat';
+    const items = { hat: null, back: null };
+    items[slot] = itemId;
+    const tt = t || 0;
+    const state = (Math.floor(tt / 2.2) % 2 === 0) ? 'run' : 'idle';
+    drawClimberPreview(canvas, 'classic', state, tt, 1, { items: items });
   }
 
   /* =========================================================
@@ -3065,7 +3262,7 @@
     VW: VW, VH: VH,
     PAL: PAL, SKIN_PAL: SKIN_PAL, FRAMES: FRAMES,
     rect: rect, px: px, disc: disc, hash2: hash2, mulberry32: mulberry32,
-    getFrame: getFrame, drawClimber: drawClimber, drawClimberPreview: drawClimberPreview, drawFusionAura: drawFusionAura,
+    getFrame: getFrame, drawClimber: drawClimber, drawClimberPreview: drawClimberPreview, drawItemPreview: drawItemPreview, drawItemOverlay: drawItemOverlay, drawFusionAura: drawFusionAura, resolvePalette: resolvePalette, ITEM_SLOT: ITEM_SLOT,
     drawPolice: drawPolice,
     drawPlatform: drawPlatform, drawCheckpoint: drawCheckpoint, drawGoal: drawGoal,
     drawCoin: drawCoin, drawBolt: drawBolt, drawBackdrop: drawBackdrop,

@@ -28,6 +28,18 @@
   const FUSION = DATA.FUSION || { maxLevel: 5, maxCopies: 9 };
   const GAME_MODES = DATA.GAME_MODES || [];
   const GAME_MODE_MAX = DATA.GAME_MODE_MAX || 2;
+  const PAINTS = DATA.PAINTS || [];
+  const PAINT_PARTS = DATA.PAINT_PARTS || [{ id: 'cap', name: '모자 · 머리 포인트', short: '모자', desc: '' }, { id: 'jacket', name: '재킷 · 의상', short: '재킷', desc: '' }, { id: 'scarf', name: '목도리 · 포인트', short: '목도리', desc: '' }];
+  const ITEMS = DATA.ITEMS || [];
+  const ITEM_SLOTS = DATA.ITEM_SLOTS || [{ id: 'hat', name: '머리', en: 'HAT', icon: '🎩' }, { id: 'back', name: '등 · 망토', en: 'BACK', icon: '🧣' }];
+  const ADDONS = DATA.ADDONS || [];
+  const PAINT_BY_ID = {}, ITEM_BY_ID = {}, ADDON_BY_ID = {};
+  PAINTS.forEach(function (p) { PAINT_BY_ID[p.id] = p; });
+  ITEMS.forEach(function (it) { ITEM_BY_ID[it.id] = it; });
+  ADDONS.forEach(function (a) { ADDON_BY_ID[a.id] = a; });
+  const RANK_LOCAL_LIMIT = 10;
+  const RANK_NAME_DEFAULT = '등반가';
+  const SPEED_RANKING_ADDON = 'speed_ranking';
 
   let save = loadSave();
   let screen = 's-title';
@@ -56,7 +68,13 @@
   /* `v` records which stage layout a save was written for (STAGES.length).
      The 8-tower build had no `v`, so an older save is recognised by prevV < 12
      and its `unlocked` count is remapped into the 12-tower height order below. */
-  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 }, activeModes: [], modeProgress: {}, modeRewards: {} }; }
+  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 }, activeModes: [], modeProgress: {}, modeRewards: {},
+    ownedPaints: [], paintColors: { cap: null, jacket: null, scarf: null },
+    ownedItems: [], equippedItems: { hat: null, back: null },
+    installedAddons: [], localRankings: {}, rankName: '' }; }
+  function sanitizeRankName(raw) {
+    return String(raw === null || raw === undefined ? '' : raw).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
+  }
   function legacyWallet(best) {
     /* Older saves (before the shop existed) have no `wallet`: credit the coins
        recorded in their best runs once as the starting wallet. */
@@ -165,6 +183,62 @@
             if (!s.levels[rs]) s.levels[rs] = 1;
           }
         });
+        /* ---- 물감 (하위 호환: 예전 저장에는 없음 → 빈 목록 / 기본 색) ---- */
+        const validPaintIds = PAINTS.map(function (p) { return p.id; });
+        s.ownedPaints = [];
+        (Array.isArray(parsed.ownedPaints) ? parsed.ownedPaints : []).forEach(function (id) {
+          if (validPaintIds.indexOf(id) !== -1 && s.ownedPaints.indexOf(id) === -1) s.ownedPaints.push(id);
+        });
+        s.paintColors = { cap: null, jacket: null, scarf: null };
+        const rawPC = (parsed.paintColors && typeof parsed.paintColors === 'object' && !Array.isArray(parsed.paintColors)) ? parsed.paintColors : {};
+        PAINT_PARTS.forEach(function (part) {
+          const pid = rawPC[part.id];
+          if (typeof pid === 'string' && s.ownedPaints.indexOf(pid) !== -1) s.paintColors[part.id] = pid;
+        });
+        /* ---- 장착 아이템 (꾸미기 전용) ---- */
+        const validItemIds = ITEMS.map(function (it) { return it.id; });
+        s.ownedItems = [];
+        (Array.isArray(parsed.ownedItems) ? parsed.ownedItems : []).forEach(function (id) {
+          if (validItemIds.indexOf(id) !== -1 && s.ownedItems.indexOf(id) === -1) s.ownedItems.push(id);
+        });
+        s.equippedItems = { hat: null, back: null };
+        const rawEI = (parsed.equippedItems && typeof parsed.equippedItems === 'object' && !Array.isArray(parsed.equippedItems)) ? parsed.equippedItems : {};
+        ITEM_SLOTS.forEach(function (slot) {
+          const iid = rawEI[slot.id];
+          if (typeof iid === 'string' && ITEM_BY_ID[iid] && ITEM_BY_ID[iid].slot === slot.id && s.ownedItems.indexOf(iid) !== -1) s.equippedItems[slot.id] = iid;
+        });
+        /* ---- 부가 기능 설치 목록 ---- */
+        s.installedAddons = [];
+        (Array.isArray(parsed.installedAddons) ? parsed.installedAddons : []).forEach(function (id) {
+          if (ADDON_BY_ID[id] && s.installedAddons.indexOf(id) === -1) s.installedAddons.push(id);
+        });
+        /* ---- 스피드 랭킹 로컬 기록 (모드 조합 key → 타워 id → 상위 10개) ---- */
+        s.localRankings = {};
+        const rawLR = (parsed.localRankings && typeof parsed.localRankings === 'object' && !Array.isArray(parsed.localRankings)) ? parsed.localRankings : {};
+        Object.keys(rawLR).forEach(function (mk) {
+          if (!/^[a-z+]{1,24}$/.test(mk)) return;
+          const bucket = rawLR[mk];
+          if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) return;
+          const cleanBucket = {};
+          STAGES.forEach(function (st) {
+            const list = Array.isArray(bucket[st.id]) ? bucket[st.id] : null;
+            if (!list) return;
+            const cleaned = list.map(function (e) {
+              if (!e || typeof e !== 'object') return null;
+              const time = Number(e.time);
+              if (!isFinite(time) || time <= 0) return null;
+              return {
+                name: sanitizeRankName(e.name) || RANK_NAME_DEFAULT,
+                time: Math.round(time * 100) / 100,
+                stars: Math.max(0, Math.min(3, parseInt(e.stars, 10) || 0)),
+                at: (typeof e.at === 'string' && e.at) ? e.at.slice(0, 32) : ''
+              };
+            }).filter(Boolean).sort(rankSort).slice(0, RANK_LOCAL_LIMIT);
+            if (cleaned.length) cleanBucket[st.id] = cleaned;
+          });
+          if (Object.keys(cleanBucket).length) s.localRankings[mk] = cleanBucket;
+        });
+        s.rankName = sanitizeRankName(parsed.rankName);
       }
       return s;
   }
@@ -196,6 +270,31 @@
   }
   function totalStars() {
     return STAGES.reduce(function (n, st) { const b = save.best[st.id]; return n + (b && b.stars ? b.stars : 0); }, 0);
+  }
+  function rankSort(a, b) { return a.time - b.time; }
+
+  /* =========================================================
+     꾸미기 (물감 · 장착 아이템) · 부가 기능 helpers
+     ========================================================= */
+  function hasAddon(id) { return Array.isArray(save.installedAddons) && save.installedAddons.indexOf(id) !== -1; }
+  /* 저장된 paintColors(물감 id) → art.js 가 쓰는 { cap: {color, shade, light}, ... } 또는 null */
+  function resolvePaintPalette() {
+    const pc = save.paintColors || {};
+    const out = { cap: null, jacket: null, scarf: null };
+    let any = false;
+    PAINT_PARTS.forEach(function (part) {
+      const p = PAINT_BY_ID[pc[part.id]];
+      if (p) { out[part.id] = { id: p.id, name: p.name, color: p.color, shade: p.shade, light: p.light }; any = true; }
+    });
+    return any ? out : null;
+  }
+  function activeItems() {
+    const ei = save.equippedItems || {};
+    return { hat: ei.hat || null, back: ei.back || null };
+  }
+  function applyLookToGame() {
+    if (Game.setPaint) Game.setPaint(resolvePaintPalette());
+    if (Game.setItems) Game.setItems(activeItems());
   }
   function clearedCount() {
     return STAGES.filter(function (st) { return save.best[st.id] && save.best[st.id].cleared; }).length;
@@ -249,6 +348,7 @@
      ========================================================= */
   function showScreen(id) {
     if (shopOpen) closeShop();
+    if (rankOpen) closeRanking();
     document.querySelectorAll('.screen').forEach(function (el) {
       el.classList.toggle('active', el.id === id);
     });
@@ -278,6 +378,7 @@
     const key = currentModeKey();
     const prog = progressFor(key);
     const bestMap = prog.best || {};
+    const showRank = hasAddon(SPEED_RANKING_ADDON);
     list.setAttribute('data-mode-key', key);
     STAGES.forEach(function (st, idx) {
       const locked = (idx + 1) > prog.unlocked;
@@ -298,6 +399,7 @@
       card.innerHTML =
         '<div class="card-top"><span class="stage-no">STAGE ' + st.no + '</span><span class="stage-city">' + st.city + '</span></div>'
         + '<div class="card-art-wrap"><canvas class="card-art" width="160" height="92"></canvas>'
+        + (showRank ? '<button class="rank-btn" type="button" data-rank-stage="' + st.id + '" data-mode-key="' + key + '" aria-label="' + st.name + ' 스피드 랭킹 보기" title="스피드 랭킹">🏆</button>' : '')
         + (locked ? '<div class="card-lock"><span class="lock-glyph" aria-hidden="true"></span><small>이전 타워를 정복하면 열립니다</small></div>' : '')
         + '</div>'
         + '<div class="card-body">'
@@ -306,6 +408,20 @@
         + '<div class="chips">' + st.gimmicks.map(function (g) { return '<span class="chip">' + g + '</span>'; }).join('') + '</div>'
         + bestHtml
         + '</div>';
+      if (showRank) {
+        const rbtn = card.querySelector('.rank-btn');
+        if (rbtn) {
+          rbtn.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            Audio.unlock(); Audio.play('click');
+            openRanking(st.id, key);
+          });
+          rbtn.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openRanking(st.id, key); }
+          });
+          rbtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        }
+      }
       if (!locked) {
         card.addEventListener('click', function () { Audio.unlock(); Audio.play('start'); startStage(idx); });
         card.addEventListener('keydown', function (e) {
@@ -317,7 +433,7 @@
     const starsNow = STAGES.reduce(function (n, st) { const b = bestMap[st.id]; return n + (b && b.stars ? b.stars : 0); }, 0);
     $('total-stars').textContent = '★ ' + starsNow + ' / ' + (STAGES.length * 3);
     const bar = $('stages-modes');
-    if (bar) bar.innerHTML = modeBadgesHtml(modes) + (key !== 'normal' ? '<span class="mode-progress-note">' + modeNamesText(modes) + ' 전용 진행도</span>' : '');
+    if (bar) bar.innerHTML = modeBadgesHtml(modes) + (key !== 'normal' ? '<span class="mode-progress-note">' + modeNamesText(modes) + ' 전용 진행도</span>' : '') + (showRank ? '<span class="mode-progress-note rank-on-note">🏆 스피드 랭킹 설치됨</span>' : '');
     updateWalletUI(false);
     drawStageThumbs(true);
   }
@@ -578,8 +694,15 @@
           }
         });
       }
+      /* 스피드 랭킹: 기기 내 기록 자동 저장 + (부가 기능 설치 + Worker 설정 시) 서버 전체 랭킹에 자동 등록 */
+      recordLocalRanking(resultModeKey, result.stageId, result.time, result.stars);
       persist();
       updateWalletUI(true);
+      if (hasAddon(SPEED_RANKING_ADDON)) {
+        submitServerRanking(resultModeKey, result.stageId, result.time, result.stars).then(function (out) {
+          if (out && out.ok) showToast('🏆 스피드 랭킹' + (out.rank ? ' ' + out.rank + '위' : '') + '에 기록을 등록했습니다!', 'checkpoint');
+        });
+      }
       window.dispatchEvent(new CustomEvent('tower-save-updated'));
     }
 
@@ -675,9 +798,16 @@
      ========================================================= */
   let shopOpen = false;
   let shopTab = 'shop';
+  let shopSubTab = 'skins';          /* 상점 서브 카테고리: skins | paints | items | addons */
+  let paintPart = 'jacket';          /* 인벤토리에서 물감을 칠할 현재 부위 */
   let shopAutoPaused = false;
   let shopMsgTimer = 0;
   let donateAmount = DONATION.defaultAmount || 3000;
+  const SHOP_SUBS = ['skins', 'paints', 'items', 'addons'];
+
+  /* ---- 스피드 랭킹 모달 상태 ---- */
+  let rankOpen = false;
+  let rankState = { stageId: null, modeKey: 'normal', entries: [], source: 'local', loading: false, note: '' };
 
   function skinOwned(id) { return save.owned.indexOf(id) !== -1; }
   function shopSkins() { return SKINS.filter(function (s) { return s.id !== 'classic' && !s.reward; }); }
@@ -728,10 +858,24 @@
     });
     if (shopTab === 'inventory') renderInventory();
     if (shopTab === 'modes') renderModes();
+    if (shopTab === 'shop') setShopSubTab(shopSubTab);
     paintShopPreviews();
   }
 
-  function openShop(tab) {
+  /* 상점 서브 카테고리 전환: 스킨 | 물감 | 장착 아이템 | 부가 기능 */
+  function setShopSubTab(sub) {
+    shopSubTab = SHOP_SUBS.indexOf(sub) !== -1 ? sub : 'skins';
+    SHOP_SUBS.forEach(function (s) {
+      const on = shopSubTab === s;
+      const b = $('subtab-' + s);
+      if (b) { b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+      const pane = $('shop-sub-' + s);
+      if (pane) pane.hidden = !on;
+    });
+    paintShopPreviews();
+  }
+
+  function openShop(tab, sub) {
     if (resultShown && screen === 's-game') return;
     if (screen !== 's-game' && screen !== 's-stages' && screen !== 's-title') return;
     const wasClosed = !shopOpen;
@@ -745,6 +889,7 @@
     const modal = $('shop');
     modal.hidden = false;
     showShopMsg('');
+    if (SHOP_SUBS.indexOf(sub) !== -1) shopSubTab = sub;
     renderShop();
     setShopTab(tab);
     updateWalletUI(false);
@@ -1004,6 +1149,326 @@
     }
   }
 
+  /* =========================================================
+     상점 서브탭 — 물감 | 장착 아이템 | 부가 기능
+     ========================================================= */
+  function paintSwatchBg(paint) {
+    return 'linear-gradient(135deg, ' + paint.light + ' 0 22%, ' + paint.color + ' 22% 62%, ' + paint.shade + ' 62% 100%)';
+  }
+  function partNameOf(partId) {
+    for (let i = 0; i < PAINT_PARTS.length; i++) if (PAINT_PARTS[i].id === partId) return PAINT_PARTS[i].name;
+    return partId;
+  }
+  function makePaintCard(paint) {
+    const owned = save.ownedPaints.indexOf(paint.id) !== -1;
+    const canBuy = !owned && save.wallet >= paint.price;
+    const usedParts = PAINT_PARTS.filter(function (part) { return save.paintColors && save.paintColors[part.id] === paint.id; }).map(function (part) { return part.short; });
+    const card = document.createElement('article');
+    card.className = 'paint-card' + (owned ? ' owned' : '') + (!owned && !canBuy ? ' locked' : '');
+    card.setAttribute('data-paint', paint.id);
+    const sw = document.createElement('span');
+    sw.className = 'paint-swatch'; sw.style.background = paintSwatchBg(paint);
+    card.appendChild(sw);
+    const info = document.createElement('div');
+    info.className = 'paint-info';
+    const title = document.createElement('div'); title.className = 'skin-title';
+    const nm = document.createElement('b'); nm.className = 'skin-name'; nm.textContent = paint.name;
+    const en = document.createElement('small'); en.className = 'skin-en'; en.textContent = paint.en;
+    title.appendChild(nm); title.appendChild(en);
+    if (usedParts.length) {
+      const ub = document.createElement('span'); ub.className = 'paint-used-tag'; ub.textContent = usedParts.join('·') + ' 적용 중';
+      title.appendChild(ub);
+    }
+    info.appendChild(title);
+    const foot = document.createElement('div'); foot.className = 'skin-foot';
+    const price = document.createElement('span'); price.className = 'skin-price';
+    price.textContent = owned ? ('✓ 보유 중' + (usedParts.length ? '' : ' · 인벤토리에서 적용')) : ('★ ' + fmtNum(paint.price));
+    foot.appendChild(price);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn small paint-buy';
+    btn.setAttribute('data-paint', paint.id);
+    if (owned) {
+      btn.textContent = '인벤토리에서 칠하기';
+      btn.addEventListener('click', function () {
+        Audio.unlock(); Audio.play('click');
+        setShopTab('inventory');
+        const sec = $('inv-custom');
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start' });
+      });
+    } else if (canBuy) {
+      btn.classList.add('primary');
+      btn.textContent = '구매';
+      btn.addEventListener('click', function () { buyPaint(paint.id); });
+    } else {
+      btn.textContent = '코인 부족 (★' + fmtNum(paint.price) + ')';
+      btn.disabled = true;
+      btn.title = fmtNum(paint.price - save.wallet) + ' 코인 더 모으면 살 수 있어요';
+    }
+    foot.appendChild(btn);
+    info.appendChild(foot);
+    card.appendChild(info);
+    return card;
+  }
+  function renderPaints() {
+    const grid = $('paint-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    PAINTS.forEach(function (paint) { grid.appendChild(makePaintCard(paint)); });
+  }
+  function buyPaint(id) {
+    const paint = PAINT_BY_ID[id];
+    if (!paint) return false;
+    if (save.ownedPaints.indexOf(id) !== -1) { showShopMsg('이미 보유 중인 물감이에요.', 'warn'); return false; }
+    if (save.wallet < paint.price) {
+      showShopMsg('코인이 부족해요! ★' + fmtNum(paint.price) + ' 필요 · 보유 ★' + fmtNum(save.wallet), 'warn');
+      return false;
+    }
+    save.wallet -= paint.price;
+    save.ownedPaints.push(id);
+    persist();
+    updateWalletUI(true);
+    Audio.unlock(); Audio.play('buy');
+    renderShop();
+    showShopMsg('[' + paint.name + '] 물감 구매 완료! 인벤토리(E) → 🎨 물감으로 꾸미기에서 내 스킨에 칠해 보세요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    return true;
+  }
+  function applyPaintToPart(paintId, partId) {
+    const paint = PAINT_BY_ID[paintId];
+    if (!paint) return false;
+    if (save.ownedPaints.indexOf(paintId) === -1) { showShopMsg('보유하지 않은 물감이에요. 상점 → 🎨 물감 탭에서 먼저 구매해 주세요.', 'warn'); return false; }
+    const part = partId || paintPart;
+    if (!PAINT_PARTS.some(function (p) { return p.id === part; })) return false;
+    if (!save.paintColors || typeof save.paintColors !== 'object') save.paintColors = { cap: null, jacket: null, scarf: null };
+    const on = save.paintColors[part] !== paintId;
+    save.paintColors[part] = on ? paintId : null;
+    persist();
+    applyLookToGame();
+    Audio.unlock(); Audio.play(on ? 'equip' : 'click');
+    renderInventory();
+    paintShopPreviews();
+    if (on) showShopMsg('[' + paint.name + '] → ' + partNameOf(part) + '에 칠했어요! 미리보기와 게임 속 등반가에 바로 반영됩니다.', 'ok');
+    else showShopMsg('[' + partNameOf(part) + '] 기본 색으로 되돌렸어요.', 'ok');
+    return true;
+  }
+  function resetPaints() {
+    save.paintColors = { cap: null, jacket: null, scarf: null };
+    persist();
+    applyLookToGame();
+    Audio.unlock(); Audio.play('click');
+    renderInventory();
+    paintShopPreviews();
+    showShopMsg('물감을 모두 지우고 스킨 본연의 기본 색으로 되돌렸어요.', 'ok');
+    return true;
+  }
+
+  function slotNameOf(slotId) {
+    for (let i = 0; i < ITEM_SLOTS.length; i++) if (ITEM_SLOTS[i].id === slotId) return ITEM_SLOTS[i].icon + ' ' + ITEM_SLOTS[i].name;
+    return slotId;
+  }
+  function isItemEquipped(itemId) {
+    const item = ITEM_BY_ID[itemId];
+    if (!item || !save.equippedItems) return false;
+    return save.equippedItems[item.slot] === itemId;
+  }
+  function makeItemCard(item, mode) {
+    const owned = save.ownedItems.indexOf(item.id) !== -1;
+    const equipped = isItemEquipped(item.id);
+    const canBuy = mode === 'shop' && !owned && save.wallet >= item.price;
+    const card = document.createElement('article');
+    card.className = 'item-card' + (owned ? ' owned' : '') + (equipped ? ' equipped' : '') + (mode === 'shop' && !owned && !canBuy ? ' locked' : '');
+    card.setAttribute('data-item', item.id);
+    card.setAttribute('data-slot', item.slot);
+    card.setAttribute('data-mode', mode);
+    const sw = document.createElement('div');
+    sw.className = 'skin-preview-wrap item-preview-wrap';
+    const cv = document.createElement('canvas');
+    cv.className = 'skin-preview item-preview';
+    cv.width = 84; cv.height = 92;
+    cv.setAttribute('data-item', item.id);
+    cv.setAttribute('aria-label', item.name + ' 미리보기');
+    sw.appendChild(cv);
+    if (equipped) {
+      const b = document.createElement('span'); b.className = 'equipped-badge'; b.textContent = '착용 중';
+      sw.appendChild(b);
+    }
+    card.appendChild(sw);
+    const info = document.createElement('div');
+    info.className = 'skin-info';
+    const title = document.createElement('div'); title.className = 'skin-title';
+    const nm = document.createElement('b'); nm.className = 'skin-name'; nm.textContent = item.name;
+    const en = document.createElement('small'); en.className = 'skin-en'; en.textContent = item.en;
+    const slotTag = document.createElement('span'); slotTag.className = 'item-slot-tag'; slotTag.textContent = slotNameOf(item.slot);
+    title.appendChild(nm); title.appendChild(en); title.appendChild(slotTag);
+    info.appendChild(title);
+    const desc = document.createElement('p'); desc.className = 'skin-desc'; desc.textContent = item.desc;
+    info.appendChild(desc);
+    const foot = document.createElement('div'); foot.className = 'skin-foot';
+    if (mode === 'shop') {
+      const price = document.createElement('span'); price.className = 'skin-price';
+      price.textContent = owned ? '✓ 보유 중' : ('★ ' + fmtNum(item.price));
+      foot.appendChild(price);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small item-buy';
+      btn.setAttribute('data-item', item.id);
+      if (owned) {
+        btn.textContent = '보유 중';
+        btn.disabled = true;
+      } else if (canBuy) {
+        btn.classList.add('primary');
+        btn.textContent = '구매';
+        btn.addEventListener('click', function () { buyItem(item.id); });
+      } else {
+        btn.textContent = '코인 부족 (★' + fmtNum(item.price) + ')';
+        btn.disabled = true;
+        btn.title = fmtNum(item.price - save.wallet) + ' 코인 더 모으면 살 수 있어요';
+      }
+      foot.appendChild(btn);
+    } else {
+      const tag = document.createElement('span'); tag.className = 'skin-owned-tag';
+      tag.textContent = equipped ? '✓ 착용 중' : '✓ 보유';
+      foot.appendChild(tag);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small item-equip';
+      btn.setAttribute('data-item', item.id);
+      btn.setAttribute('data-slot', item.slot);
+      if (equipped) {
+        btn.textContent = '해제';
+        btn.addEventListener('click', function () { unequipItem(item.slot); });
+      } else {
+        btn.classList.add('primary');
+        btn.textContent = '착용';
+        btn.addEventListener('click', function () { equipItem(item.id); });
+      }
+      foot.appendChild(btn);
+    }
+    info.appendChild(foot);
+    card.appendChild(info);
+    return card;
+  }
+  function renderItems() {
+    const grid = $('item-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    ITEMS.forEach(function (item) { grid.appendChild(makeItemCard(item, 'shop')); });
+  }
+  function buyItem(id) {
+    const item = ITEM_BY_ID[id];
+    if (!item) return false;
+    if (save.ownedItems.indexOf(id) !== -1) { showShopMsg('이미 보유 중인 장착 아이템이에요.', 'warn'); return false; }
+    if (save.wallet < item.price) {
+      showShopMsg('코인이 부족해요! ★' + fmtNum(item.price) + ' 필요 · 보유 ★' + fmtNum(save.wallet), 'warn');
+      return false;
+    }
+    save.wallet -= item.price;
+    save.ownedItems.push(id);
+    persist();
+    updateWalletUI(true);
+    Audio.unlock(); Audio.play('buy');
+    renderShop();
+    showShopMsg('[' + item.name + '] 구매 완료! 인벤토리(E) → 🎩 장착 아이템에서 착용할 수 있어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    return true;
+  }
+  function equipItem(id) {
+    const item = ITEM_BY_ID[id];
+    if (!item || save.ownedItems.indexOf(id) === -1) return false;
+    if (!save.equippedItems || typeof save.equippedItems !== 'object') save.equippedItems = { hat: null, back: null };
+    const same = save.equippedItems[item.slot] === id;
+    save.equippedItems[item.slot] = id;
+    persist();
+    applyLookToGame();
+    Audio.unlock(); Audio.play('equip');
+    renderInventory();
+    renderItems();
+    paintShopPreviews();
+    showShopMsg('[' + item.name + '] ' + (same ? '착용 중' : slotNameOf(item.slot) + ' 슬롯에 착용 완료!') + ' 게임 속 등반가와 미리보기에 바로 반영됩니다.', 'ok');
+    return true;
+  }
+  function unequipItem(slotId) {
+    if (!save.equippedItems || typeof save.equippedItems !== 'object') return false;
+    const prev = save.equippedItems[slotId];
+    if (!prev) return false;
+    save.equippedItems[slotId] = null;
+    persist();
+    applyLookToGame();
+    Audio.unlock(); Audio.play('click');
+    renderInventory();
+    renderItems();
+    paintShopPreviews();
+    const item = ITEM_BY_ID[prev];
+    showShopMsg('[' + (item ? item.name : prev) + '] 착용을 해제했어요.', 'ok');
+    return true;
+  }
+
+  function makeAddonCard(addon) {
+    const installed = hasAddon(addon.id);
+    const canInstall = !installed && save.wallet >= addon.price;
+    const card = document.createElement('article');
+    card.className = 'addon-card' + (installed ? ' installed' : '') + (!installed && !canInstall ? ' locked' : '');
+    card.setAttribute('data-addon', addon.id);
+    card.setAttribute('data-installed', installed ? '1' : '0');
+    const top = document.createElement('div');
+    top.className = 'addon-top';
+    const ico = document.createElement('span'); ico.className = 'addon-icon'; ico.textContent = addon.icon || '🧩';
+    const tw = document.createElement('div'); tw.className = 'addon-title-wrap';
+    const nm = document.createElement('b'); nm.className = 'addon-name'; nm.textContent = addon.name;
+    const en = document.createElement('small'); en.className = 'skin-en'; en.textContent = addon.en || '';
+    tw.appendChild(nm); tw.appendChild(en);
+    const state = document.createElement('span'); state.className = 'addon-state' + (installed ? ' on' : ''); state.textContent = installed ? '설치됨' : '미설치';
+    top.appendChild(ico); top.appendChild(tw); top.appendChild(state);
+    card.appendChild(top);
+    const desc = document.createElement('p'); desc.className = 'mode-desc'; desc.textContent = addon.desc;
+    card.appendChild(desc);
+    const ul = document.createElement('ul'); ul.className = 'mode-rules';
+    (addon.features || []).forEach(function (f) { const li = document.createElement('li'); li.textContent = f; ul.appendChild(li); });
+    card.appendChild(ul);
+    const foot = document.createElement('div'); foot.className = 'mode-foot';
+    const price = document.createElement('span'); price.className = 'skin-price';
+    price.textContent = installed ? '✓ 영구 설치 완료' : (addon.price > 0 ? ('★ ' + fmtNum(addon.price) + ' · 코인으로 영구 설치') : '무료 설치');
+    foot.appendChild(price);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn small addon-install';
+    btn.setAttribute('data-addon', addon.id);
+    if (installed) {
+      btn.textContent = '✓ 설치 완료';
+      btn.disabled = true;
+    } else if (canInstall) {
+      btn.classList.add('primary');
+      btn.textContent = addon.price > 0 ? ('★ ' + fmtNum(addon.price) + ' 코인으로 설치') : '무료 설치';
+      btn.addEventListener('click', function () { installAddon(addon.id); });
+    } else {
+      btn.textContent = '코인 부족 (★' + fmtNum(addon.price) + ')';
+      btn.disabled = true;
+      btn.title = fmtNum(addon.price - save.wallet) + ' 코인 더 모으면 설치할 수 있어요';
+    }
+    foot.appendChild(btn);
+    card.appendChild(foot);
+    return card;
+  }
+  function renderAddons() {
+    const grid = $('addon-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    ADDONS.forEach(function (addon) { grid.appendChild(makeAddonCard(addon)); });
+  }
+  function installAddon(id) {
+    const addon = ADDON_BY_ID[id];
+    if (!addon) return false;
+    if (hasAddon(id)) { showShopMsg('이미 설치된 부가 기능이에요.', 'warn'); return false; }
+    if (save.wallet < addon.price) {
+      showShopMsg('코인이 부족해요! ★' + fmtNum(addon.price) + ' 필요 · 보유 ★' + fmtNum(save.wallet), 'warn');
+      return false;
+    }
+    save.wallet -= addon.price;
+    save.installedAddons.push(id);
+    persist();
+    updateWalletUI(true);
+    Audio.unlock(); Audio.play('buy');
+    renderShop();
+    if (screen === 's-stages') renderStageList();
+    showShopMsg('[' + addon.name + '] 설치 완료! 타워 선택 화면의 모든 모드 × 타워 카드에 ' + (addon.icon || '🧩') + ' 아이콘이 생겼어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    return true;
+  }
+
   function renderInventory() {
     const cur = SKIN_BY_ID[save.equipped] || SKIN_BY_ID.classic;
     const curLv = levelOf(cur.id);
@@ -1024,12 +1489,99 @@
       });
     }
     const grid = $('inv-grid');
-    if (!grid) return;
-    grid.innerHTML = '';
-    const ownedSkins = SKINS.filter(function (s) { return skinOwned(s.id); });
-    ownedSkins.forEach(function (skin) { grid.appendChild(makeSkinCard(skin, 'inventory')); });
-    const empty = $('inv-empty');
-    if (empty) empty.hidden = ownedSkins.length > 1 || shopSkins().length === 0;
+    if (grid) {
+      grid.innerHTML = '';
+      const ownedSkins = SKINS.filter(function (s) { return skinOwned(s.id); });
+      ownedSkins.forEach(function (skin) { grid.appendChild(makeSkinCard(skin, 'inventory')); });
+      const empty = $('inv-empty');
+      if (empty) empty.hidden = ownedSkins.length > 1 || shopSkins().length === 0;
+    }
+    renderInventoryPaints();
+    renderInventoryItems();
+  }
+
+  /* 인벤토리 — 🎨 물감으로 꾸미기 (부위 선택 + 보유 물감 스와치 + 기본 색 복원) */
+  function renderInventoryPaints() {
+    const parts = $('paint-parts');
+    if (parts) {
+      parts.innerHTML = '';
+      PAINT_PARTS.forEach(function (part) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'paint-part' + (paintPart === part.id ? ' active' : '');
+        b.id = 'paint-part-' + part.id;
+        b.setAttribute('data-part', part.id);
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', paintPart === part.id ? 'true' : 'false');
+        const used = save.paintColors && save.paintColors[part.id];
+        b.textContent = part.short + (used ? ' ●' : '');
+        b.title = part.name + ' — ' + part.desc;
+        b.addEventListener('click', function () { paintPart = part.id; Audio.unlock(); Audio.play('click'); renderInventoryPaints(); });
+        parts.appendChild(b);
+      });
+    }
+    const desc = $('paint-part-desc');
+    if (desc) {
+      const part = PAINT_PARTS.filter(function (p) { return p.id === paintPart; })[0];
+      desc.textContent = part ? (part.name + ' — ' + part.desc) : '';
+    }
+    const wrap = $('inv-paints');
+    if (wrap) {
+      wrap.innerHTML = '';
+      save.ownedPaints.forEach(function (id) {
+        const paint = PAINT_BY_ID[id];
+        if (!paint) return;
+        const active = !!(save.paintColors && save.paintColors[paintPart] === id);
+        const usedParts = PAINT_PARTS.filter(function (part) { return save.paintColors && save.paintColors[part.id] === id; }).map(function (part) { return part.short; });
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'paint-swatch-btn' + (active ? ' active' : '') + (usedParts.length ? ' in-use' : '');
+        b.setAttribute('data-paint', id);
+        b.setAttribute('data-part', paintPart);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.title = paint.name + (usedParts.length ? ' · ' + usedParts.join('·') + ' 적용 중' : '');
+        const sw = document.createElement('span'); sw.className = 'paint-swatch'; sw.style.background = paintSwatchBg(paint);
+        const nm = document.createElement('span'); nm.className = 'paint-swatch-name'; nm.textContent = paint.name + (active ? ' ✓' : '');
+        b.appendChild(sw); b.appendChild(nm);
+        b.addEventListener('click', function () { applyPaintToPart(id, paintPart); });
+        wrap.appendChild(b);
+      });
+      const empty = $('inv-paints-empty');
+      if (empty) empty.hidden = save.ownedPaints.length > 0;
+    }
+  }
+
+  /* 인벤토리 — 🎩 장착 아이템 (슬롯별 착용 / 해제) */
+  function renderInventoryItems() {
+    const wrap = $('inv-items');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    let ownedCount = 0;
+    ITEM_SLOTS.forEach(function (slot) {
+      const slotItems = ITEMS.filter(function (it) { return it.slot === slot.id && save.ownedItems.indexOf(it.id) !== -1; });
+      ownedCount += slotItems.length;
+      const box = document.createElement('div');
+      box.className = 'inv-item-slot';
+      box.setAttribute('data-slot', slot.id);
+      const head = document.createElement('div'); head.className = 'inv-item-slot-head';
+      const hb = document.createElement('b'); hb.textContent = slot.icon + ' ' + slot.name + ' 슬롯';
+      const eqId = save.equippedItems && save.equippedItems[slot.id];
+      const eqName = eqId && ITEM_BY_ID[eqId] ? ITEM_BY_ID[eqId].name : '없음';
+      const hs = document.createElement('span'); hs.className = 'inv-item-slot-state'; hs.textContent = '장착 중: ' + eqName;
+      head.appendChild(hb); head.appendChild(hs);
+      box.appendChild(head);
+      const row = document.createElement('div'); row.className = 'inv-item-row';
+      if (!slotItems.length) {
+        const p = document.createElement('p'); p.className = 'inv-item-none'; p.textContent = '보유한 ' + slot.name + ' 아이템이 없어요.';
+        row.appendChild(p);
+      } else {
+        slotItems.forEach(function (item) { row.appendChild(makeItemCard(item, 'inventory')); });
+      }
+      box.appendChild(row);
+      wrap.appendChild(box);
+    });
+    const empty = $('inv-items-empty');
+    if (empty) empty.hidden = ownedCount > 0;
   }
 
   function syncDonateSelection() {
@@ -1064,11 +1616,16 @@
 
   function renderShop() {
     renderShopGrid();
+    renderPaints();
+    renderItems();
+    renderAddons();
     renderInventory();
     renderModes();
     buildDonateButtons();
     syncDonateSelection();
+    setShopSubTab(shopSubTab);
     updateWalletUI(false);
+    paintShopPreviews();
   }
 
   /* =========================================================
@@ -1188,12 +1745,22 @@
   function paintShopPreviews() {
     if (!shopOpen || !TArt.drawClimberPreview) return;
     const t = performance.now() / 1000;
+    const curSkin = save.equipped || 'classic';
+    const paint = resolvePaintPalette();
+    const items = activeItems();
     document.querySelectorAll('#shop canvas.skin-preview').forEach(function (cv, i) {
+      const itemId = cv.getAttribute('data-item');
+      const tt = t + i * 0.41;
+      if (itemId) {
+        if (TArt.drawItemPreview) TArt.drawItemPreview(cv, itemId, tt);
+        return;
+      }
       const id = cv.getAttribute('data-skin') || 'classic';
       const lv = parseInt(cv.getAttribute('data-level'), 10) || 1;
-      const tt = t + i * 0.41;
       const state = (Math.floor(tt / 2.2) % 2 === 0) ? 'run' : 'idle';
-      TArt.drawClimberPreview(cv, id, state, tt, lv);
+      /* 장착 중인 내 스킨에는 물감 색과 장착 아이템을 함께 그립니다 (게임과 동일한 모습) */
+      const opts = (id === curSkin) ? { paint: paint, items: items } : null;
+      TArt.drawClimberPreview(cv, id, state, tt, lv, opts);
     });
   }
 
@@ -1475,6 +2042,182 @@
   }
 
   /* =========================================================
+     SPEED RANKING (부가 기능: 스피드 랭킹)
+     · 로컬: save.localRankings[modeKey][stageId] 상위 10개
+     · 서버: GET/POST <Worker>/leaderboard (같은 CODES_KV, lb: 접두사)
+     ========================================================= */
+  function rankingName() {
+    if (account && account.displayName) return sanitizeRankName(account.displayName) || RANK_NAME_DEFAULT;
+    return sanitizeRankName(save.rankName) || RANK_NAME_DEFAULT;
+  }
+  function localRankEntries(modeKey, stageId) {
+    const bucket = save.localRankings && save.localRankings[modeKey];
+    const list = bucket && Array.isArray(bucket[stageId]) ? bucket[stageId] : [];
+    return list.slice().sort(rankSort).slice(0, RANK_LOCAL_LIMIT);
+  }
+  function recordLocalRanking(modeKey, stageId, time, stars) {
+    if (!isFinite(time) || time <= 0) return null;
+    if (!save.localRankings || typeof save.localRankings !== 'object') save.localRankings = {};
+    if (!save.localRankings[modeKey] || typeof save.localRankings[modeKey] !== 'object') save.localRankings[modeKey] = {};
+    const list = Array.isArray(save.localRankings[modeKey][stageId]) ? save.localRankings[modeKey][stageId].slice() : [];
+    const entry = {
+      name: rankingName(), time: Math.round(time * 100) / 100,
+      stars: Math.max(0, Math.min(3, parseInt(stars, 10) || 0)), at: new Date().toISOString()
+    };
+    list.push(entry);
+    list.sort(rankSort);
+    save.localRankings[modeKey][stageId] = list.slice(0, RANK_LOCAL_LIMIT);
+    return entry;
+  }
+  /* 리더보드 API 베이스 — 계정 연동·1회용 코드와 같은 Worker URL (accountApiBase 의 통일된 폴백 사용) */
+  function leaderboardApiBase() { return accountApiBase(); }
+  function submitServerRanking(modeKey, stageId, time, stars, nameOverride) {
+    if (!hasAddon(SPEED_RANKING_ADDON)) return Promise.resolve({ ok: false, error: 'no-addon' });
+    const apiBase = leaderboardApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    const name = sanitizeRankName(nameOverride || rankingName()) || RANK_NAME_DEFAULT;
+    return fetch(apiBase + '/leaderboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: modeKey, stage: stageId, name: name,
+        time: Math.round(time * 100) / 100, stars: Math.max(0, Math.min(3, parseInt(stars, 10) || 0))
+      })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      if (out.res.ok && out.data && out.data.ok === true) {
+        return { ok: true, rank: out.data.rank || null, entries: Array.isArray(out.data.entries) ? out.data.entries : [] };
+      }
+      return { ok: false, error: (out.data && out.data.error) ? String(out.data.error) : ('HTTP ' + out.res.status) };
+    }).catch(function () { return { ok: false, error: 'network' }; });
+  }
+  function fetchServerRanking(modeKey, stageId) {
+    const apiBase = leaderboardApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    return fetch(apiBase + '/leaderboard?mode=' + encodeURIComponent(modeKey) + '&stage=' + encodeURIComponent(stageId))
+      .then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+      }).then(function (out) {
+        if (out.res.ok && out.data && out.data.ok === true && Array.isArray(out.data.entries)) return { ok: true, entries: out.data.entries };
+        return { ok: false, error: (out.data && out.data.error) ? String(out.data.error) : ('HTTP ' + out.res.status) };
+      }).catch(function () { return { ok: false, error: 'network' }; });
+  }
+  function fmtRankDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+  }
+  function renderRankingList(entries, highlightName) {
+    const list = $('rank-list');
+    if (!list) return;
+    list.innerHTML = '';
+    entries.forEach(function (e, i) {
+      const li = document.createElement('li');
+      li.className = 'rank-row' + ((i === 0) ? ' top1' : (i === 1 ? ' top2' : (i === 2 ? ' top3' : ''))) + ((highlightName && e.name === highlightName) ? ' me' : '');
+      const no = document.createElement('span'); no.className = 'rank-no'; no.textContent = String(i + 1);
+      const nm = document.createElement('span'); nm.className = 'rank-name'; nm.textContent = String(e.name || RANK_NAME_DEFAULT);
+      const tm = document.createElement('span'); tm.className = 'rank-time'; tm.textContent = fmtTime(Number(e.time));
+      const st = document.createElement('span'); st.className = 'rank-stars';
+      const stars = Math.max(0, Math.min(3, parseInt(e.stars, 10) || 0));
+      st.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      const dt = document.createElement('span'); dt.className = 'rank-date'; dt.textContent = fmtRankDate(e.at || e.createdAt || '');
+      li.appendChild(no); li.appendChild(nm); li.appendChild(tm); li.appendChild(st); li.appendChild(dt);
+      list.appendChild(li);
+    });
+  }
+  function renderRanking() {
+    const st = STAGES.filter(function (s) { return s.id === rankState.stageId; })[0];
+    const entries = rankState.source === 'server' ? rankState.entries : localRankEntries(rankState.modeKey, rankState.stageId);
+    const src = $('rank-source');
+    if (src) {
+      src.textContent = rankState.source === 'server' ? '🌐 전체 유저 랭킹' : '📱 기기 기록';
+      src.className = 'rank-badge ' + (rankState.source === 'server' ? 'server' : 'local');
+    }
+    const note = $('rank-note');
+    if (note) {
+      if (rankState.loading) note.textContent = '서버에서 전체 유저 랭킹을 불러오는 중…';
+      else if (rankState.note) note.textContent = rankState.note;
+      else if (rankState.source === 'server') note.textContent = '서버에서 불러온 전체 유저 상위 20명의 최단 클리어 기록입니다.' + (account ? ' 내 기록은 계정 표시 이름 「' + rankingName() + '」(으)로 등록됩니다.' : ' 미연결 시 닉네임 「' + rankingName() + '」(으)로 등록됩니다.');
+      else note.textContent = '서버에 연결할 수 없어 이 기기에 저장된 기록만 표시합니다. (오프라인에서도 즉시 동작 · 서버 연결 시 전체 유저 순위 표시)';
+    }
+    renderRankingList(entries, rankingName());
+    const empty = $('rank-empty');
+    if (empty) {
+      empty.hidden = entries.length > 0 || !!rankState.loading;
+      if (!rankState.loading) {
+        empty.textContent = rankState.source === 'server'
+          ? '서버에 아직 등록된 기록이 없어요 — 이 타워를 클리어하면 첫 기록을 남길 수 있어요!'
+          : '아직 기록이 없어요 — 이 타워를 가장 빠르게 정복해 보세요!';
+      }
+    }
+    const foot = $('rank-foot');
+    if (foot) foot.textContent = '기기 상위 ' + RANK_LOCAL_LIMIT + '개 기록 · 서버 연결 시 전체 유저 상위 20명' + (st ? ' · ' + modeLabelFor(rankState.modeKey) + ' · ' + st.name : '');
+    const nameInput = $('rank-name-input');
+    if (nameInput) {
+      nameInput.disabled = !!account;
+      if (document.activeElement !== nameInput) nameInput.value = account ? (account.displayName || '') : (save.rankName || '');
+      nameInput.title = account ? '계정에 연결된 표시 이름을 사용합니다' : '랭킹에 표시할 닉네임 (비우면 등반가)';
+    }
+    const saveBtn = $('btn-rank-name-save');
+    if (saveBtn) saveBtn.disabled = !!account;
+  }
+  function modeLabelFor(key) {
+    if (!key || key === 'normal') return '일반 모드';
+    return String(key).split('+').map(function (id) { const m = modeInfo(id); return m ? m.name : id; }).join(' + ');
+  }
+  function openRanking(stageId, modeKey) {
+    const st = STAGES.filter(function (s) { return s.id === stageId; })[0];
+    if (!st) return false;
+    if (!hasAddon(SPEED_RANKING_ADDON)) { showToast('부가 기능 「스피드 랭킹」을 먼저 설치해 주세요'); return false; }
+    const mk = modeKey || currentModeKey();
+    rankState = { stageId: st.id, modeKey: mk, entries: [], source: 'local', loading: !!leaderboardApiBase(), note: '' };
+    rankOpen = true;
+    const modal = $('rank-modal');
+    if (modal) modal.hidden = false;
+    if ($('rank-title')) $('rank-title').textContent = modeLabelFor(mk) + ' · ' + st.name + ' 스피드 랭킹';
+    renderRanking();
+    Audio.unlock(); Audio.play('click');
+    if (leaderboardApiBase()) {
+      fetchServerRanking(mk, st.id).then(function (out) {
+        if (!rankOpen || rankState.stageId !== st.id || rankState.modeKey !== mk) return;
+        rankState.loading = false;
+        if (out && out.ok) {
+          rankState.source = 'server';
+          rankState.entries = out.entries;
+          rankState.note = '';
+        } else {
+          rankState.source = 'local';
+          rankState.entries = [];
+          rankState.note = (out && out.error === 'network')
+            ? '서버에 연결할 수 없어 이 기기의 기록만 표시합니다. (인터넷 연결 후 다시 열면 전체 유저 순위를 볼 수 있어요)'
+            : '서버 랭킹을 불러오지 못해 이 기기의 기록만 표시합니다.';
+        }
+        renderRanking();
+      });
+    }
+    return true;
+  }
+  function closeRanking() {
+    if (!rankOpen) return false;
+    rankOpen = false;
+    const modal = $('rank-modal');
+    if (modal) modal.hidden = true;
+    Audio.play('click');
+    return true;
+  }
+  function saveRankName(raw) {
+    if (account) return rankingName();
+    save.rankName = sanitizeRankName(raw);
+    persist();
+    renderRanking();
+    showToast('랭킹 닉네임을 「' + rankingName() + '」(으)로 저장했습니다', 'checkpoint');
+    return rankingName();
+  }
+
+  /* =========================================================
      ACCOUNT LINK · CLOUD SAVE (계정 설정 / 계정 연동 / 자동 동기화)
      ========================================================= */
   /* 계정 세션은 SAVE_KEY 와 별도인 SESSION_KEY 에만 보관한다 (saveData 에 토큰이 섞이지 않음). */
@@ -1526,6 +2269,10 @@
     if (save.best && Object.keys(save.best).length > 0) return true;
     if (save.modeProgress && Object.keys(save.modeProgress).length > 0) return true;
     if (save.modeRewards && Object.keys(save.modeRewards).length > 0) return true;
+    if (Array.isArray(save.ownedPaints) && save.ownedPaints.length > 0) return true;
+    if (Array.isArray(save.ownedItems) && save.ownedItems.length > 0) return true;
+    if (Array.isArray(save.installedAddons) && save.installedAddons.length > 0) return true;
+    if (save.localRankings && Object.keys(save.localRankings).length > 0) return true;
     return false;
   }
 
@@ -1651,6 +2398,7 @@
     applyMute();
     Game.setModes(activeModes());
     Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
+    applyLookToGame();
     for (const k in hudCache) delete hudCache[k];
     updateWalletUI(false);
     refreshTitle();
@@ -2013,6 +2761,12 @@
       if (code === 'KeyM' && !typing) { e.preventDefault(); toggleMute(); return; }
       return;
     }
+    if (rankOpen) {
+      if (code === 'Escape') { e.preventDefault(); closeRanking(); return; }
+      if (code === 'KeyM' && !typing) { e.preventDefault(); toggleMute(); return; }
+      if (!typing) e.preventDefault();
+      return;
+    }
     if (shopOpen) {
       if (code === 'KeyM') { e.preventDefault(); toggleMute(); return; }
       if (code === 'Escape') { e.preventDefault(); closeShop(); return; }
@@ -2124,6 +2878,23 @@
     $('tab-shop').addEventListener('click', function () { Audio.unlock(); setShopTab('shop'); Audio.play('click'); });
     $('tab-inventory').addEventListener('click', function () { Audio.unlock(); setShopTab('inventory'); Audio.play('click'); });
     $('tab-modes').addEventListener('click', function () { Audio.unlock(); setShopTab('modes'); Audio.play('click'); });
+    /* 상점 서브 카테고리 탭: 스킨 | 물감 | 장착 아이템 | 부가 기능 */
+    document.querySelectorAll('#shop-subtabs .shop-subtab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        Audio.unlock(); Audio.play('click');
+        setShopSubTab(b.getAttribute('data-sub'));
+      });
+    });
+    /* 인벤토리 — 물감 기본 색으로 되돌리기 */
+    if ($('btn-paint-reset')) $('btn-paint-reset').addEventListener('click', function () { resetPaints(); });
+    /* 스피드 랭킹 모달 */
+    if ($('btn-rank-close')) $('btn-rank-close').addEventListener('click', function () { closeRanking(); });
+    if ($('rank-modal')) $('rank-modal').addEventListener('pointerdown', function (e) { if (e.target === $('rank-modal')) closeRanking(); });
+    if ($('btn-rank-name-save')) $('btn-rank-name-save').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); saveRankName($('rank-name-input') ? $('rank-name-input').value : ''); });
+    if ($('rank-name-input')) $('rank-name-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveRankName($('rank-name-input').value); }
+      e.stopPropagation();
+    });
     if ($('btn-stages-modes')) $('btn-stages-modes').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); openShop('modes'); });
     $('btn-shop-close').addEventListener('click', function () { closeShop(); });
     $('shop').addEventListener('pointerdown', function (e) { if (e.target === $('shop')) closeShop(); });
@@ -2193,6 +2964,7 @@
     updateWalletUI(false);
     Game.setModes(activeModes());
     Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
+    applyLookToGame();
     const gameCanvas = $('game');
     Game.init(gameCanvas, {
       onHud: updateHud,
@@ -2221,7 +2993,7 @@
     init: init,
     screen: function () { return screen; },
     save: function () { return save; },
-    resetSave: function () { save = defaultSave(); persist(); Game.setModes([]); Game.setSkin('classic', 1); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
+    resetSave: function () { save = defaultSave(); persist(); Game.setModes([]); Game.setSkin('classic', 1); applyLookToGame(); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
     startStage: startStage,
     showScreen: showScreen,
     togglePause: togglePause,
@@ -2245,6 +3017,17 @@
     wallet: function () { return save.wallet; },
     shopOpen: function () { return shopOpen; },
     shopTab: function () { return shopTab; },
+    shopSubTab: function () { return shopSubTab; },
+    setShopSubTab: setShopSubTab,
+    /* 물감 · 장착 아이템 · 부가 기능 · 스피드 랭킹 — test/debug helpers */
+    paints: PAINTS, items: ITEMS, addons: ADDONS, paintParts: PAINT_PARTS, itemSlots: ITEM_SLOTS,
+    buyPaint: buyPaint, applyPaint: applyPaintToPart, resetPaints: resetPaints,
+    buyItem: buyItem, equipItem: equipItem, unequipItem: unequipItem,
+    installAddon: installAddon, hasAddon: hasAddon,
+    resolvePaintPalette: resolvePaintPalette,
+    openRanking: openRanking, closeRanking: closeRanking, saveRankName: saveRankName,
+    submitServerRanking: submitServerRanking, fetchServerRanking: fetchServerRanking,
+    rankState: function () { return { open: rankOpen, stageId: rankState.stageId, modeKey: rankState.modeKey, source: rankState.source, loading: rankState.loading, count: rankState.entries.length, note: rankState.note }; },
     /* game modes — test/debug helpers */
     activeModes: activeModes,
     currentModeKey: currentModeKey,

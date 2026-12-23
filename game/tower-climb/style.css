@@ -1653,6 +1653,327 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
 }
 
 /* =========================================================
+   SHOP V2 — 서브 카테고리 탭 (스킨 · 물감 · 장착 아이템 · 부가 기능)
+   ========================================================= */
+.count-tag {
+  display: inline-block;
+  font-family: var(--en), var(--kr);
+  font-weight: 800;
+  font-size: 0.72em;
+  padding: 0.1em 0.45em;
+  border-radius: 3px;
+  background: rgba(20, 44, 110, .9);
+  border: 1px solid #3a5cba;
+  color: #9fe6ff;
+  letter-spacing: 0;
+}
+.shop-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+  padding: 6px;
+  background: rgba(4, 8, 28, .55);
+  border: 1px solid #2c4a9a;
+  border-radius: 7px;
+}
+.shop-subtab {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  font-family: var(--kr);
+  font-weight: 700;
+  font-size: clamp(11.5px, 1.8vmin, 14px);
+  color: #b8c6ee;
+  background: #0c1a48;
+  border: 2px solid #2c4a9a;
+  border-bottom-width: 4px;
+  border-radius: 5px;
+  padding: 0.4em 0.6em;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.shop-subtab:hover { border-color: var(--line2); color: #fff6cf; }
+.shop-subtab:active { transform: translateY(2px); }
+.shop-subtab.active {
+  background: linear-gradient(#ffe07a, #f0a82a);
+  color: #2a1904;
+  border-color: #fff1b8;
+  border-bottom-color: #8a5a10;
+}
+.shop-subpane[hidden] { display: none; }
+
+/* ---- 물감 카드 ---- */
+.paint-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.paint-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: linear-gradient(#182f78, #0d1c50);
+  border: 2px solid var(--line2);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #020612;
+  min-width: 0;
+}
+.paint-card.owned { border-color: #2a9a6a; }
+.paint-card.locked { filter: saturate(.75) brightness(.86); }
+.paint-swatch {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 2px solid #fff6cf;
+  box-shadow: inset 0 0 0 1px rgba(4, 8, 28, .7), 0 2px 0 #020612;
+  image-rendering: pixelated;
+}
+.paint-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.paint-used-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0.12em 0.4em;
+  border-radius: 3px;
+  background: #1c4a3a;
+  border: 1px solid #2a9a6a;
+  color: #9fffd0;
+  white-space: nowrap;
+}
+
+/* ---- 장착 아이템 카드 ---- */
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.item-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  background: linear-gradient(#182f78, #0d1c50);
+  border: 2px solid var(--line2);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #020612;
+  min-width: 0;
+}
+.item-card.owned { border-color: #2a9a6a; }
+.item-card.equipped { border-color: var(--gold); box-shadow: 0 4px 0 #020612, 0 0 0 2px rgba(255, 210, 62, .25), 0 0 18px rgba(255, 210, 62, .18); }
+.item-card.locked { filter: saturate(.75) brightness(.86); }
+.item-slot-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 0.12em 0.4em;
+  border-radius: 3px;
+  background: rgba(20, 44, 110, .9);
+  border: 1px solid #3a5cba;
+  color: #9fe6ff;
+  white-space: nowrap;
+}
+
+/* ---- 부가 기능 카드 ---- */
+.addon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.addon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 8px;
+  border: 2px solid #2c4a9a;
+  background: linear-gradient(#14286a, #0b1846);
+  box-shadow: 0 4px 0 #020612;
+}
+.addon-card.installed { border-color: var(--gold); box-shadow: 0 4px 0 #020612, 0 0 0 2px rgba(255, 210, 62, .22), 0 0 18px rgba(255, 210, 62, .16); }
+.addon-card.locked { filter: saturate(.8) brightness(.9); }
+.addon-top { display: flex; align-items: center; gap: 10px; }
+.addon-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  border-radius: 6px;
+  background: rgba(4, 8, 28, .6);
+  border: 1px solid #3a5cba;
+}
+.addon-title-wrap { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.addon-name { font-size: clamp(14px, 2.1vmin, 17px); color: #fff6cf; }
+.addon-state {
+  flex: none;
+  font-family: var(--en), var(--kr);
+  font-weight: 800;
+  font-size: clamp(10px, 1.5vmin, 12px);
+  padding: 0.2em 0.55em;
+  border-radius: 4px;
+  border: 1px solid #3a5cba;
+  background: #1c2a5a;
+  color: #b8c6ee;
+  white-space: nowrap;
+}
+.addon-state.on { background: linear-gradient(#ffe07a, #f0a82a); color: #2a1904; border-color: #fff1b8; }
+
+/* ---- 인벤토리: 물감 꾸미기 · 장착 아이템 ---- */
+.inv-custom {
+  margin-top: 14px;
+  padding: 12px 13px;
+  background: linear-gradient(#14286a, #0b1846);
+  border: 2px solid #2c4a9a;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 #020612;
+}
+.inv-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.inv-section-head h3 { margin: 0 0 2px; font-size: clamp(13.5px, 2vmin, 16px); color: #ffe9a6; }
+.inv-section-head span { font-size: clamp(10px, 1.45vmin, 11.5px); color: #9db0de; }
+.inv-section-head .btn { min-height: 36px; font-size: clamp(10.5px, 1.5vmin, 12px); }
+.paint-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.paint-part {
+  font-family: var(--kr);
+  font-weight: 700;
+  font-size: clamp(11px, 1.6vmin, 13px);
+  color: #b8c6ee;
+  background: #0c1a48;
+  border: 2px solid #2c4a9a;
+  border-radius: 5px;
+  min-height: 38px;
+  padding: 0.4em 0.8em;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.paint-part:hover { border-color: var(--line2); color: #fff6cf; }
+.paint-part.active {
+  background: linear-gradient(#ffe07a, #f0a82a);
+  color: #2a1904;
+  border-color: #fff1b8;
+}
+.paint-part-desc { margin: 0 0 8px; font-size: clamp(10.5px, 1.5vmin, 12px); color: #9db0de; }
+.paint-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.paint-swatch-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px 6px 6px;
+  min-height: 44px;
+  background: #0c1a48;
+  border: 2px solid #3a5cba;
+  border-radius: 6px;
+  color: #dbeaff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.paint-swatch-btn:hover { border-color: var(--line2); }
+.paint-swatch-btn.active { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 210, 62, .25); background: #1a2c6a; }
+.paint-swatch-btn.in-use .paint-swatch { box-shadow: inset 0 0 0 1px rgba(4, 8, 28, .7), 0 0 0 2px #9fffd0; }
+.paint-swatch-btn .paint-swatch { width: 26px; height: 26px; border-width: 1px; }
+.paint-swatch-name { font-size: clamp(10.5px, 1.5vmin, 12px); font-weight: 700; white-space: nowrap; }
+.inv-items-grid { display: flex; flex-direction: column; gap: 10px; }
+.inv-item-slot { padding: 8px; background: rgba(4, 8, 28, .35); border: 1px solid #2c4a9a; border-radius: 6px; }
+.inv-item-slot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.inv-item-slot-head b { font-size: clamp(12px, 1.75vmin, 14px); color: #ffe9a6; }
+.inv-item-slot-state { font-size: clamp(10px, 1.45vmin, 11.5px); color: #9db0de; }
+.inv-item-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.inv-item-none { margin: 0; font-size: clamp(10.5px, 1.5vmin, 12px); color: #8fa4d8; }
+
+/* =========================================================
+   SPEED RANKING — 타워 카드 🏆 아이콘 · 순위표 모달
+   ========================================================= */
+.rank-btn {
+  position: absolute;
+  z-index: 4;
+  top: 5px;
+  right: 5px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0;
+  background: linear-gradient(#ffe07a, #e8981a);
+  border: 2px solid #fff1b8;
+  border-bottom-color: #8a5a10;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #020612;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rank-btn:hover { filter: brightness(1.1); }
+.rank-btn:active { transform: translateY(1px); }
+.rank-on-note { color: #ffe07a !important; }
+.rank-overlay { z-index: 55; padding: clamp(8px, 2vmin, 20px); }
+.rank-card {
+  width: min(460px, 96vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  background: linear-gradient(#14286a, #0a1744);
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  box-shadow: 0 8px 0 #020612, inset 0 1px 0 rgba(255, 255, 255, .1);
+  text-align: left;
+  overflow: hidden;
+}
+.rank-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.rank-head h2 { margin: 2px 0 0; font-size: clamp(16px, 2.6vmin, 21px); color: #fff6cf; }
+.rank-head .card-kicker { color: #ffd98a; }
+.rank-source-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rank-badge {
+  font-size: clamp(10px, 1.5vmin, 12px);
+  font-weight: 800;
+  padding: 0.28em 0.65em;
+  border-radius: 999px;
+  border: 1px solid #3a5cba;
+  background: #0c1a48;
+  color: #9fe6ff;
+  white-space: nowrap;
+}
+.rank-badge.server { background: rgba(20, 92, 62, .82); border-color: #28c878; color: #b6ffd8; }
+.rank-name-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.rank-name-wrap span { font-size: clamp(10px, 1.45vmin, 11.5px); color: #9db0de; white-space: nowrap; }
+.rank-name-input {
+  width: 108px;
+  min-width: 0;
+  font-family: var(--kr);
+  font-size: clamp(11px, 1.6vmin, 13px);
+  color: #fff6cf;
+  background: #0c1438;
+  border: 2px solid #3a5cba;
+  border-radius: 4px;
+  padding: 0.34em 0.5em;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.rank-name-input:focus { border-color: var(--gold); }
+.rank-name-input:disabled { opacity: .7; }
+.rank-name-wrap .btn { padding: 0.36em 0.65em; font-size: clamp(10.5px, 1.5vmin, 12px); flex: none; }
+.rank-note { margin: 0; font-size: clamp(10.5px, 1.5vmin, 12px); line-height: 1.45; color: #b8c6ee; word-break: keep-all; }
+.rank-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; overflow: auto; -webkit-overflow-scrolling: touch; flex: 1; }
+.rank-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  background: rgba(8, 16, 48, .72);
+  border: 1px solid #2c4a9a;
+  border-radius: 5px;
+  font-size: clamp(10.5px, 1.55vmin, 12.5px);
+}
+.rank-row.top1 { border-color: #ffd23e; background: rgba(52, 40, 10, .72); }
+.rank-row.top2 { border-color: #b8c6ee; }
+.rank-row.top3 { border-color: #d88a3a; }
+.rank-row.me { box-shadow: inset 0 0 0 1px #28c878; }
+.rank-no { font-family: var(--en); font-weight: 800; color: #ffe07a; text-align: center; }
+.rank-name { font-weight: 700; color: #fff6cf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-time { font-family: var(--en); font-weight: 800; color: #9fe6ff; white-space: nowrap; }
+.rank-stars { color: var(--gold); white-space: nowrap; letter-spacing: -1px; }
+.rank-date { font-family: var(--en); font-size: .88em; color: #8fa4d8; white-space: nowrap; }
+.rank-empty { margin: 8px 0; text-align: center; font-size: clamp(11px, 1.6vmin, 13px); color: #9db0de; }
+.rank-foot { font-size: clamp(10px, 1.45vmin, 11.5px); color: #8fa4d8; text-align: center; }
+
+/* =========================================================
    RESPONSIVE
    ========================================================= */
 @media (max-width: 900px) {
@@ -1664,6 +1985,9 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
   .card-body { padding: 8px 9px 10px; }
   .help-grid { grid-template-columns: 1fr; }
   .skin-grid { grid-template-columns: 1fr; }
+  .item-grid { grid-template-columns: 1fr; }
+  .paint-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .inv-item-row { grid-template-columns: 1fr; }
   .inv-current { flex-wrap: wrap; }
   .shop-card { max-height: 94vh; }
 }
@@ -1682,6 +2006,19 @@ canvas.inv-big-preview { width: 96px; height: 103px; }
   .shop-tab { font-size: 11px; padding: 0.4em 0.42em; }
   .shop-wallet { font-size: 12px; padding: 0.24em 0.6em; }
   .shop-wallet .wallet-label { display: none; }
+  .shop-subtabs { gap: 4px; padding: 4px; }
+  .shop-subtab { font-size: 11px; padding: 0.4em 0.3em; min-height: 38px; flex: 1 1 calc(50% - 4px); }
+  .paint-grid { grid-template-columns: 1fr; }
+  .addon-grid { grid-template-columns: 1fr; }
+  .addon-card { padding: 10px; }
+  .item-card { padding: 8px; gap: 8px; }
+  .inv-section-head .btn { min-height: 40px; }
+  .paint-part { min-height: 40px; }
+  .rank-btn { width: 32px; height: 32px; font-size: 16px; top: 4px; right: 4px; }
+  .rank-card { padding: 11px 10px 10px; }
+  .rank-row { grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 5px; padding: 4px 6px; font-size: 10px; }
+  .rank-date { display: none; }
+  .rank-name-input { width: 92px; }
   .stages-mode-bar { padding: 6px 8px; gap: 6px; }
   .mode-grid { grid-template-columns: 1fr; }
   .mode-toggle { min-height: 44px; }

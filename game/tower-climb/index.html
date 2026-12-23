@@ -70,7 +70,9 @@
             <li><b>하트 ♥ 3개</b> — 화면 아래로 떨어지거나 볼트에 맞으면 하트 1개를 잃고 직전 <b>체크포인트</b>로 돌아갑니다.</li>
             <li>하트를 모두 잃으면 도전 실패! 체크포인트를 밟으면 저장되고 그 위에서 다시 시작해요.</li>
             <li><b>별 3개</b> — 1★ 정상 정복 · 2★ 코인 60% 이상 · 3★ 코인 80% 이상 + 목표 기록 이내</li>
-            <li><b>코인 지갑 ★</b> — 스테이지에서 줍는 코인 + 정상 정복 보너스(첫 정복 +40 · 재클리어 +10)가 지갑에 차곡차곡 쌓입니다. 상점에서 <b>코인 스킨 7종</b>을 구매하고, <b>프리미엄 스킨 3종</b>(각 ₩500)은 해금 코드로 열어 인벤토리에서 장착해 보세요!</li>
+            <li><b>코인 지갑 ★</b> — 스테이지에서 줍는 코인 + 정상 정복 보너스(첫 정복 +40 · 재클리어 +10)가 지갑에 차곡차곡 쌓입니다. 상점은 <b>스킨 · 물감 · 장착 아이템 · 부가 기능</b> 서브 탭으로 나뉘어 있어요: <b>코인 스킨 10종</b>을 구매하고, <b>프리미엄 스킨 6종</b>(각 ₩500)은 해금 코드로 열어 인벤토리에서 장착해 보세요!</li>
+            <li><b>물감 &amp; 장착 아이템</b> — 물감(10색)은 인벤토리의 <b>🎨 물감으로 꾸미기</b>에서 모자·재킷·목도리 부위별로 칠할 수 있고, 캡 모자·베레모·헬멧·왕관(머리)과 망토·날개·제트팩(등)은 슬롯별로 1개씩 착용합니다. 둘 다 꾸미기 전용이라 능력치에는 영향이 없어요.</li>
+            <li><b>부가 기능</b> — 상점의 <b>🧩 부가 기능</b> 탭에서 코인으로 영구 설치합니다. 첫 번째 부가 기능 <b>🏆 스피드 랭킹</b>을 설치하면 타워 선택 화면의 <b>모든 모드 × 모든 타워 카드</b>에 🏆 아이콘이 생기고, 누르면 그 모드·타워의 최단 클리어 시간 순위표(기기 상위 10개 + 서버 연결 시 전체 유저 상위 20명)가 열립니다.</li>
             <li><b>스킨 능력 &amp; 합성</b> — 스킨마다 고유 패시브 능력(이동/점프 속도 · 바람 저항 · 하트/코인 보너스 · 피격 무적 · 유리 미끄럼 완화)이 있고 비쌀수록 더 강합니다(기본 등반가는 기본 능력치). 상점에서 <b>같은 스킨을 한 번 더 구매</b>하면 사본이 쌓이고, 인벤토리의 <b>합성하기</b>로 사본 1개를 소모해 <b>Lv.1 → Lv.5</b>까지 강화할 수 있습니다!</li>
             <li><b>게임모드</b> — <kbd>G</kbd> 키(모바일은 상점/인벤토리 아이콘 → 🎮 게임모드 탭)로 열 수 있어요. <b>하드모드</b>(목숨 1개 · 체크포인트 없음, 부르즈 할리파 완주 시 별 머리 스킨 영구 지급)와 <b>도둑모드</b>(도둑 스킨 + 순찰 경찰, 부르즈 할리파 완주 시 도둑 스킨 영구 지급)를 한 번에 <b>최대 2개</b>까지 켤 수 있고, 모드 조합마다 별·해금·최고기록이 따로 저장됩니다.</li>
             <li>최고 기록·별·해금·코인 지갑·보유 스킨·게임모드 진행은 브라우저(<code>localStorage</code>)에 자동 저장됩니다.</li>
@@ -205,14 +207,37 @@
       <div class="shop-body">
         <section class="shop-pane" id="pane-shop" role="tabpanel" aria-labelledby="tab-shop">
           <div class="shop-banner">
-            <p class="card-kicker">SKIN SHOP · 10 SKINS</p>
-            <h2>등반가 스킨 상점</h2>
-            <p class="shop-sub">스테이지에서 <b>★ 코인</b>을 모아 <b>코인 스킨 7종</b>을 구매하고, <b>프리미엄 스킨 3종</b>(각 <b>₩500</b>)은 후원 후 받은 <b>해금 코드</b>로 영구 해금하세요! 구매·해금한 스킨은 <b>인벤토리</b>에서 장착합니다. <span class="only-pc"><kbd>E</kbd> 인벤토리</span></p>
+            <p class="card-kicker">SHOP · SKINS · PAINTS · ITEMS · ADDONS</p>
+            <h2>등반가 상점</h2>
+            <p class="shop-sub">스테이지에서 모은 <b>★ 코인</b>으로 <b>코인 스킨 10종</b> · <b>물감 10색</b> · <b>장착 아이템 9종</b> · <b>부가 기능</b>을 구매하고, <b>프리미엄 스킨 6종</b>(각 <b>₩500</b>)은 해금 코드로 영구 해금하세요! 구매한 스킨 · 물감 · 아이템은 <b>인벤토리</b>에서 장착·적용합니다. <span class="only-pc"><kbd>E</kbd> 인벤토리</span></p>
           </div>
-          <div class="shop-subhead"><h3>코인 스킨</h3><span>게임 코인 ★ 으로 구매</span></div>
-          <div class="skin-grid" id="shop-grid"></div>
-          <div class="shop-subhead premium"><h3>프리미엄 스킨 <span class="premium-tag">₩500</span></h3><span>후원 후 받은 해금 코드를 입력하면 영구 해금</span></div>
-          <div class="skin-grid premium-grid" id="premium-grid"></div>
+          <div class="shop-subtabs" id="shop-subtabs" role="tablist" aria-label="상점 서브 카테고리">
+            <button class="shop-subtab active" id="subtab-skins" type="button" role="tab" aria-selected="true" data-sub="skins">👕 스킨</button>
+            <button class="shop-subtab" id="subtab-paints" type="button" role="tab" aria-selected="false" data-sub="paints">🎨 물감</button>
+            <button class="shop-subtab" id="subtab-items" type="button" role="tab" aria-selected="false" data-sub="items">🎩 장착 아이템</button>
+            <button class="shop-subtab" id="subtab-addons" type="button" role="tab" aria-selected="false" data-sub="addons">🧩 부가 기능</button>
+          </div>
+          <div class="shop-subpane" id="shop-sub-skins" role="tabpanel" aria-labelledby="subtab-skins">
+            <div class="shop-subhead"><h3>코인 스킨 <span class="count-tag">10종</span></h3><span>게임 코인 ★ 으로 구매 · 사본으로 합성(Lv.1~5)</span></div>
+            <div class="skin-grid" id="shop-grid"></div>
+            <div class="shop-subhead premium"><h3>프리미엄 스킨 <span class="premium-tag">₩500</span> <span class="count-tag">6종</span></h3><span>후원 후 받은 해금 코드를 입력하면 영구 해금</span></div>
+            <div class="skin-grid premium-grid" id="premium-grid"></div>
+          </div>
+          <div class="shop-subpane" id="shop-sub-paints" role="tabpanel" aria-labelledby="subtab-paints" hidden>
+            <div class="shop-subhead"><h3>🎨 물감 <span class="count-tag">10색</span></h3><span>코인으로 색을 하나씩 구매 → 인벤토리에서 내 스킨 부위별로 적용</span></div>
+            <p class="shop-sub">산 물감은 <b>인벤토리(E) → 🎨 물감으로 꾸미기</b>에서 <b>모자·머리 포인트 / 재킷·의상 / 목도리·포인트</b> 부위에 골라 칠할 수 있어요. 언제든 <b>기본 색으로 되돌리기</b>도 가능합니다.</p>
+            <div class="paint-grid" id="paint-grid"></div>
+          </div>
+          <div class="shop-subpane" id="shop-sub-items" role="tabpanel" aria-labelledby="subtab-items" hidden>
+            <div class="shop-subhead"><h3>🎩 장착 아이템 <span class="count-tag">9종</span></h3><span>머리(hat) · 등/막토(back) 슬롯별 1개 착용</span></div>
+            <p class="shop-sub">모자·헬멧과 망토·날개·제트팩으로 등반가를 꾸며 보세요. 장착 아이템은 <b>꾸미기 전용</b>이라 능력치·도달성에는 전혀 영향을 주지 않아요. 산 아이템은 <b>인벤토리(E) → 🎩 장착 아이템</b>에서 슬롯별로 착용/해제합니다.</p>
+            <div class="item-grid" id="item-grid"></div>
+          </div>
+          <div class="shop-subpane" id="shop-sub-addons" role="tabpanel" aria-labelledby="subtab-addons" hidden>
+            <div class="shop-subhead"><h3>🧩 부가 기능 <span class="count-tag">1종</span></h3><span>코인으로 한 번 영구 설치 — 모든 모드 · 모든 타워에 적용</span></div>
+            <p class="shop-sub">부가 기능을 설치하면 상점 밖에서도 계속 쓸 수 있어요. 설치한 기능은 계정 연동과 함께 자동 저장됩니다.</p>
+            <div class="addon-grid" id="addon-grid"></div>
+          </div>
           <section class="donate-panel" id="donate-section" aria-label="후원하기">
             <div class="donate-head">
               <div>
@@ -247,6 +272,25 @@
           <p class="shop-sub inv-hint">보유한 스킨 목록 — <b>장착</b>을 누르면 게임 속 등반가와 미리보기에 바로 적용됩니다. 여분 사본이 있으면 <b>합성하기</b>로 최대 <b>Lv.5</b>까지 강화하세요! (Lv.2부터 반짝이는 오라 이펙트)</p>
           <div class="skin-grid" id="inv-grid"></div>
           <p class="inv-empty" id="inv-empty" hidden>아직 보유한 스킨이 없어요. 상점에서 스킨을 구매해 보세요!</p>
+
+          <section class="inv-custom" id="inv-custom" aria-label="물감으로 꾸미기">
+            <div class="inv-section-head">
+              <div><h3>🎨 물감으로 꾸미기</h3><span>장착 중인 스킨의 부위별 색을 내 물감으로 바꿔요</span></div>
+              <button class="btn small" id="btn-paint-reset" type="button">기본 색으로 되돌리기</button>
+            </div>
+            <div class="paint-parts" id="paint-parts" role="tablist" aria-label="물감을 칠할 부위"></div>
+            <p class="paint-part-desc" id="paint-part-desc">부위를 고르고 아래 물감을 눌러 칠하세요</p>
+            <div class="paint-swatches" id="inv-paints"></div>
+            <p class="inv-empty" id="inv-paints-empty" hidden>아직 보유한 물감이 없어요. 상점 → 🎨 물감 탭에서 코인으로 구매해 보세요!</p>
+          </section>
+
+          <section class="inv-custom" id="inv-items-section" aria-label="장착 아이템">
+            <div class="inv-section-head">
+              <div><h3>🎩 장착 아이템</h3><span>슬롯별 1개 착용 · 꾸미기 전용(능력치·도달성 영향 없음)</span></div>
+            </div>
+            <div class="inv-items-grid" id="inv-items"></div>
+            <p class="inv-empty" id="inv-items-empty" hidden>아직 보유한 장착 아이템이 없어요. 상점 → 🎩 장착 아이템 탭에서 코인으로 구매해 보세요!</p>
+          </section>
         </section>
         <section class="shop-pane" id="pane-modes" role="tabpanel" aria-labelledby="tab-modes" hidden>
           <div class="shop-banner">
@@ -263,6 +307,27 @@
         <span class="only-pc"><kbd>S</kbd> 상점 · <kbd>E</kbd> 인벤토리 · <kbd>G</kbd> 게임모드 · <kbd>Esc</kbd> 닫기</span>
         <span class="only-touch">탭을 눌러 상점 · 인벤토리를 오가세요</span>
       </footer>
+    </div>
+  </div>
+
+  <!-- ============ SPEED RANKING MODAL (부가 기능: 스피드 랭킹) ============ -->
+  <div id="rank-modal" class="overlay rank-overlay" hidden>
+    <div class="rank-card" role="dialog" aria-modal="true" aria-labelledby="rank-title">
+      <header class="rank-head">
+        <div class="rank-head-title">
+          <p class="card-kicker">🏆 SPEED RANKING</p>
+          <h2 id="rank-title">스피드 랭킹</h2>
+        </div>
+        <button class="iconbtn" id="btn-rank-close" type="button" aria-label="스피드 랭킹 닫기">✕</button>
+      </header>
+      <div class="rank-source-row">
+        <span class="rank-badge" id="rank-source">기기 기록</span>
+        <label class="rank-name-wrap"><span>닉네임</span><input class="rank-name-input" id="rank-name-input" type="text" maxlength="24" placeholder="등반가" autocomplete="off"><button class="btn small" id="btn-rank-name-save" type="button">저장</button></label>
+      </div>
+      <p class="rank-note" id="rank-note"></p>
+      <ol class="rank-list" id="rank-list"></ol>
+      <p class="rank-empty" id="rank-empty" hidden>아직 기록이 없어요 — 이 타워를 가장 빠르게 정복해 보세요!</p>
+      <footer class="rank-foot" id="rank-foot">기기 상위 10개 기록 · 서버 연결 시 전체 유저 상위 20명</footer>
     </div>
   </div>
 
