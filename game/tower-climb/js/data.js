@@ -1292,7 +1292,7 @@
        · 다른 결제 링크를 쓰려면 paymentUrl 에 카카오페이/토스/Ko-fi 주소를 넣으세요(비우면 DONATION_CONFIG.url 사용). */
   var PREMIUM_CONFIG = {
     priceKRW: 500,
-    paymentUrl: '',
+    paymentUrl: 'https://is.gd/buyskin',
     /* 1회용 코드 검증 서버(Cloudflare Workers) 주소 — 오이언님의 실제 운영 Worker.
        예: 'https://tower-climb-redeem.내닉네임.workers.dev' (끝의 / 는 자동 정리)
        이 주소로 <주소>/redeem · <주소>/leaderboard · <주소>/auth/* · <주소>/save 가 연결됩니다.
