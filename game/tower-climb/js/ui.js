@@ -3412,10 +3412,24 @@
       state.className = 'editor-save-state ' + (dirty ? 'dirty' : 'saved');
       state.textContent = editorSaving ? '저장 중…' : (dirty ? '● 저장 안 됨' : '✓ 저장됨');
     }
-    const stEl = $('editor-status');
+        const stEl = $('editor-status');
     if (stEl) {
       stEl.className = 'editor-status' + (editorStatus.kind ? ' ' + editorStatus.kind : '');
-      stEl.textContent = editorStatus.text || (dirty ? '저장하지 않은 변경이 있어요 — 💾 저장을 눌러 주세요' : '');
+      const msg = editorStatus.text || (dirty ? '저장하지 않은 변경이 있어요 — 💾 저장을 눌러 주세요' : '');
+      stEl.textContent = msg;
+      const m = msg.match(/https?:\/\/\S+/);
+      if (m) {
+        const url = m[0];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '복사';
+        btn.style.cssText = 'margin-left:8px; padding:2px 8px; font-size:11px; border:1px solid #ffd54f; border-radius:4px; background:#14286a; color:#fff6cf; cursor:pointer; vertical-align:middle;';
+        btn.addEventListener('click', function () {
+          Audio.unlock();
+          copyShareLink(url);
+        });
+        stEl.appendChild(btn);
+      }
     }
     const sb = $('btn-editor-share'); if (sb) sb.disabled = editorSaving;
     const sv = $('btn-editor-save');
