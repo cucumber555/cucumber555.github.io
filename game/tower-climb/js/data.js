@@ -1297,7 +1297,7 @@
        예: 'https://tower-climb-redeem.내닉네임.workers.dev' (끝의 / 는 자동 정리)
        이 주소로 <주소>/redeem · <주소>/leaderboard · <주소>/auth/* · <주소>/save 가 연결됩니다.
        비워 두면 위 codeHashes / skinCodeHashes 기반 로컬 검증(테스트·오프라인)으로 폴백합니다. */
-    redeemApiUrl: 'https://dawn-salad-2752.cucu365.workers.dev',
+    redeemApiUrl: 'https://tower-api.netso.win',
     codes: [],
     skinCodes: { royal: [], celestial: [], dragon: [], eclipse: [], valkyrie: [], seraph: [] },
     /* 기본 코드 해시는 비워 둡니다. (예전 테스트 코드 TOWER500 해시는 제거 — 이제 서버에서 발급한 1회용 코드만 해금됩니다.)
@@ -1403,7 +1403,7 @@
        절대 가짜 성공을 내지 않습니다. (진행 데이터는 localStorage 에 그대로 유지) */
   var ACCOUNT_CONFIG = {
     /* 계정 연동 · 클라우드 저장 · 스피드 랭킹 전체 유저 순위의 기본 Worker 주소 (끝의 / 없이) */
-    apiUrl: 'https://dawn-salad-2752.cucu365.workers.dev'
+    apiUrl: 'https://tower-api.netso.win'
   };
 
   return {
