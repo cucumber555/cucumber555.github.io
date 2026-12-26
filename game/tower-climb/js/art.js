@@ -705,6 +705,215 @@
      p = { x, y, w, kind, move, spring, crumble, slippery, state, bounceAnim, shakeT }
      sxp = screen x of left edge, syp = screen y of the top surface
      ========================================================= */
+  /* =========================================================
+     CUSTOM STAGE — 테마 발판 · 가시 블록 · 배경 · 썸네일
+     ========================================================= */
+  const CUSTOM_STARS = {}, CUSTOM_SKYLINES = {};
+  const CUSTOM_FALLBACK_DESIGN = { id: 'namsan_brick', pattern: 'brick', colors: { top: '#ffe9d2', body: '#b8553a', dark: '#6e2c1c', accent: '#ffd6a8', hi: '#fff4e6' } };
+  const CUSTOM_FALLBACK_BG = { id: 'seoul_sunset', sky: ['#221a5c', '#4a2478', '#8a3474', '#d05a6a', '#ff9a5a', '#ffd28a'], starSeed: 11, starCount: 30, starMax: 120, cloud: ['#c86a7a', '#8a3a68'], skyline: null };
+
+  function customDesignOf(id) {
+    const D = TOWER.Data;
+    if (D && D.customDesignMeta) return D.customDesignMeta(id);
+    return CUSTOM_FALLBACK_DESIGN;
+  }
+  function customBgOf(id) {
+    const D = TOWER.Data;
+    if (D && D.customBgMeta) return D.customBgMeta(id);
+    return CUSTOM_FALLBACK_BG;
+  }
+  function customStarsFor(bg) {
+    const key = 's' + bg.starSeed;
+    if (!CUSTOM_STARS[key]) CUSTOM_STARS[key] = makeStars(bg.starSeed, bg.starCount || 40, 0, bg.starMax || 180);
+    return CUSTOM_STARS[key];
+  }
+  function customSkylineFor(cfg) {
+    const key = 'k' + cfg.seed;
+    if (!CUSTOM_SKYLINES[key]) CUSTOM_SKYLINES[key] = buildSkyline(cfg.seed, cfg.n, { minH: cfg.minH, maxH: cfg.maxH });
+    return CUSTOM_SKYLINES[key];
+  }
+
+  function drawCustomPlatform(ctx, bx, by, w, t, p) {
+    const meta = customDesignOf(p.design);
+    const c = meta.colors;
+    const pat = meta.pattern;
+    /* 공통 3단 레이어: 밟는 윗면(top) · 몸체(body) · 아래 그늘(dark) */
+    if (pat === 'glass') {
+      ctx.fillStyle = 'rgba(58, 120, 200, 0.92)';
+      ctx.fillRect(bx, by + 3, w, 7);
+    } else {
+      rect(ctx, bx, by + 3, w, 6, c.body);
+    }
+    rect(ctx, bx, by, w, 3, c.top);
+    rect(ctx, bx, by + 9, w, 2, c.dark);
+    if (pat === 'brick') {
+      for (let i = 8; i < w - 4; i += 14) rect(ctx, bx + i, by + 3, 1, 6, c.dark);
+      rect(ctx, bx + 2, by + 5, Math.max(2, w - 4), 1, c.accent);
+      for (let i = 4; i < w - 6; i += 14) rect(ctx, bx + i, by + 7, 6, 1, c.dark);
+    } else if (pat === 'truss') {
+      for (let i = 2; i < w - 6; i += 10) {
+        rect(ctx, bx + i, by + 4, 2, 1, c.dark);
+        rect(ctx, bx + i + 3, by + 5, 2, 1, c.dark);
+        rect(ctx, bx + i + 6, by + 6, 2, 1, c.dark);
+        rect(ctx, bx + i + 6, by + 4, 2, 1, c.dark);
+        rect(ctx, bx + i + 3, by + 5, 2, 1, c.dark);
+        rect(ctx, bx + i, by + 6, 2, 1, c.dark);
+      }
+      for (let i = 3; i < w - 2; i += 8) rect(ctx, bx + i, by + 1, 1, 1, c.hi);
+    } else if (pat === 'stripe') {
+      for (let i = 6; i < w - 4; i += 16) {
+        rect(ctx, bx + i, by + 3, 5, 6, c.accent);
+        rect(ctx, bx + i + 2, by + 5, 1, 2, c.body);
+      }
+      rect(ctx, bx + 3, by + 1, 4, 1, c.hi);
+    } else if (pat === 'jade') {
+      for (let i = 6; i < w - 4; i += 15) {
+        rect(ctx, bx + i, by + 1, 2, 9, c.accent);
+        rect(ctx, bx + i, by, 2, 1, c.top);
+      }
+      rect(ctx, bx + 2, by + 4, 3, 1, c.hi);
+      rect(ctx, bx + w - 7, by + 5, 4, 1, c.dark);
+    } else if (pat === 'glass') {
+      rect(ctx, bx + 4, by + 4, Math.min(8, Math.max(2, w - 8)), 1, c.hi);
+      rect(ctx, bx + Math.max(6, w - 16), by + 6, 5, 1, c.accent);
+      for (let i = 14; i < w - 6; i += 22) rect(ctx, bx + i, by + 3, 1, 6, c.dark);
+      rect(ctx, bx + 2, by + 1, 4, 1, c.hi);
+    } else if (pat === 'gold') {
+      rect(ctx, bx + 2, by + 5, Math.max(2, w - 4), 1, c.hi);
+      for (let i = 9; i < w - 5; i += 16) {
+        rect(ctx, bx + i, by + 3, 4, 4, c.dark);
+        rect(ctx, bx + i + 1, by + 3, 2, 4, c.accent);
+      }
+    } else if (pat === 'spiral') {
+      for (let i = 0; i < w - 2; i += 6) {
+        const off = (i % 12 === 0) ? 0 : 2;
+        rect(ctx, bx + i, by + 3 + off, 3, 3, c.accent);
+        rect(ctx, bx + i + 3, by + 3 + (2 - off), 3, 3, c.dark);
+      }
+      rect(ctx, bx + 2, by + 1, 5, 1, c.hi);
+    } else { /* silver */
+      for (let i = 4; i < w - 3; i += 9) rect(ctx, bx + i, by + 3, 1, 7, c.hi);
+      rect(ctx, bx + 2, by + 5, Math.max(2, w - 4), 1, c.accent);
+      rect(ctx, bx + w - 6, by + 3, 3, 3, c.accent);
+    }
+    if (p.move) {
+      const restX = p.baseX !== undefined ? p.baseX : p.x;
+      const restY = p.baseY !== undefined ? p.baseY : p.y;
+      const vertical = Math.abs(p.move.toX - restX) < 0.01 && Math.abs(p.move.toY - restY) > 0.01;
+      const cx = bx + Math.floor(w / 2);
+      if (vertical) {
+        rect(ctx, cx - 1, by - 10, 2, 10, c.dark);
+        rect(ctx, cx - 5, by - 12, 10, 2, c.accent);
+        const up = Math.floor((t || 0) * 3 + (p.id || 0)) % 2 === 0;
+        rect(ctx, cx - 3, by + 4 + (up ? 2 : 0), 2, 1, c.hi);
+        rect(ctx, cx - 2, by + 3 + (up ? 2 : 0), 1, 3 - (up ? 2 : 0), c.hi);
+        rect(ctx, cx + 1, by + 4 + (up ? 0 : 2), 2, 1, c.hi);
+        rect(ctx, cx + 2, by + 3 + (up ? 0 : 2), 1, 3 - (up ? 0 : 2), c.hi);
+      } else {
+        rect(ctx, cx - 1, by - 6, 2, 6, c.dark);
+        rect(ctx, cx - 5, by - 8, 10, 2, c.accent);
+        const dir = Math.floor((t || 0) * 2 + (p.id || 0)) % 2 === 0 ? 1 : -1;
+        rect(ctx, cx - 4, by + 5, 8, 1, c.hi);
+        rect(ctx, cx - 4 + (dir > 0 ? 0 : 7), by + 4, 1, 3, c.hi);
+      }
+    }
+  }
+
+  /* 가시 블록: 밟을 수 없는 위험 블록 (game.js 가 충돌 시 하트 1개 차감) */
+  function drawSpike(ctx, x, sy, w, t, id) {
+    const bx = Math.round(x), by = Math.round(sy);
+    rect(ctx, bx, by + 8, w, 3, '#5a6488');
+    rect(ctx, bx, by + 8, w, 1, '#9aa4c0');
+    for (let i = 0; i + 8 <= w + 1; i += 8) {
+      rect(ctx, bx + i + 1, by + 6, 6, 2, '#c8d4f0');
+      rect(ctx, bx + i + 2, by + 4, 4, 2, '#e8f0ff');
+      rect(ctx, bx + i + 3, by + 2, 2, 2, '#f8fbff');
+      rect(ctx, bx + i + 3, by, 2, 1, '#ff5a4a');
+    }
+    const glow = (Math.sin((t || 0) * 5 + (id || 0)) + 1) / 2;
+    if (glow > 0.72) px(ctx, bx + Math.floor(w / 2), by - 2, '#ffb0a0');
+  }
+
+  function backdropCustomStage(ctx, stage, cam, t, dim) {
+    const bg = customBgOf(stage && stage.customBg);
+    bandedSky(ctx, bg.sky, dim * 0.9);
+    if (bg.starCount) drawStars(ctx, customStarsFor(bg), t, bg.starMax);
+    if (bg.sun) {
+      ctx.globalAlpha = 0.22;
+      disc(ctx, bg.sun.x, bg.sun.y, bg.sun.r + 12, bg.sun.glow || bg.sun.col);
+      ctx.globalAlpha = 0.4;
+      disc(ctx, bg.sun.x, bg.sun.y, bg.sun.r + 6, bg.sun.glow || bg.sun.col);
+      ctx.globalAlpha = 1;
+      disc(ctx, bg.sun.x, bg.sun.y, bg.sun.r, bg.sun.col);
+      disc(ctx, bg.sun.x - 3, bg.sun.y - 3, Math.max(3, bg.sun.r - 5), '#fff6dc');
+    }
+    if (bg.moon) drawMoon(ctx, bg.moon.x, bg.moon.y, bg.moon.r, bg.moon.col, bg.moon.shade || '#101a48', false);
+    if (bg.skyline) {
+      drawSkyline(ctx, customSkylineFor(bg.skyline), cam, {
+        p: 0.3, col: bg.skyline.col, roofCol: bg.skyline.roof, litChance: bg.skyline.lit,
+        winWarm: bg.skyline.warm, winCool: bg.skyline.cool, neon: !!bg.skyline.neon, t: t
+      });
+    }
+    const clouds = bg.cloud || ['#2a3a70', '#1a2650'];
+    const nClouds = bg.cloudDense ? 7 : 5;
+    for (let i = 0; i < nClouds; i++) {
+      const sp = 4 + (i % 3) * 2;
+      const alt = 40 + i * 37;
+      const y = (((alt + cam * 0.45) % (VH + 70)) + (VH + 70)) % (VH + 70) - 40;
+      const x = (((i * 113 + t * sp) % (VW + 170)) + (VW + 170)) % (VW + 170) - 85;
+      drawCloud(ctx, x, VH - y, 2 + (i % 3), clouds[0], clouds[1]);
+    }
+  }
+
+  /* 보관소 · 슬롯 카드용 미니 썸네일 (160x100 캔버스) */
+  function drawCustomThumb(canvas, rawStage, t) {
+    const c = canvas.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const W = canvas.width, H = canvas.height;
+    const raw = rawStage || {};
+    const bg = customBgOf(raw.bg);
+    const design = customDesignOf(raw.design);
+    const sky = bg.sky || CUSTOM_FALLBACK_BG.sky;
+    for (let i = 0; i < sky.length; i++) rect(c, 0, Math.round(i * H / sky.length), W, Math.ceil(H / sky.length) + 1, sky[i]);
+    if (bg.starCount) {
+      const list = customStarsFor(bg);
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const b = 0.5 + 0.5 * Math.sin((t || 0) * s.sp + s.ph);
+        if (b > 0.4) rect(c, Math.floor(s.x / VW * W), Math.floor((s.y / (bg.starMax || 180)) * H * 0.7), 1, 1, s.col);
+      }
+    }
+    if (bg.sun) disc(c, Math.round(bg.sun.x / VW * W), Math.round(bg.sun.y / VH * H), Math.max(3, Math.round(bg.sun.r * 0.5)), bg.sun.col);
+    if (bg.moon) disc(c, Math.round(bg.moon.x / VW * W), Math.round(bg.moon.y / VH * H), Math.max(3, Math.round(bg.moon.r * 0.5)), bg.moon.col);
+    const D = TOWER.Data;
+    const cfg = (D && D.CUSTOM_STAGE_CONFIG) || { grid: 20, cols: 24, maxRows: 50 };
+    const blocks = Array.isArray(raw.blocks) ? raw.blocks : [];
+    let maxRow = 4;
+    blocks.forEach(function (b) { if (b && b.y + 1 > maxRow) maxRow = b.y + 1; });
+    const groundY = H - 12;
+    const worldH = Math.max(6, maxRow + 1) * cfg.grid;
+    const sc = Math.min(W / (cfg.cols * cfg.grid), (H - 14) / worldH);
+    const offX = Math.round((W - cfg.cols * cfg.grid * sc) / 2);
+    const col = design.colors;
+    blocks.forEach(function (b) {
+      if (!b || typeof b !== 'object') return;
+      const bw = Math.max(1, (b.w || 2)) * cfg.grid * sc;
+      const bx = offX + b.x * cfg.grid * sc;
+      const byy = groundY - b.y * cfg.grid * sc;
+      if (b.type === 'spike') { rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 3, '#ff5a4a'); return; }
+      if (b.type === 'goal') { rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 3, '#ffd23e'); rect(c, Math.round(bx + bw / 2), Math.round(byy - 6), 1, 6, '#ffe9a6'); return; }
+      if (b.type === 'checkpoint') { rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 3, '#28c878'); return; }
+      if (b.type === 'spring') { rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 3, '#ffe14a'); return; }
+      if (b.type === 'crumble') { rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 3, '#d8a878'); return; }
+      rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 3, col.body);
+      rect(c, Math.round(bx), Math.round(byy), Math.max(2, Math.round(bw)), 1, col.top);
+      if (b.type === 'moving' || b.type === 'elevator') rect(c, Math.round(bx + bw / 2), Math.round(byy - 3), 1, 3, col.accent);
+    });
+    rect(c, 0, groundY, W, H - groundY, col.dark);
+    rect(c, 0, groundY, W, 2, col.top);
+    rect(c, Math.round(offX + cfg.startX / cfg.cols * W), groundY - 4, 2, 4, '#ffd23e');
+  }
+
   function drawPlatform(ctx, p, sxp, syp, t) {
     const x = Math.round(sxp), y = Math.round(syp), w = Math.round(p.w);
     let ox = 0, oy = 0;
@@ -714,6 +923,11 @@
     }
     const bx = x + ox, by = y + oy;
     const kind = p.kind;
+
+    if (kind === 'custom') {
+      drawCustomPlatform(ctx, bx, by, w, t, p);
+      return;
+    }
 
     if (kind === 'wood') {
       rect(ctx, bx, by, w, 3, '#e6b46e');
@@ -2906,6 +3120,7 @@
     else if (stage.id === 'shanghai') backdropShanghai(ctx, camBottom, t, dim);
     else if (stage.id === 'merdeka') backdropMerdeka(ctx, camBottom, t, dim);
     else if (stage.id === 'burj') backdropBurj(ctx, camBottom, t, dim);
+    else if (stage.custom) backdropCustomStage(ctx, stage, camBottom, t, dim);
     else bandedSky(ctx, ['#0b1030', '#14205a', '#1e3480', '#2a4aa0'], dim);
   }
 
@@ -3266,6 +3481,7 @@
     drawPolice: drawPolice,
     drawPlatform: drawPlatform, drawCheckpoint: drawCheckpoint, drawGoal: drawGoal,
     drawCoin: drawCoin, drawBolt: drawBolt, drawBackdrop: drawBackdrop,
+    drawSpike: drawSpike, drawCustomThumb: drawCustomThumb,
     drawTitleScene: drawTitleScene, drawMiniTower: drawMiniTower, drawStageThumb: drawStageThumb
   };
 })();

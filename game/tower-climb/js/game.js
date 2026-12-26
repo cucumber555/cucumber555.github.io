@@ -39,6 +39,7 @@
     skin: 'classic', skinLevel: 1, ability: null,
     paint: null, items: { hat: null, back: null },
     modes: [], modeKey: 'normal', hard: false, thief: false, playSkin: 'classic', police: [],
+    isCustom: false, customMeta: null, hazards: [],
     failCause: null
   };
   G.ability = DATA.resolveAbility('classic', 1);
@@ -49,10 +50,15 @@
   /* =========================================================
      stage build
      ========================================================= */
-  function buildStage(idx) {
-    const stage = DATA.STAGES[idx];
+  function buildStage(idx, customStage) {
+    const stage = customStage || DATA.STAGES[idx];
     G.stage = stage;
-    G.stageIdx = idx;
+    G.stageIdx = customStage ? -1 : idx;
+    G.isCustom = !!customStage;
+    G.customMeta = customStage ? (customStage.customMeta || null) : null;
+    G.hazards = (stage.hazards || []).map(function (h, i) {
+      return { id: i, x: h.x, y: h.y, w: h.w, h: h.h || 11 };
+    });
     G.t = 0; G.clearT = 0; G.clearTime = 0; G.clearReported = false;
     G.cleared = false; G.over = false; G.paused = false; G.failCause = null;
     /* ---- active game modes (hard · thief) ---- */
@@ -87,7 +93,7 @@
       plats.push({
         id: i + 1, kind: p.kind, baseX: p.x, baseY: p.y, x: p.x, y: p.y, yPrev: p.y, w: p.w, dx: 0, dy: 0,
         spring: !!p.spring, crumble: !!p.crumble, slippery: !!p.slippery, summit: !!p.summit,
-        cp: p.cp || null, move: p.move || null,
+        cp: p.cp || null, move: p.move || null, design: p.design || null,
         dead: false, state: 'idle', timer: 0, shakeT: 0, bounceAnim: 0
       });
     });
@@ -306,6 +312,7 @@
       coins: got, totalCoins: total, hearts: G.hearts, maxHearts: G.maxHearts, stars: stars,
       parTime: st.parTime, star3Time: st.star3Time,
       falls: G.stats.falls, hits: G.stats.hits, heightM: st.heightM,
+      custom: !!G.isCustom, customMeta: G.customMeta, author: st.author || '',
       modes: G.modes.slice(), modeKey: G.modeKey, hard: G.hard, thief: G.thief, playSkin: G.playSkin,
       maxAltM: Math.round(Math.min(st.heightPx, G.player.maxY) / st.heightPx * st.heightM)
     };
@@ -484,6 +491,18 @@
       }
     }
 
+    /* ---- custom stage hazard blocks (가시 블록) ---- */
+    if (G.hazards.length && G.invuln <= 0 && !G.cleared && !G.over) {
+      for (let i = 0; i < G.hazards.length; i++) {
+        const hz = G.hazards[i];
+        if (PHYS.rectsOverlap(p.x - C.W / 2, p.y, C.W, C.H, hz.x, hz.y, hz.w, hz.h)) {
+          loseHeart('spike');
+          if (G.over) return;
+          break;
+        }
+      }
+    }
+
     /* ---- coins ---- */
     for (let i = 0; i < G.coins.length; i++) {
       const c = G.coins[i];
@@ -626,6 +645,10 @@
         merdeka: ['#5fd8c8', '#123a4a', '#0a2230'],
         burj: ['#b8c8e8', '#1c2c54', '#101a36']
       }[stage.id] || ['#6a6a8a', '#2a2a44', '#1a1a2c'];
+      if (stage.custom && DATA.customDesignMeta) {
+        const dm = DATA.customDesignMeta(stage.customDesign);
+        if (dm && dm.colors) { cols[0] = dm.colors.top; cols[1] = dm.colors.dark; cols[2] = dm.colors.dark; }
+      }
       TArt.rect(ctx, 0, gsy, VW, VH - gsy + 4, cols[1]);
       TArt.rect(ctx, 0, gsy, VW, 4, cols[0]);
       TArt.rect(ctx, 0, gsy + 4, VW, 2, cols[2]);
@@ -639,6 +662,14 @@
       const sy = SY(pl.y);
       if (sy < -26 || sy > VH + 26) continue;
       TArt.drawPlatform(ctx, pl, pl.x, sy, G.t);
+    }
+
+    /* custom stage hazard blocks (가시) */
+    for (let i = 0; i < G.hazards.length; i++) {
+      const hz = G.hazards[i];
+      const hy = SY(hz.y);
+      if (hy < -24 || hy > VH + 24) continue;
+      TArt.drawSpike(ctx, hz.x, hy, hz.w, G.t, i);
     }
 
     /* checkpoints */
@@ -754,6 +785,7 @@
       police: G.police.map(function (c) { return { x: +c.x.toFixed(1), y: c.y, x1: c.x1, x2: c.x2, dir: c.dir, alert: !!c.alert, platId: c.platId }; }),
       ability: G.ability ? { id: G.ability.id, name: G.ability.name, level: G.ability.level, speedMul: +G.ability.speedMul.toFixed(3), jumpMul: +G.ability.jumpMul.toFixed(3), windResist: +G.ability.windResist.toFixed(3), invulnMul: +G.ability.invulnMul.toFixed(3), iceGrip: +G.ability.iceGrip.toFixed(3), bonusHearts: G.ability.bonusHearts, coinBonus: G.ability.coinBonus } : null,
       stageIdx: G.stageIdx, stageId: st.id, stageNo: st.no, stageName: st.name, stageCity: st.city,
+      custom: !!G.isCustom, customMeta: G.customMeta, hazards: G.hazards.length,
       heightM: st.heightM, heightPx: st.heightPx,
       hardFallLimitPx: HARD_FALL_LETHAL_PX, failCause: G.failCause || null,
       altitudePx: Math.round(p.y), altitudeM: Math.min(st.heightM, Math.max(0, Math.round((p.y / st.heightPx) * st.heightM))),
@@ -830,6 +862,16 @@
     return true;
   }
 
+  /* 나만의 스테이지 · 공유 스테이지 — buildCustomStageData() 결과 객체로 시작 */
+  function startCustomStage(stageData) {
+    if (!stageData || !Array.isArray(stageData.platforms)) return false;
+    G.active = true;
+    buildStage(-1, stageData);
+    acc = 0; lastTs = 0;
+    if (hooks.onStageStart) hooks.onStageStart(stageData, snapshot());
+    return true;
+  }
+
   function stop() { G.active = false; }
   function setPaused(b) {
     if (G.active && !G.over && !G.cleared) {
@@ -858,6 +900,7 @@
   const debug = {
     state: snapshot,
     raw: function () { return G; },
+    hazards: function () { return G.hazards.map(function (h) { return { x: h.x, y: h.y, w: h.w, h: h.h }; }); },
     platforms: function () {
       return G.platforms.map(function (p) {
         return { id: p.id, kind: p.kind, x: +p.x.toFixed(1), y: +p.y.toFixed(1), w: p.w, cp: p.cp, spring: p.spring, crumble: p.crumble, slippery: p.slippery, move: !!p.move, dead: p.dead, state: p.state };
@@ -931,7 +974,7 @@
   }
 
   TOWER.Game = {
-    init: init, startStage: startStage, stop: stop, setPaused: setPaused,
+    init: init, startStage: startStage, startCustomStage: startCustomStage, stop: stop, setPaused: setPaused,
     isActive: function () { return G.active; }, isPaused: function () { return G.paused; },
     isOver: function () { return G.over; }, isCleared: function () { return G.cleared; },
     keyDown: keyDown, keyUp: keyUp, releaseAll: releaseAll,

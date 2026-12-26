@@ -137,6 +137,7 @@
 | `W` / `↑` / `Space` / `Z` | 점프 — 공중에서 한 번 더 누르면 **2단 점프** |
 | `Shift` / `X` | **대시** (짧게 가속, 공중에서 1회 — 대시 중 0.13초간 중력 정지로 잠깐 떠 있음) |
 | `Esc` / `P` | 일시정지 / 계속하기 |
+| `R` | **즉시 다시 시작** — 현재 스테이지를 처음부터 바로 다시 시작합니다(공식 타워 1~12 · 나만의/공유 스테이지 모두, `Shift+R` 도 동일). 일시정지·상점/계정 모달·결과 창·입력칸에 포커스가 있을 때는 동작하지 않습니다. 기존 일시정지 화면의 **다시 시작** 버튼도 그대로 있습니다. |
 | `S` | **상점** 탭으로 상점·인벤토리 모달 열기 (다시 `S` 또는 `Esc` 로 닫기, `E`/`G` 로 다른 탭 전환) |
 | `E` | **인벤토리** 탭으로 바로 열기 (다시 `E` 또는 `Esc` 로 닫기) |
 | `G` | **🎮 게임모드** 탭으로 바로 열기 / 토글 (다시 `G` 또는 `Esc` 로 닫기) |
@@ -284,9 +285,9 @@ tower-climb-8bit-web/
 │   ├── art.js            팔레트 · 등반가 12×16 픽셀 프레임(9상태+폴백) · 스킨 19종(기본+코인 10+프리미엄 6+보상 도둑·별 머리) 팔레트/액세서리 · 물감 팔레트 덮어쓰기(resolvePalette) · 장착 아이템 9종 오버레이(drawItemOverlay/drawItemPreview) · 순찰 경찰 스프라이트 · 합성 오라 · 스킨 미리보기 · 발판/깃발/코인/볼트 · 12개 타워 배경 · 타이틀/썸네일
 │   ├── audio.js          Web Audio 8비트 효과음 22종 신디사이저 · 음소거
 │   ├── physics.js        플레이어 물리(중력/점프/2단/대시/스프링/바람/발판 충돌 + 스킨·합성 보정 mods) — 브라우저·Node 공용 (mods 미지정 시 기존과 동일)
-│   ├── data.js           12개 타워 데이터 · 이동 발판 수학 · GAME_MODES(하드·도둑, rewardSkin 포함) · buildPolice 순찰 배치 · COIN_RULES · SKINS(19종) · FUSION · resolveAbility · PAINTS(10색)/PAINT_PARTS · ITEMS(9종)/ITEM_SLOTS · ADDONS(스피드 랭킹) · DONATION_CONFIG · PREMIUM_CONFIG · ACCOUNT_CONFIG
-│   ├── game.js           게임 엔진(1/60초 고정 스텝) · 카메라 · 이동식 발판 · 부서지는 철골/메가 빔 · 볼트 · 게임모드 규칙(목숨 1·체크포인트 잠금·도둑 스킨 강제·순찰 경찰) · 파티클 · 장착 스킨·능력·합성 오라 렌더 · 디버그 훅
-│   └── ui.js             화면 전환 · 타워 선택(모드 배지·모드별 진행도·🏆 랭킹 아이콘) · HUD · localStorage 저장(지갑·스킨·사본·레벨·activeModes/modeProgress/modeRewards·물감/아이템/부가기능/localRankings) · 상점(스킨·물감·장착 아이템·부가 기능 서브탭)/인벤토리/🎮 게임모드 모달 · 합성 · 프리미엄 해금 코드 · 스피드 랭킹 모달(GET/POST /leaderboard) · 후원하기 · 키보드/터치 입력 · 일시정지/결과/엔딩
+│   ├── data.js           12개 타워 데이터 · 이동 발판 수학 · GAME_MODES(하드·도둑, rewardSkin 포함) · buildPolice 순찰 배치 · COIN_RULES · SKINS(19종) · FUSION · resolveAbility · PAINTS(10색)/PAINT_PARTS · ITEMS(9종)/ITEM_SLOTS · ADDONS(스피드 랭킹 · 나만의 스테이지 만들기) · CUSTOM_STAGE_CONFIG(그리드·블록 8종·타워 디자인 8종·배경 6종) · normalizeCustomBlock · buildCustomStageData · DONATION_CONFIG · PREMIUM_CONFIG · ACCOUNT_CONFIG
+│   ├── game.js           게임 엔진(1/60초 고정 스텝) · 카메라 · 이동식 발판 · 부서지는 철골/메가 빔 · 볼트 · 가시(hazard) 블록 · 게임모드 규칙(목숨 1·체크포인트 잠금·도둑 스킨 강제·순찰 경찰) · 커스텀/공유 스테이지 시작(startCustomStage) · 파티클 · 장착 스킨·능력·합성 오라 렌더 · 디버그 훅
+│   └── ui.js             화면 전환 · 타워 선택(모드 배지·모드별 진행도·🏆 랭킹 아이콘·보관소 카드) · HUD · localStorage 저장(지갑·스킨·사본·레벨·activeModes/modeProgress/modeRewards·물감/아이템/부가기능/addonToggle/localRankings) · 상점(스킨·물감·장착 아이템·부가 기능 서브탭 + 계정 연동 배지·ON/OFF 토글)/인벤토리/🎮 게임모드 모달 · 합성 · 프리미엄 해금 코드 · 스피드 랭킹 모달(GET/POST /leaderboard) · 나만의 스테이지 보관소(GET/PUT/DELETE /stages) · 스테이지 에디터(8종 블록·디자인/배경·공유) · 공유 링크 진입(#/아이디/슬롯) · R 키 즉시 재시작 · 후원하기 · 키보드/터치 입력 · 일시정지/결과/엔딩
 ├── verify/
 │   ├── reachability.js   도달 가능성 전수 검증 스크립트 (Node)
 │   ├── report.json       도달성 검증 리포트 (BFS 경로 포함)
@@ -335,7 +336,7 @@ tower-climb-cloudflare-worker/
 - **색감 · 스프라이트 · 배경** — `js/art.js` 의 `PAL`(기본 등반가 팔레트), `SKIN_PAL`(스킨 13종 팔레트 — `thief`·`star` 포함), `drawSkinOverlay`(스킨 액세서리: 깃털 투구·후드 털·머리띠·버블 헬멧·네온 모히칸·뾰족 모자·해적 모자·왕관·후광과 날개·드래곤 뿔과 불꽃 꼬리·도둑 비니/복면/줄무늬/보따리·별 머리 황금 5각 별(귀여운 얼굴·반짝이·혜성 꼬리)), `drawPolice`(도둑모드 순찰 경찰 스프라이트 — 모자·제복·손전등·! 경고), `drawFusionAura`(합성 레벨별 반짝이 오라), `FRAMES`(12×16 문자열 픽셀 맵), `backdropNamsan/Eiffel/Tokyo/Taipei/Guangzhou/OneWtc/Lotte/Pingan/Makkah/Shanghai/Merdeka/Burj`, `drawMiniTower`(타이틀·카드 썸네일), `drawClimberPreview`(상점·인벤토리 미리보기).
 - **상점 · 코인 · 스킨** — `js/data.js` 의 `COIN_RULES`(코인 1개당 지급량·첫 정복/재클리어 보너스), `SKINS`(이름·설명·코인 가격 `price`·사본 가격 `dupPrice`·프리미엄 `premium: true`·보상 전용 `reward: true`·`rewardMode`·`giftName`·능력치 `ability`), `FUSION`(최대 레벨 5, 레벨당 상승치·상한), `resolveAbility(skinId, level)`. 스킨을 새로 추가하려면 `SKINS`에 항목을 넣고 `art.js`의 `SKIN_PAL` + `drawSkinOverlay`에 색과 액세서리를 추가하면 됩니다.
 - **프리미엄 스킨(₩500) · 해금 코드** — `js/data.js` 의 `PREMIUM_CONFIG`:
-  - `redeemApiUrl: 'https://dawn-salad-2752.cucu365.workers.dev'` (기본값 = 오이언님의 실제 운영 Worker): **1회용 코드 검증 · 계정 연동 · 스피드 랭킹(`/leaderboard`)을 모두 담당하는 Cloudflare Worker 주소**입니다. 예: `redeemApiUrl: 'https://tower-climb-redeem.내닉네임.workers.dev'` (끝의 `/` 는 자동 정리). `ACCOUNT_CONFIG.apiUrl` 과 **둘 중 값이 있는 쪽**을 사용하므로(둘 다 같은 Worker 주소를 써도 됨) 한 곳에만 넣어도 1회용 코드 검증과 계정 연동이 모두 서버를 탑니다. 주소를 넣으면 게임이 `<주소>/redeem` 으로 `POST { code, skinId }` 하여 서버 검증(1회용)을 받습니다. 둘 다 비어 있으면 아래 `codeHashes` / `skinCodeHashes` 에 해시를 직접 넣었을 때만 로컬 검증하고, 비어 있으면 설정 안내를 보여 줍니다(기본 해금 코드 없음). 서버 코드·설정법·코드 발급기(`admin.html`)는 별도 폴더 `tower-climb-cloudflare-worker/` 의 `README_서버_설정법.md` 를 참고하세요.
+  - `redeemApiUrl: 'https://tower-api.netso.win'` (기본값 = 오이언님의 실제 운영 서버 — 리눅스 노트북에서 돌아가는 자체 호스팅 `tower-climb-selfhosted-server/server.py` + Caddy): **1회용 코드 검증 · 계정 연동 · 스피드 랭킹(`/leaderboard`) · 나만의 스테이지(`/stages`)를 모두 담당하는 서버 주소**입니다. `ACCOUNT_CONFIG.apiUrl` 도 같은 기본값 `https://tower-api.netso.win` 입니다. 예: `redeemApiUrl: 'https://tower-climb-redeem.내닉네임.workers.dev'` (끝의 `/` 는 자동 정리). `ACCOUNT_CONFIG.apiUrl` 과 **둘 중 값이 있는 쪽**을 사용하므로(둘 다 같은 Worker 주소를 써도 됨) 한 곳에만 넣어도 1회용 코드 검증과 계정 연동이 모두 서버를 탑니다. 주소를 넣으면 게임이 `<주소>/redeem` 으로 `POST { code, skinId }` 하여 서버 검증(1회용)을 받습니다. 둘 다 비어 있으면 아래 `codeHashes` / `skinCodeHashes` 에 해시를 직접 넣었을 때만 로컬 검증하고, 비어 있으면 설정 안내를 보여 줍니다(기본 해금 코드 없음). 서버 코드·설정법·코드 발급기(`admin.html`)는 별도 폴더 `tower-climb-cloudflare-worker/` 의 `README_서버_설정법.md` 를 참고하세요.
   - `paymentUrl`: 유료 스킨 결제/송금 링크(비워 두면 `DONATION_CONFIG.url` 사용, 금액 500은 `?amount=500` 또는 `{amount}` 로 전달).
   - `codeHashes: []`: (로컬 검증을 직접 쓸 때만) 모든 프리미엄 스킨에 통용되는 **공용 해금 코드의 SHA-256 해시**(소문자 64자리 hex) 목록입니다. **기본값은 빈 배열**이며 예전 테스트 코드 `TOWER500` 은 제거됐습니다. 평문 코드는 어디에도 저장되지 않습니다.
   - `skinCodeHashes: { royal: [], celestial: [], dragon: [] }`: 스킨별 전용 코드를 따로 쓰고 싶을 때 그 스킨 id 배열에 **해시**를 추가합니다. 보유 후 같은 코드를 한 번 더 입력하거나 **사본 구매 ★500**을 누르면 사본이 1개 추가되어 합성에 쓸 수 있습니다.
@@ -430,12 +431,54 @@ var PREMIUM_CONFIG = {
 
 ---
 
+## 🛠️ 나만의 스테이지 만들기 (부가 기능)
+
+- **상점 → 🧩 부가 기능 → 🛠️ 나만의 스테이지 만들기**: **★ 200 코인**으로 영구 설치하는 부가 기능입니다. **계정 연동을 해야만 이용할 수 있어요** — 연동 전에는 카드에 `🔗 계정 연동 필요` 배지가 표시되고, 구매/토글을 누르면 계정 설정 모달로 안내되며 **코인은 절대 차감되지 않습니다**.
+- 설치 후에는 **ON/OFF 토글**(`save.addonToggle.custom_stage`)로 켜고 끌 수 있습니다. **ON + 계정 연동** 상태일 때만 타워 선택 화면의 **12번 부르즈 할리파 바로 다음**에 **「나만의 스테이지 보관소」** 카드가 나타납니다. OFF 이면 숨겨집니다(설치와 저장한 스테이지는 유지).
+- **보관소**: 내 스테이지를 **최대 3개(슬롯 1~3)**까지 저장합니다(`0/3` ~ `3/3`). 빈 슬롯은 `+ 새 스테이지 만들기`로 기본 템플릿(7블록)을 만들어 서버에 바로 저장합니다. 스테이지가 있으면 **편집하기 · 플레이 · 공유 · 삭제(확인 단계 포함)** 버튼이 있습니다. 저장/삭제는 서버 성공 응답을 받은 경우에만 반영되며, 실패 시 가짜 성공을 표시하지 않습니다.
+- **스테이지 에디터**:
+  - **우측 상단 📤 공유 버튼** — 저장되지 않은 변경이 있으면 먼저 저장한 뒤 공유 링크를 클립보드에 복사합니다. 클립보드가 막힌 환경에서는 복사 가능한 입력창 모달로 폴백합니다.
+  - **스테이지 타워 이름**(최대 24자) · **타워 디자인 8종**(남산 벽돌 · 에펠 철골 · 도쿄 주황 · 타이베이 청옥 · 롯데 유리 · 메카 황금 · 상하이 나선 · 부르즈 은빛) · **배경 6종**(서울 노을 · 파리 밤하늘 · 사막 해질녘 · 성층권 별빛 · 구름 위 새벽 · 네온 야경).
+  - **블록 팔레트 8종 + 🧹 지우개**: 일반 발판(`solid`) · 이동 발판(`moving`, 좌우 왕복) · 수직 이동 발판(`elevator`, 상하 왕복) · 스프링(`spring`) · 부서지는 발판(`crumble`) · 가시(`spike`, 닿으면 하트 1개 감소) · 체크포인트 깃발(`checkpoint`) · 정상 깃발(`goal`, 스테이지당 1개) + 지우개(`erase`, 편집 전용). 가로 길이 1~4칸, 이동 거리 2~10칸 설정. 출발점은 지면 왼쪽(x=60) 고정입니다.
+  - 캔버스는 **20px 그리드(24열 × 50행 = 480 × 1000px)** 스냅으로 마우스 클릭·드래그, 모바일 터치로 설치/삭제합니다. 슬라이더·`▲ 위`/`▼ 아래` 버튼·마우스 휠로 보기 높이를 올려 위쪽 정상까지 자유롭게 쌓을 수 있습니다.
+  - 하단 `← 보관소로` · `▶ 테스트 플레이` · `💾 저장` (저장 전 이탈 시 한 번 더 확인).
+- **공유 링크 형식**: `https://<현재 페이지 경로>/#/<아이디>/<슬롯번호>` — 예: `https://cucumber555.github.io/game/tower-climb/#/ohieon5/1`. `?stage=<아이디>/<슬롯번호>` 쿼리 형식도 열립니다. 공유 링크는 **비로그인 사용자도 바로 열어 플레이**할 수 있고, 없는/삭제된 링크는 안내 후 메인 화면으로 돌아갑니다.
+- **공식 타워와 분리**: 커스텀/공유 스테이지는 공식 1~12번 타워의 해금·최고기록·별·코인 지갑·모드 진행도/보상·스피드 랭킹에 **전혀 반영되지 않습니다**(코인 파밍 불가). 결과 화면은 `나만의 스테이지 클리어!`(내 스테이지) / `공유 스테이지 클리어!`(공유 링크) 와 `다시 도전` · `에디터로` / `보관소로` / `타워 선택으로` 버튼을 보여 줍니다.
+- **블록 JSON 형식**(서버 저장 · 공유 응답):
+  ```json
+  { "title": "하늘 정원 타워", "design": "burj_silver", "bg": "neon_city", "heightM": 0,
+    "blocks": [ { "type": "solid", "x": 2, "y": 1, "w": 2 },
+                { "type": "moving", "x": 6, "y": 5, "w": 2, "span": 4 },
+                { "type": "elevator", "x": 10, "y": 7, "w": 2, "span": 3 },
+                { "type": "goal", "x": 18, "y": 11, "w": 2 } ] }
+  ```
+  `x` = 0~23 열(왼쪽), `y` = 1~50 행(지면 위로 20px 단위), `w` = 1~4칸, `span` = 이동 발판 왕복 거리(칸). 최대 블록 200개 · 64KB.
+- **서버 API** (`tower-climb-selfhosted-server/server.py` — `custom_stages` 테이블을 `CREATE TABLE IF NOT EXISTS`로 추가하며 기존 `accounts`·`sessions`·`codes`·`leaderboard` 테이블은 그대로 유지):
+
+| 메서드 | 경로 | 인증 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/stages` | Bearer 토큰 | 내 스테이지 1~3번 목록 `{ ok: true, username, maxSlots: 3, count, stages: [{ slot, title, design, bg, heightM, blocks, updatedAt }] }` |
+| PUT | `/stages/<slot>` (1~3) | Bearer 토큰 | `{ title, design, bg, blocks, heightM? }` 저장/덮어쓰기 → `200 { ok: true, slot, stage, updatedAt }` · 검증 실패 `400` |
+| DELETE | `/stages/<slot>` (1~3) | Bearer 토큰 | 슬롯 삭제 → `200 { ok: true, deleted: slot }` · 없으면 `404` |
+| GET | `/stages/public/<username>/<slot>` | 없음 | 공유 링크 열람용 `{ ok: true, stage: { username, displayName, slot, title, design, bg, heightM, blocks, updatedAt } }` (비밀번호 해시·토큰·saveData 등 개인정보 미포함) · 없으면 `404` |
+
+  CORS `Access-Control-Allow-Methods` 에 `DELETE` 포함, `/health` 의 `features` 에 `stages` 가 추가됩니다. 서버 설정·재시작 방법은 `tower-climb-selfhosted-server/README_리눅스_노트북_서버_설정법.md` 를 참고하세요.
+
+---
+
 ## 🧪 개발 노트 · 검증
 
 - **고정 타임스텝(1/60초)** 시뮬레이션 + `requestAnimationFrame` 렌더링 → 프레임률과 무관하게 동일한 물리.
 - **렌더링** — 내부 해상도 480×270. 세로 카메라가 등반가를 부드럽게 추적하며, 고도가 올라갈수록 하늘이 밤빛으로 짙어집니다. 타워 구조물은 월드 좌표(패럴랙스 1.0), 스카이라인·산·구름·구름바다·은하수는 레이어별 패럴랙스. 부르즈 할리파는 고도에 따라 밤하늘에서 성층권 별빛 하늘로 하늘 팔레트가 보간됩니다.
 - **사운드** — Web Audio 미지원/차단 환경에서는 자동 무음. 첫 키·터치 이후 오디오가 활성화됩니다(자동재생 정책).
-- **검증 결과**
+- **검증 결과 (2026-12-26 「나만의 스테이지 만들기」 + R 키 재시작 업데이트)**
+  - `node --check` — `js/*.js`(art·audio·data·game·physics·ui) · `verify/*.js` 전부 통과.
+  - `python3 tower-climb-selfhosted-server/test_server.py` — **441/441 PASS** (신규 스테이지 API 검증 97개 포함: 테이블 추가·기존 테이블 보존, 401 인증, 슬롯 1~3 검증, 제목/디자인/배경/blocks 검증, 200개 제한, 64KB 제한, 공개 조회 비개인정보 확인, 다른 유저 격리, 삭제 404, 재시작 후 영속성, CORS DELETE 포함).
+  - `node verify/reachability.js` **12/12 PASS**, `node verify/gamemodes.js` **29 checks PASS** (기존 그대로).
+  - **기존 Playwright E2E `tools/tower_e2e.py` 830/830 PASS** — 새 기본 서버 주소(`https://tower-api.netso.win`) 반영·부가 기능 2종 카드 대응, 콘솔/페이지 에러 0 · 외부 요청 0 · 운영 서버 요청 0.
+  - **신규 Playwright E2E `tools/tower_custom_e2e.py` 135/135 PASS** (로컬 `server.py` + 게임 사본으로 검증): 비로그인 구매 차단(계정 모달·코인 미차감) → 계정 생성 → ★200 구매 → ON/OFF 토글(보관소 카드 표시/숨김) → 부르즈 할리파 바로 다음 보관소 카드 → 3칸(0/3~3/3)·새 스테이지·삭제 확인 단계 → 에디터(디자인 8·배경 6·팔레트 9·이름 24자·캔버스 클릭/드래그·높이 스크롤·저장 실패 정직성·공유 버튼·클립보드 실패 폴백) → 테스트 플레이(이동 발판 `baseX` 회귀 가드 `cycle≈7.87s`·가시·부서지는 발판·R 재시작·골인 후 공식 진행도/코인 불변) → 공유 링크 `#/stage_eon/1` 을 **별도 비로그인 컨텍스트**에서 열어 실제 플레이·클리어·R 재시작·`?stage=` 형식·삭제 링크 404 안내 후 메인 복귀 → 공식 타워 R 재시작·Shift+R·일시정지/상점 모달/에디터 입력칸에서 비동작 → 모바일 390px 보관소/에디터 레이아웃·터치 설치 → 콘솔/페이지 에러 0 · 외부 요청 0 · 운영 서버 요청 0.
+  - 대표 스크린샷: `downloads/tower-custom-addon.png` (상점 부가 기능 — 나만의 스테이지 만들기 ★200 · 계정 연동 필요 배지), `downloads/tower-custom-vault.png` (보관소 3칸), `downloads/tower-custom-vault-card.png` (부르즈 할리파 다음 보관소 카드), `downloads/tower-custom-editor.png` (PC 에디터), `downloads/tower-custom-play.png` (직접 만든 스테이지 플레이), `downloads/tower-custom-mobile.png` (모바일 390px 에디터).
+  - 아래는 이전 업데이트(2026-12-22~23) 시점의 기록입니다.
   - `node --check` — `js/*.js`, `verify/reachability.js` 전부 통과. `tower-climb-cloudflare-worker/worker.js` 는 ES Module 이라 `node --input-type=module --check < worker.js` 로 검사 통과.
   - **`tools/worker_test.mjs` (Worker 단위 테스트, 모의 KV 주입) — 85/85 PASS** — `/health`, `/admin/generate`(인증 실패 401·잘못된 count/skinId 400·`TWR-XXXX-XXXX` 형식·O/0/I/1 제외·KV 저장 내용), `/redeem`(1회 성공 200 → 같은 코드 2회차 409 거절·KV `used/usedAt/usedForSkin` 기록, 다른 스킨 전용 코드 400 거절·미소진, 없는 코드 404, 대소문자·공백 정규화), `/admin/list`(사용 여부 반영), 모든 경로 `OPTIONS` CORS preflight(204)와 전 응답 CORS 헤더 전수 검사.
   - `node verify/reachability.js` — **12/12 타워 PASS**, 발판 458개(+지면 12개 = 470개)·체크포인트 41개·코인 452개·이동 발판 53개·정상 깃발 12개 전부 도달, 실패 0 (스킨 능력은 `mods` 미지정 시 기존 물리와 완전히 동일).

@@ -1390,8 +1390,219 @@
         '기기 내 상위 10개 기록 자동 저장 (오프라인에서도 즉시 동작)',
         '서버 연결 시 전체 유저 상위 20명 랭킹 + 내 기록 자동 등록'
       ],
-      localLimit: 10, serverLimit: 20 }
+      localLimit: 10, serverLimit: 20 },
+    { id: 'custom_stage', name: '나만의 스테이지 만들기', en: 'CUSTOM STAGE BUILDER', icon: '🛠️', price: 200,
+      requiresAccount: true, toggleable: true, maxSlots: 3,
+      desc: '내가 직접 블록을 놓아 나만의 스테이지를 만들고 공유 링크로 친구에게 보여 줄 수 있습니다. 계정 연동 후 설치할 수 있으며, 켜고 끄기(ON/OFF)로 보관소를 보이게 하거나 숨길 수 있어요.',
+      features: [
+        '계정 연동 필요 · 200 코인으로 영구 설치 후 ON/OFF 토글',
+        '켜면 12번 부르즈 할리파 바로 다음에 「나만의 스테이지 보관소」 카드 표시',
+        '보관소에 내 스테이지 최대 3개 저장 (계정 서버와 자동 연동)',
+        '8종 블록(일반 · 이동 · 수직 이동 · 스프링 · 부서지는 발판 · 가시 · 체크포인트 · 정상) + 에디터',
+        '타워 이름 · 타워 디자인 8종 · 배경 6종 설정, 우측 상단 공유 버튼으로 링크 복사'
+      ] }
   ];
+
+  /* =========================================================
+     CUSTOM STAGE (나만의 스테이지 만들기) — 그리드 · 테마 · 빌더
+     =========================================================
+     서버(tower-climb-selfhosted-server/server.py)의 CUSTOM_STAGE_* 상수와 같은 값입니다.
+     블록 좌표는 그리드 칸 단위: x = 0..cols-1 (왼쪽), y = 1..maxRows (지면 위로 쌓이는 높이),
+     w = 가로 칸 수(1..maxWidth), span = 이동 발판의 왕복 거리(칸). */
+  var CUSTOM_STAGE_CONFIG = {
+    grid: 20, cols: 24, maxRows: 50, maxBlocks: 200, maxTitle: 24,
+    maxWidth: 4, maxSpan: 12, defaultSpan: 4, defaultWidth: 2,
+    moverSpeed: 24, moverDwell: 0.6,
+    startX: 60,
+    blockTypes: [
+      { id: 'solid', name: '일반 발판', short: '일반', icon: '🧱', wide: true, desc: '밟고 올라가는 기본 발판' },
+      { id: 'moving', name: '이동 발판', short: '이동', icon: '↔', wide: true, desc: '좌우로 왕복하는 발판' },
+      { id: 'elevator', name: '수직 이동 발판', short: '승강기', icon: '↕', wide: true, desc: '위아래로 왕복하는 리프트' },
+      { id: 'spring', name: '스프링 발판', short: '스프링', icon: '🟨', wide: true, desc: '밟으면 높이 튀어 오르는 발판' },
+      { id: 'crumble', name: '부서지는 발판', short: '부서짐', icon: '🪵', wide: true, desc: '밟으면 잠시 뒤 부서졌다 다시 생겨요' },
+      { id: 'spike', name: '가시 블록', short: '가시', icon: '⚠', wide: true, desc: '닿으면 하트를 잃는 위험 블록' },
+      { id: 'checkpoint', name: '체크포인트 깃발', short: '체크포인트', icon: '🚩', wide: true, desc: '여기서부터 다시 시작 (하드모드에서는 잠김)' },
+      { id: 'goal', name: '정상 깃발', short: '정상', icon: '🏁', wide: true, desc: '스테이지 클리어 지점 (한 스테이지에 1개)' }
+    ],
+    designs: [
+      { id: 'namsan_brick', name: '남산 벽돌', en: 'NAMSAN BRICK', pattern: 'brick',
+        colors: { top: '#ffe9d2', body: '#b8553a', dark: '#6e2c1c', accent: '#ffd6a8', hi: '#fff4e6' } },
+      { id: 'eiffel_iron', name: '에펠 철골', en: 'EIFFEL IRON', pattern: 'truss',
+        colors: { top: '#ffe6a0', body: '#b8782a', dark: '#6a3e10', accent: '#ffd66a', hi: '#fff2c8' } },
+      { id: 'tokyo_orange', name: '도쿄 주황', en: 'TOKYO ORANGE', pattern: 'stripe',
+        colors: { top: '#fff4ea', body: '#f0642c', dark: '#9a2c10', accent: '#ffe0c8', hi: '#ffffff' } },
+      { id: 'taipei_jade', name: '타이베이 청옥', en: 'TAIPEI JADE', pattern: 'jade',
+        colors: { top: '#d8ffe4', body: '#2c8c60', dark: '#124a32', accent: '#ffd66a', hi: '#b8f8cc' } },
+      { id: 'lotte_glass', name: '롯데 유리', en: 'LOTTE GLASS', pattern: 'glass',
+        colors: { top: '#eafcff', body: '#3a78c8', dark: '#16306a', accent: '#9fe6ff', hi: '#ffffff' } },
+      { id: 'makkah_gold', name: '메카 황금', en: 'MAKKAH GOLD', pattern: 'gold',
+        colors: { top: '#fff2cc', body: '#c8902c', dark: '#6e4a12', accent: '#ffe07a', hi: '#fff8dc' } },
+      { id: 'shanghai_spiral', name: '상하이 나선', en: 'SHANGHAI SPIRAL', pattern: 'spiral',
+        colors: { top: '#e0f2ff', body: '#4a5cc8', dark: '#1c2470', accent: '#8fb8ff', hi: '#ffffff' } },
+      { id: 'burj_silver', name: '부르즈 은빛', en: 'BURJ SILVER', pattern: 'silver',
+        colors: { top: '#ffffff', body: '#a8b8d8', dark: '#4a5c84', accent: '#dfeaff', hi: '#f4f8ff' } }
+    ],
+    backgrounds: [
+      { id: 'seoul_sunset', name: '서울 노을', en: 'SEOUL SUNSET',
+        sky: ['#221a5c', '#4a2478', '#8a3474', '#d05a6a', '#ff9a5a', '#ffd28a'], starSeed: 11, starCount: 30, starMax: 120,
+        sun: { x: 388, y: 76, r: 17, col: '#ffe1a0', glow: '#ffb46a' }, cloud: ['#c86a7a', '#8a3a68'],
+        skyline: { seed: 301, n: 22, minH: 22, maxH: 78, col: '#1c1648', roof: '#2c2260', warm: '#ffd98a', cool: '#8fd0ff', lit: 0.42, neon: false } },
+      { id: 'paris_night', name: '파리 밤하늘', en: 'PARIS NIGHT',
+        sky: ['#04061c', '#080e30', '#0f1a48', '#18266a', '#22347c'], starSeed: 22, starCount: 80, starMax: 220,
+        moon: { x: 104, y: 52, r: 14, col: '#fff4cc', shade: '#18266a' }, cloud: ['#2a3a70', '#1a2650'],
+        skyline: { seed: 302, n: 24, minH: 18, maxH: 62, col: '#0c1438', roof: '#1a2456', warm: '#ffd98a', cool: '#9fd8ff', lit: 0.34, neon: false } },
+      { id: 'desert_dusk', name: '사막 해질녘', en: 'DESERT DUSK',
+        sky: ['#241238', '#4a1c48', '#8a2c4c', '#d0544a', '#f08a4a', '#ffd48a'], starSeed: 33, starCount: 24, starMax: 90,
+        sun: { x: 132, y: 86, r: 21, col: '#ffe6a0', glow: '#ff9a4a' }, cloud: ['#b85a5a', '#7a2c48'],
+        skyline: { seed: 303, n: 20, minH: 12, maxH: 40, col: '#4a2a3a', roof: '#6a3c44', warm: '#ffd98a', cool: '#ffb87a', lit: 0.25, neon: false } },
+      { id: 'stratosphere', name: '성층권 별빛', en: 'STRATOSPHERE STARS',
+        sky: ['#01020c', '#050a28', '#0c1450', '#182270', '#2a3a94'], starSeed: 44, starCount: 140, starMax: 270,
+        moon: { x: 398, y: 46, r: 16, col: '#f4f6ff', shade: '#0c1450' }, cloud: ['#2a3a78', '#16224f'],
+        skyline: null },
+      { id: 'cloud_dawn', name: '구름 위 새벽', en: 'ABOVE THE CLOUDS',
+        sky: ['#141e60', '#2a4a98', '#5a7ad0', '#c89ab8', '#ffc8a8', '#ffe6c8'], starSeed: 55, starCount: 36, starMax: 100,
+        sun: { x: 356, y: 104, r: 19, col: '#fff2c8', glow: '#ffb87a' }, cloud: ['#fff0e8', '#c8b8e0'], cloudDense: true,
+        skyline: null },
+      { id: 'neon_city', name: '네온 야경', en: 'NEON CITY',
+        sky: ['#05051c', '#100836', '#1e1054', '#341a78', '#4a248c'], starSeed: 66, starCount: 60, starMax: 160,
+        moon: { x: 92, y: 48, r: 13, col: '#f0d8ff', shade: '#1e1054' }, cloud: ['#3a2470', '#22144a'],
+        skyline: { seed: 304, n: 28, minH: 30, maxH: 110, col: '#0c0c2c', roof: '#1c1c50', warm: '#ffe14a', cool: '#5ae0ff', lit: 0.36, neon: true } }
+    ]
+  };
+  var CUSTOM_STAGE_BLOCK_IDS = CUSTOM_STAGE_CONFIG.blockTypes.map(function (b) { return b.id; });
+  var CUSTOM_STAGE_DESIGN_IDS = CUSTOM_STAGE_CONFIG.designs.map(function (d) { return d.id; });
+  var CUSTOM_STAGE_BG_IDS = CUSTOM_STAGE_CONFIG.backgrounds.map(function (b) { return b.id; });
+
+  function customDesignMeta(id) {
+    for (var i = 0; i < CUSTOM_STAGE_CONFIG.designs.length; i++) if (CUSTOM_STAGE_CONFIG.designs[i].id === id) return CUSTOM_STAGE_CONFIG.designs[i];
+    return CUSTOM_STAGE_CONFIG.designs[0];
+  }
+  function customBgMeta(id) {
+    for (var i = 0; i < CUSTOM_STAGE_CONFIG.backgrounds.length; i++) if (CUSTOM_STAGE_CONFIG.backgrounds[i].id === id) return CUSTOM_STAGE_CONFIG.backgrounds[i];
+    return CUSTOM_STAGE_CONFIG.backgrounds[0];
+  }
+  function customBlockMeta(type) {
+    for (var i = 0; i < CUSTOM_STAGE_CONFIG.blockTypes.length; i++) if (CUSTOM_STAGE_CONFIG.blockTypes[i].id === type) return CUSTOM_STAGE_CONFIG.blockTypes[i];
+    return null;
+  }
+  /* 클라이언트 쪽 블록 정리 (서버 validate_custom_stage 와 같은 규칙) */
+  function normalizeCustomBlock(raw) {
+    var cfg = CUSTOM_STAGE_CONFIG;
+    if (!raw || typeof raw !== 'object') return null;
+    var type = String(raw.type || '').toLowerCase();
+    var meta = customBlockMeta(type);
+    if (!meta) return null;
+    var x = Math.floor(Number(raw.x));
+    var y = Math.floor(Number(raw.y));
+    var w = (raw.w === undefined || raw.w === null || raw.w === '') ? (meta.wide ? cfg.defaultWidth : 1) : Math.floor(Number(raw.w));
+    if (!isFinite(x) || !isFinite(y) || !isFinite(w)) return null;
+    w = Math.max(1, Math.min(cfg.maxWidth, w));
+    if (x < 0 || y < 1 || y > cfg.maxRows) return null;
+    if (x + w > cfg.cols) { w = cfg.cols - x; if (w < 1) return null; }
+    /* 이동 발판은 왕복 거리(≥1칸)까지 범위 안에 들어야 서버 검증을 통과 */
+    if (type === 'moving') {
+      var room = cfg.cols - x;
+      if (room < 2) return null;
+      if (w > room - 1) w = room - 1;
+    } else if (type === 'elevator') {
+      if (y >= cfg.maxRows) return null;
+    }
+    var out = { type: type, x: x, y: y, w: w };
+    if (type === 'moving' || type === 'elevator') {
+      var span = (raw.span === undefined || raw.span === null || raw.span === '') ? cfg.defaultSpan : Math.floor(Number(raw.span));
+      if (!isFinite(span)) span = cfg.defaultSpan;
+      var maxSpan = (type === 'moving') ? (cfg.cols - x - w) : (cfg.maxRows - y);
+      span = Math.max(1, Math.min(cfg.maxSpan, maxSpan, span));
+      out.span = span;
+    }
+    return out;
+  }
+
+  /* 서버 스테이지 JSON → 기존 game.js 엔진이 그대로 플레이할 수 있는 stage 객체 */
+  function buildCustomStageData(raw) {
+    raw = (raw && typeof raw === 'object') ? raw : {};
+    var cfg = CUSTOM_STAGE_CONFIG, g = cfg.grid;
+    var meta = (raw.customMeta && typeof raw.customMeta === 'object') ? raw.customMeta : {};
+    var designId = CUSTOM_STAGE_DESIGN_IDS.indexOf(raw.design) !== -1 ? raw.design : cfg.designs[0].id;
+    var bgId = CUSTOM_STAGE_BG_IDS.indexOf(raw.bg) !== -1 ? raw.bg : cfg.backgrounds[0].id;
+    var designMeta = customDesignMeta(designId), bgMeta = customBgMeta(bgId);
+    var author = String(raw.author || raw.displayName || meta.author || '').trim();
+    var username = String(raw.username || meta.username || '').trim().toLowerCase();
+    var slot = Math.max(0, Math.floor(Number(raw.slot || meta.slot) || 0));
+    var title = String(raw.title === undefined || raw.title === null ? '' : raw.title).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, cfg.maxTitle) || '나의 스테이지';
+
+    var blocks = [];
+    (Array.isArray(raw.blocks) ? raw.blocks : []).forEach(function (b) {
+      if (blocks.length >= cfg.maxBlocks) return;
+      var n = normalizeCustomBlock(b);
+      if (n) blocks.push(n);
+    });
+
+    var platforms = [], hazards = [], goal = null, cpCount = 0, maxPlatY = 0;
+    blocks.forEach(function (b) {
+      var px = b.x * g, py = b.y * g, pw = b.w * g;
+      if (b.type === 'spike') {
+        hazards.push({ x: px + 2, y: py, w: Math.max(4, pw - 4), h: 11 });
+        return;
+      }
+      var plat = null;
+      if (b.type === 'solid') {
+        plat = P(px, py, pw, 'custom', { design: designId });
+      } else if (b.type === 'moving') {
+        plat = M(px, py, pw, 'custom', (b.x + b.span) * g, py, cfg.moverSpeed, 0, { design: designId, moving: true });
+        plat.move.dwell = cfg.moverDwell;
+      } else if (b.type === 'elevator') {
+        plat = M(px, py, pw, 'custom', px, (b.y + b.span) * g, cfg.moverSpeed, 0, { design: designId, moving: true });
+        plat.move.dwell = cfg.moverDwell;
+      } else if (b.type === 'spring') {
+        plat = P(px, py, pw, 'spring', { design: designId, spring: true });
+      } else if (b.type === 'crumble') {
+        plat = P(px, py, pw, 'crumble', { design: designId, crumble: true });
+      } else if (b.type === 'checkpoint') {
+        cpCount++;
+        plat = P(px, py, pw, 'custom', { design: designId, cp: '체크포인트 ' + cpCount });
+      } else if (b.type === 'goal') {
+        plat = P(px, py, pw, 'summit', { design: designId, summit: true });
+        if (!goal) goal = { x: Math.round(px + pw / 2), y: py };
+      }
+      if (plat) {
+        if (b.type !== 'moving' && b.type !== 'elevator') plat.move = null;
+        platforms.push(plat);
+        if (py > maxPlatY) maxPlatY = py;
+      }
+    });
+
+    if (!platforms.length) {
+      platforms.push(P(400, 20, 64, 'summit', { design: designId, summit: true }));
+      maxPlatY = 20;
+    }
+    if (!goal) {
+      var top = platforms[0];
+      platforms.forEach(function (p) { if (p.y > top.y) top = p; });
+      goal = { x: Math.round(top.x + top.w / 2), y: top.y };
+    }
+    var heightPx = Math.max(120, maxPlatY, goal.y);
+    var rawHeightM = Math.floor(Number(raw.heightM) || 0);
+    var heightM = rawHeightM > 0 ? rawHeightM : Math.max(10, Math.round(heightPx / 2));
+    var parTime = Math.max(30, Math.round(30 + heightPx / 10));
+    var stage = {
+      id: 'custom' + (username ? '_' + username : '') + '_' + slot,
+      no: 0, custom: true,
+      name: title, en: 'CUSTOM STAGE', city: author ? (author + '의 스테이지') : '나만의 스테이지',
+      author: author || '', username: username, slot: slot,
+      heightM: heightM, heightPx: heightPx,
+      tagline: '내가 직접 만든 스테이지 — 정상 깃발을 향해 올라가세요!',
+      gimmicks: [designMeta.name, bgMeta.name],
+      parTime: parTime, star3Time: Math.round(parTime * 0.8),
+      start: { x: cfg.startX, y: 0 },
+      goal: goal,
+      wind: null, windZones: [], bolts: [], tips: [], coins: [],
+      platforms: platforms, hazards: hazards,
+      customDesign: designId, customBg: bgId,
+      customMeta: { username: username, slot: slot, author: author, design: designId, bg: bgId, blockCount: blocks.length }
+    };
+    return stage;
+  }
 
   /* Account link (계정 연동 · 클라우드 저장 동기화) configuration.
      · apiUrl: Cloudflare Worker 주소. 예) 'https://tower-climb-redeem.내닉네임.workers.dev'
@@ -1414,6 +1625,13 @@
     GAME_MODES: GAME_MODES, GAME_MODE_MAX: GAME_MODE_MAX, getGameMode: getGameMode, modeKey: modeKey,
     HARD_FALL_LETHAL_PX: HARD_FALL_LETHAL_PX,
     policeForStage: policeForStage, POLICE_H: POLICE_H,
+    addon: ADDONS,
+    CUSTOM_STAGE_CONFIG: CUSTOM_STAGE_CONFIG,
+    CUSTOM_STAGE_BLOCK_IDS: CUSTOM_STAGE_BLOCK_IDS,
+    CUSTOM_STAGE_DESIGN_IDS: CUSTOM_STAGE_DESIGN_IDS,
+    CUSTOM_STAGE_BG_IDS: CUSTOM_STAGE_BG_IDS,
+    customDesignMeta: customDesignMeta, customBgMeta: customBgMeta, customBlockMeta: customBlockMeta,
+    normalizeCustomBlock: normalizeCustomBlock, buildCustomStageData: buildCustomStageData,
     DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG, ACCOUNT_CONFIG: ACCOUNT_CONFIG,
     sha256Hex: sha256Hex, hashCode: hashCode,
     MOVER_DWELL: MOVER_DWELL,

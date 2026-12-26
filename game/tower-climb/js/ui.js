@@ -40,6 +40,15 @@
   const RANK_LOCAL_LIMIT = 10;
   const RANK_NAME_DEFAULT = '등반가';
   const SPEED_RANKING_ADDON = 'speed_ranking';
+  const CUSTOM_ADDON = 'custom_stage';
+  const CUSTOM_MAX_SLOTS = 3;
+  const CUSTOM_CFG = DATA.CUSTOM_STAGE_CONFIG || {
+    grid: 20, cols: 24, maxRows: 50, maxBlocks: 200, maxTitle: 24,
+    maxWidth: 4, maxSpan: 12, defaultSpan: 4, defaultWidth: 2, moverSpeed: 24, moverDwell: 0.6, startX: 60,
+    blockTypes: [], designs: [], backgrounds: []
+  };
+  const CUSTOM_BLOCK_META = {};
+  (CUSTOM_CFG.blockTypes || []).forEach(function (b) { CUSTOM_BLOCK_META[b.id] = b; });
 
   let save = loadSave();
   let screen = 's-title';
@@ -62,6 +71,36 @@
   let saveRevision = 0;
   let accountMsgTimer = 0;
 
+  /* ---- custom stage / vault / editor / shared-link state ---- */
+  let vaultStages = [];            /* [{ slot, title, design, bg, heightM, blocks, updatedAt }] */
+  let vaultLoaded = false;
+  let vaultLoading = false;
+  let vaultMsg = { text: '', kind: '' };
+  let vaultDeleteSlot = null;      /* 삭제 확인 대기 중인 슬롯 */
+  let editorSlot = 0;
+  let editorData = null;           /* { title, design, bg, heightM, blocks } */
+  let editorSavedJson = '';
+  let editorTool = 'solid';
+  let editorWidth = 2;
+  let editorSpan = 4;
+  let editorCam = 0;               /* 에디터 보기 하단 고도(px) */
+  let editorPainting = false;
+  let editorLastCell = '';
+  let editorHover = null;          /* { col, row } */
+  let editorSaving = false;
+  let editorStatus = { text: '', kind: '' };
+  let editorBackArmed = false;
+  let editorPreviewStage = null;
+  let editorPreviewKey = '';
+  let currentCustomStage = null;   /* 지금 플레이 중인 커스텀/공유 stage 객체 */
+  let currentCustomSource = null;  /* { type: 'vault'|'editor-test'|'shared', slot?, username? } */
+  let sharedStageRaw = null;
+  let sharedRoute = null;
+  let sharedLoading = false;
+  let sharedMsg = '';
+  let copyOpen = false;
+  let copyLinkValue = '';
+
   /* =========================================================
      save data
      ========================================================= */
@@ -71,7 +110,7 @@
   function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 }, activeModes: [], modeProgress: {}, modeRewards: {},
     ownedPaints: [], paintColors: { cap: null, jacket: null, scarf: null },
     ownedItems: [], equippedItems: { hat: null, back: null },
-    installedAddons: [], localRankings: {}, rankName: '' }; }
+    installedAddons: [], addonToggle: {}, localRankings: {}, rankName: '' }; }
   function sanitizeRankName(raw) {
     return String(raw === null || raw === undefined ? '' : raw).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
   }
@@ -89,7 +128,15 @@
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return defaultSave();
-      return normalizeSave(JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+      const normalized = normalizeSave(parsed);
+      /* 정규화된 저장 형식을 localStorage 에도 맞춰 둔다 (새 필드 addonToggle 등 —
+         계정 DB 의 saveData 와 로컬 저장이 같은 형태를 유지) */
+      try {
+        const nextRaw = JSON.stringify(normalized);
+        if (nextRaw !== raw) localStorage.setItem(SAVE_KEY, nextRaw);
+      } catch (e2) { /* storage unavailable */ }
+      return normalized;
     } catch (e) { return defaultSave(); }
   }
   /* Parses/sanitizes a save object (localStorage OR server saveData from 계정 연동)
@@ -212,6 +259,12 @@
         (Array.isArray(parsed.installedAddons) ? parsed.installedAddons : []).forEach(function (id) {
           if (ADDON_BY_ID[id] && s.installedAddons.indexOf(id) === -1) s.installedAddons.push(id);
         });
+        /* ---- 부가 기능 ON/OFF 토글 (하위 호환: 예전 저장에는 없음 → 설치된 기능은 모두 ON) ---- */
+        s.addonToggle = {};
+        const rawAT = (parsed.addonToggle && typeof parsed.addonToggle === 'object' && !Array.isArray(parsed.addonToggle)) ? parsed.addonToggle : {};
+        s.installedAddons.forEach(function (id) {
+          s.addonToggle[id] = rawAT[id] === false ? false : true;
+        });
         /* ---- 스피드 랭킹 로컬 기록 (모드 조합 key → 타워 id → 상위 10개) ---- */
         s.localRankings = {};
         const rawLR = (parsed.localRankings && typeof parsed.localRankings === 'object' && !Array.isArray(parsed.localRankings)) ? parsed.localRankings : {};
@@ -254,7 +307,7 @@
     const txt = fmtNum(save.wallet);
     hudCache['hud-wallet'] = txt;
     hudCache.walletVal = save.wallet;
-    ['hud-wallet', 'shop-wallet', 'stages-wallet', 'title-wallet'].forEach(function (id) {
+    ['hud-wallet', 'shop-wallet', 'stages-wallet', 'title-wallet', 'vault-wallet'].forEach(function (id) {
       const el = $(id);
       if (el) el.textContent = txt;
     });
@@ -277,6 +330,9 @@
      꾸미기 (물감 · 장착 아이템) · 부가 기능 helpers
      ========================================================= */
   function hasAddon(id) { return Array.isArray(save.installedAddons) && save.installedAddons.indexOf(id) !== -1; }
+  /* 설치된 부가 기능이 켜져 있는지 (addonToggle[id] === false 일 때만 OFF) */
+  function isAddonOn(id) { return hasAddon(id) && !(save.addonToggle && save.addonToggle[id] === false); }
+  function customVaultVisible() { return hasAddon(CUSTOM_ADDON) && isAddonOn(CUSTOM_ADDON) && !!account; }
   /* 저장된 paintColors(물감 id) → art.js 가 쓰는 { cap: {color, shade, light}, ... } 또는 null */
   function resolvePaintPalette() {
     const pc = save.paintColors || {};
@@ -432,6 +488,8 @@
     });
     const starsNow = STAGES.reduce(function (n, st) { const b = bestMap[st.id]; return n + (b && b.stars ? b.stars : 0); }, 0);
     $('total-stars').textContent = '★ ' + starsNow + ' / ' + (STAGES.length * 3);
+    /* 나만의 스테이지 보관소 — 부가 기능 구매 + 계정 연동 + ON 일 때만 부르즈 할리파 바로 다음에 표시 */
+    if (customVaultVisible()) list.appendChild(makeVaultCard());
     const bar = $('stages-modes');
     if (bar) bar.innerHTML = modeBadgesHtml(modes) + (key !== 'normal' ? '<span class="mode-progress-note">' + modeNamesText(modes) + ' 전용 진행도</span>' : '') + (showRank ? '<span class="mode-progress-note rank-on-note">🏆 스피드 랭킹 설치됨</span>' : '');
     updateWalletUI(false);
@@ -440,13 +498,44 @@
 
   function drawStageThumbs(force) {
     if (screen !== 's-stages') return;
-    const cards = document.querySelectorAll('#stage-list .stage-card');
+    const cards = document.querySelectorAll('#stage-list .stage-card[data-stage]');
     const t = performance.now() / 1000;
     cards.forEach(function (card, i) {
       const cv = card.querySelector('canvas.card-art');
       if (!cv) return;
       TArt.drawStageThumb(cv, STAGES[i], force ? 0.6 : t);
     });
+    const vaultArt = document.getElementById('vault-card-art');
+    if (vaultArt) {
+      const s = vaultStages.filter(function (v) { return v.slot === 1; })[0] || null;
+      TArt.drawCustomThumb(vaultArt, s || defaultStageTemplate(1), force ? 0.6 : t);
+    }
+  }
+
+  function makeVaultCard() {
+    const card = document.createElement('article');
+    card.className = 'stage-card vault-card';
+    card.id = 'vault-card';
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', '나만의 스테이지 보관소');
+    const saved = vaultStages.length;
+    card.innerHTML =
+      '<div class="card-top"><span class="stage-no">CUSTOM</span><span class="stage-city">보관소</span></div>'
+      + '<div class="card-art-wrap"><canvas class="vault-card-art" id="vault-card-art" width="160" height="92"></canvas></div>'
+      + '<div class="card-body">'
+      + '<h3>나만의 스테이지 보관소</h3>'
+      + '<p class="card-tagline">블록을 직접 설치해 내 타워를 만들고, 최대 3개까지 보관하고 공유해 보세요!</p>'
+      + '<div class="chips"><span class="chip">🛠️ 직접 만들기</span><span class="chip">최대 3개</span><span class="chip">📤 공유 링크</span></div>'
+      + '<div class="card-record"><span class="rec-coins">저장된 스테이지 <b id="vault-card-count">' + (vaultLoaded ? saved : '—') + '</b> / ' + CUSTOM_MAX_SLOTS + '</span></div>'
+      + '</div>';
+    card.addEventListener('click', function () { Audio.unlock(); Audio.play('start'); openVault(); });
+    card.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openVault(); }
+    });
+    /* 계정 서버에서 저장된 스테이지 수를 미리 불러와 카드에 보여 줍니다 */
+    if (account && !vaultLoading) prefetchVaultStages();
+    return card;
   }
 
   /* =========================================================
@@ -454,6 +543,9 @@
      ========================================================= */
   function startStage(idx) {
     currentStageIdx = idx;
+    currentCustomStage = null;
+    currentCustomSource = null;
+    $('btn-quit').textContent = '타워 선택';
     resultShown = false;
     for (const k in hudCache) delete hudCache[k];
     $('paused').hidden = true;
@@ -485,9 +577,11 @@
     marks.appendChild(goalMark);
     // banner
     const banner = $('banner');
-    $('banner-no').textContent = 'STAGE ' + stage.no;
+    $('banner-no').textContent = stage.custom ? 'CUSTOM' : 'STAGE ' + stage.no;
     $('banner-name').textContent = stage.name;
-    $('banner-height').textContent = stage.heightM + 'm · ' + stage.city + ' · ' + stage.en;
+    $('banner-height').textContent = stage.custom
+      ? (stage.heightM + 'm · ' + stage.city + ' · CUSTOM STAGE')
+      : (stage.heightM + 'm · ' + stage.city + ' · ' + stage.en);
     banner.hidden = false;
     banner.classList.remove('show');
     void banner.offsetWidth;
@@ -514,7 +608,7 @@
   function updateHud(snap) {
     lastSnap = snap;
     if (screen !== 's-game' || !snap || !snap.active) return;
-    setText('hud-stage-no', 'STAGE ' + snap.stageNo);
+    setText('hud-stage-no', snap.custom ? 'CUSTOM' : 'STAGE ' + snap.stageNo);
     setText('hud-stage-name', snap.stageName);
     setText('hud-target', String(snap.heightM));
     setText('hud-alt', String(snap.altitudeM));
@@ -604,14 +698,76 @@
   /* 실패 원인 문구 — result.cause 기준(하드모드 추락 낙사는 원인이 더 분명하게) */
   function failCauseText(result) {
     const c = result && result.cause;
-    if (c === 'fall') return (result && result.hard) ? '높은 곳에서 추락했습니다!' : '발판 아래로 추락했습니다!';
+    if (c === 'fall') return (result && result.hard && !result.custom) ? '높은 곳에서 추락했습니다!' : '발판 아래로 추락했습니다!';
     if (c === 'police') return '순찰 경찰에게 붙잡혔습니다!';
     if (c === 'bolt') return '낙하 볼트에 맞았습니다!';
+    if (c === 'spike') return '가시 블록에 부딪혔습니다!';
     if (c === 'hurt') return '장애물에 부딪혔습니다!';
     return '';
   }
 
+  function clearGameOverlays() {
+    $('result').hidden = true;
+    $('paused').hidden = true;
+    Game.stop();
+  }
+
+  function customResultDestination() {
+    const src = currentCustomSource || {};
+    if (src.type === 'editor-test') return { label: '에디터로', fn: function () { returnToEditorFromTest(); } };
+    if (src.type === 'vault') return { label: '보관소로', fn: function () { clearGameOverlays(); openVault(); } };
+    return { label: '타워 선택으로', fn: function () { clearGameOverlays(); clearSharedHash(); showScreen('s-stages'); } };
+  }
+
+  /* 나만의 스테이지 · 공유 스테이지 결과 — 공식 타워 기록/보상/코인과 완전히 분리 (무한 코인 방지) */
+  function showCustomResult(result) {
+    resultShown = true;
+    const isClear = result.kind === 'clear';
+    const overlay = $('result');
+    overlay.hidden = false;
+    overlay.classList.toggle('fail', !isClear);
+    const src = currentCustomSource || {};
+    const shared = src.type === 'shared';
+    $('result-kicker').textContent = isClear ? 'CUSTOM STAGE CLEAR' : 'OUT OF HEARTS';
+    $('result-title').textContent = isClear ? (shared ? '공유 스테이지 클리어!' : '나만의 스테이지 클리어!') : '하트를 모두 잃었어요';
+    $('result-sub').textContent = isClear
+      ? (result.stageName + ' · ' + (result.author ? result.author + '님의 스테이지' : '내가 만든 스테이지') + ' — 정상까지 올랐습니다!')
+      : ((failCauseText(result) ? failCauseText(result) + ' ' : '') + '도달 고도 ' + result.maxAltM + 'm / ' + result.heightM + 'm — 다시 도전해 보세요!');
+    $('result-stars').hidden = true;
+    const rows = [];
+    if (isClear) {
+      rows.push(row('클리어 타임', fmtTime(result.time)));
+      rows.push(row('남은 하트', '♥ ' + result.hearts + ' / ' + result.maxHearts));
+    } else {
+      rows.push(row('도달 고도', result.maxAltM + 'm / ' + result.heightM + 'm'));
+      rows.push(row('진행 시간', fmtTime(result.time)));
+    }
+    rows.push(row('낙하 · 피격', result.falls + '회 · ' + result.hits + '회'));
+    rows.push(row('게임모드', modeNamesText(result.modes || activeModes())));
+    rows.push(row('보상 안내', '커스텀 스테이지는 공식 타워 진행도 · 코인 보상과 따로 기록됩니다'));
+    $('result-stats').innerHTML = rows.join('');
+
+    const actions = $('result-actions');
+    actions.innerHTML = '';
+    function addBtn(label, cls, fn, id) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + cls;
+      b.textContent = label;
+      if (id) b.id = id;
+      b.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); fn(); });
+      actions.appendChild(b);
+      return b;
+    }
+    addBtn('다시 도전', 'primary', function () { restartCurrentStage(); }, 'btn-retry-stage');
+    const dest = customResultDestination();
+    addBtn(dest.label, '', dest.fn, 'btn-result-stages');
+    const first = actions.querySelector('button');
+    if (first) first.focus();
+  }
+
   function showResult(result) {
+    if (result && result.custom) { showCustomResult(result); return; }
     resultShown = true;
     const isClear = result.kind === 'clear';
     const overlay = $('result');
@@ -775,10 +931,19 @@
   }
 
   function quitToStages() {
-    $('result').hidden = true;
-    $('paused').hidden = true;
-    Game.stop();
+    clearGameOverlays();
     showScreen('s-stages');
+  }
+
+  /* 일시정지 화면의 「타워 선택」 버튼 — 커스텀/공유 스테이지면 그 출처로 돌아갑니다 */
+  function quitCurrent() {
+    if (currentCustomStage) {
+      const dest = customResultDestination();
+      clearGameOverlays();
+      dest.fn();
+      return;
+    }
+    quitToStages();
   }
 
   /* =========================================================
@@ -1401,11 +1566,17 @@
 
   function makeAddonCard(addon) {
     const installed = hasAddon(addon.id);
-    const canInstall = !installed && save.wallet >= addon.price;
+    const requiresAccount = !!addon.requiresAccount;
+    const linked = !!account;
+    const needsAccount = requiresAccount && !linked;
+    const isOn = installed && !(addon.toggleable && save.addonToggle && save.addonToggle[addon.id] === false);
+    const canInstall = !installed && !needsAccount && save.wallet >= addon.price;
     const card = document.createElement('article');
-    card.className = 'addon-card' + (installed ? ' installed' : '') + (!installed && !canInstall ? ' locked' : '');
+    card.className = 'addon-card' + (installed ? ' installed' : '') + (installed && !isOn ? ' off' : '') + (!installed && (!canInstall || needsAccount) ? ' locked' : '');
     card.setAttribute('data-addon', addon.id);
     card.setAttribute('data-installed', installed ? '1' : '0');
+    card.setAttribute('data-addon-on', installed ? (isOn ? '1' : '0') : '0');
+    if (requiresAccount) card.setAttribute('data-requires-account', '1');
     const top = document.createElement('div');
     top.className = 'addon-top';
     const ico = document.createElement('span'); ico.className = 'addon-icon'; ico.textContent = addon.icon || '🧩';
@@ -1413,34 +1584,80 @@
     const nm = document.createElement('b'); nm.className = 'addon-name'; nm.textContent = addon.name;
     const en = document.createElement('small'); en.className = 'skin-en'; en.textContent = addon.en || '';
     tw.appendChild(nm); tw.appendChild(en);
-    const state = document.createElement('span'); state.className = 'addon-state' + (installed ? ' on' : ''); state.textContent = installed ? '설치됨' : '미설치';
-    top.appendChild(ico); top.appendChild(tw); top.appendChild(state);
+    const state = document.createElement('span');
+    state.className = 'addon-state' + (installed && isOn ? ' on' : '');
+    state.textContent = installed ? (addon.toggleable ? (isOn ? 'ON' : 'OFF') : '설치됨') : '미설치';
+    top.appendChild(ico); top.appendChild(tw);
+    if (requiresAccount) {
+      const badge = document.createElement('span');
+      badge.className = 'addon-requires' + (linked ? ' ok' : '');
+      badge.setAttribute('data-account-badge', addon.id);
+      badge.textContent = linked ? '🔗 계정 연동 ✓' : '🔗 계정 연동 필요';
+      top.appendChild(badge);
+    }
+    top.appendChild(state);
     card.appendChild(top);
     const desc = document.createElement('p'); desc.className = 'mode-desc'; desc.textContent = addon.desc;
     card.appendChild(desc);
     const ul = document.createElement('ul'); ul.className = 'mode-rules';
     (addon.features || []).forEach(function (f) { const li = document.createElement('li'); li.textContent = f; ul.appendChild(li); });
     card.appendChild(ul);
+    if (requiresAccount && needsAccount) {
+      const warn = document.createElement('p'); warn.className = 'addon-account-note';
+      warn.textContent = '이 부가 기능은 계정 연동을 해야만 이용할 수 있어요. 계정 설정에서 계정을 먼저 연동해 주세요. (코인은 차감되지 않습니다)';
+      card.appendChild(warn);
+    }
     const foot = document.createElement('div'); foot.className = 'mode-foot';
-    const price = document.createElement('span'); price.className = 'skin-price';
-    price.textContent = installed ? '✓ 영구 설치 완료' : (addon.price > 0 ? ('★ ' + fmtNum(addon.price) + ' · 코인으로 영구 설치') : '무료 설치');
-    foot.appendChild(price);
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'btn small addon-install';
-    btn.setAttribute('data-addon', addon.id);
     if (installed) {
-      btn.textContent = '✓ 설치 완료';
-      btn.disabled = true;
+      const price = document.createElement('span'); price.className = 'skin-price';
+      price.textContent = addon.toggleable
+        ? (isOn ? '✓ 설치 완료 · ON (보관소 표시)' : '✓ 설치 완료 · OFF (보관소 숨김)')
+        : '✓ 영구 설치 완료';
+      foot.appendChild(price);
+      if (addon.toggleable) {
+        const tg = document.createElement('button');
+        tg.type = 'button';
+        tg.className = 'addon-toggle-btn' + (isOn ? ' on' : '');
+        tg.setAttribute('data-addon-toggle', addon.id);
+        tg.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        tg.textContent = isOn ? 'ON — 끄기' : 'OFF — 켜기';
+        tg.addEventListener('click', function () { toggleAddon(addon.id); });
+        foot.appendChild(tg);
+      } else {
+        const done = document.createElement('button');
+        done.type = 'button'; done.className = 'btn small addon-install'; done.setAttribute('data-addon', addon.id);
+        done.textContent = '✓ 설치 완료'; done.disabled = true;
+        foot.appendChild(done);
+      }
+    } else if (needsAccount) {
+      const price = document.createElement('span'); price.className = 'skin-price';
+      price.textContent = '★ ' + fmtNum(addon.price) + ' · 계정 연동 후 구매 가능';
+      foot.appendChild(price);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small addon-install'; btn.setAttribute('data-addon', addon.id);
+      btn.textContent = '🔗 계정 연동 후 구매 가능';
+      btn.addEventListener('click', function () { installAddon(addon.id); });
+      foot.appendChild(btn);
     } else if (canInstall) {
-      btn.classList.add('primary');
+      const price = document.createElement('span'); price.className = 'skin-price';
+      price.textContent = '★ ' + fmtNum(addon.price) + ' · 코인으로 영구 설치';
+      foot.appendChild(price);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small primary addon-install'; btn.setAttribute('data-addon', addon.id);
       btn.textContent = addon.price > 0 ? ('★ ' + fmtNum(addon.price) + ' 코인으로 설치') : '무료 설치';
       btn.addEventListener('click', function () { installAddon(addon.id); });
+      foot.appendChild(btn);
     } else {
+      const price = document.createElement('span'); price.className = 'skin-price';
+      price.textContent = '★ ' + fmtNum(addon.price) + ' · 코인으로 영구 설치';
+      foot.appendChild(price);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small addon-install'; btn.setAttribute('data-addon', addon.id);
       btn.textContent = '코인 부족 (★' + fmtNum(addon.price) + ')';
       btn.disabled = true;
       btn.title = fmtNum(addon.price - save.wallet) + ' 코인 더 모으면 설치할 수 있어요';
+      foot.appendChild(btn);
     }
-    foot.appendChild(btn);
     card.appendChild(foot);
     return card;
   }
@@ -1453,6 +1670,13 @@
   function installAddon(id) {
     const addon = ADDON_BY_ID[id];
     if (!addon) return false;
+    if (addon.requiresAccount && !account) {
+      /* 계정 연동 전에는 절대 구매·차감되지 않도록 여기서 막고 계정 설정 모달로 안내 */
+      showShopMsg('[' + addon.name + '] 은(는) 계정 연동을 해야만 이용할 수 있어요. 계정 설정에서 계정을 먼저 연동해 주세요 — 코인은 차감되지 않았습니다.', 'warn', 6000);
+      Audio.play('hurt');
+      openAccount();
+      return false;
+    }
     if (hasAddon(id)) { showShopMsg('이미 설치된 부가 기능이에요.', 'warn'); return false; }
     if (save.wallet < addon.price) {
       showShopMsg('코인이 부족해요! ★' + fmtNum(addon.price) + ' 필요 · 보유 ★' + fmtNum(save.wallet), 'warn');
@@ -1460,13 +1684,44 @@
     }
     save.wallet -= addon.price;
     save.installedAddons.push(id);
+    if (!save.addonToggle || typeof save.addonToggle !== 'object') save.addonToggle = {};
+    save.addonToggle[id] = true;
     persist();
     updateWalletUI(true);
     Audio.unlock(); Audio.play('buy');
     renderShop();
     if (screen === 's-stages') renderStageList();
-    showShopMsg('[' + addon.name + '] 설치 완료! 타워 선택 화면의 모든 모드 × 타워 카드에 ' + (addon.icon || '🧩') + ' 아이콘이 생겼어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    if (id === CUSTOM_ADDON) {
+      showShopMsg('[' + addon.name + '] 설치 완료! 타워 선택 화면의 부르즈 할리파 바로 다음에 「나만의 스테이지 보관소」 카드가 생겼어요. ON/OFF 로 보이게 하거나 숨길 수 있어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok', 6000);
+    } else {
+      showShopMsg('[' + addon.name + '] 설치 완료! 타워 선택 화면의 모든 모드 × 타워 카드에 ' + (addon.icon || '🧩') + ' 아이콘이 생겼어요. · 남은 코인 ★' + fmtNum(save.wallet), 'ok');
+    }
     return true;
+  }
+
+  /* 설치한 부가 기능 켜기/끄기 — 계정 연동이 필요한 기능은 미연동 상태에서 절대 켜지지 않음 */
+  function toggleAddon(id) {
+    const addon = ADDON_BY_ID[id];
+    if (!addon || !hasAddon(id)) return false;
+    if (addon.requiresAccount && !account) {
+      showShopMsg('[' + addon.name + '] 은(는) 계정 연동을 해야만 이용할 수 있어요. 계정 설정에서 계정을 먼저 연동해 주세요.', 'warn', 6000);
+      Audio.play('hurt');
+      openAccount();
+      return false;
+    }
+    if (!save.addonToggle || typeof save.addonToggle !== 'object') save.addonToggle = {};
+    const next = !isAddonOn(id);
+    save.addonToggle[id] = next;
+    persist();
+    Audio.unlock(); Audio.play('click');
+    renderShop();
+    if (screen === 's-stages') renderStageList();
+    if (id === CUSTOM_ADDON) {
+      showShopMsg(next
+        ? '[' + addon.name + '] 을(를) 켰어요! 타워 선택 화면의 부르즈 할리파 바로 다음에 「나만의 스테이지 보관소」가 표시됩니다.'
+        : '[' + addon.name + '] 을(를) 껐어요. 타워 선택 화면에서 「나만의 스테이지 보관소」가 숨겨집니다. (설치와 저장한 스테이지는 그대로 유지)', 'ok', 5500);
+    }
+    return next;
   }
 
   function renderInventory() {
@@ -2559,6 +2814,8 @@
     if (modal) modal.hidden = true;
     showAccountMsg('');
     clearTimeout(accountMsgTimer);
+    if (shopOpen) renderAddons();
+    if (screen === 's-stages') renderStageList();
     Audio.play('click');
   }
 
@@ -2611,6 +2868,9 @@
         setAccountView('session');
         setSyncStatus('계정이 만들어졌고 현재 진행 데이터가 계정에 저장되었습니다. 진행 상황이 바뀌면 자동으로 동기화됩니다.');
         showAccountMsg('계정 연동 완료! 다른 기기에서 아이디 「' + account.username + '」(으)로 연결하면 이어서 플레이할 수 있어요.', 'ok', 6000);
+        if (shopOpen) { renderAddons(); renderAccountUI(); }
+        if (screen === 's-stages') renderStageList();
+        prefetchVaultStages();
         return true;
       }
       const msg = (out.data && out.data.error)
@@ -2665,6 +2925,9 @@
         setAccountView('session');
         setSyncStatus('계정에 저장된 진행 데이터를 이 기기에 불러왔습니다. 진행 상황이 바뀌면 자동으로 동기화됩니다.');
         showAccountMsg('연결 완료! ' + account.displayName + '님의 진행 데이터를 이어서 플레이합니다.', 'ok', 6000);
+        if (shopOpen) { renderAddons(); renderAccountUI(); }
+        if (screen === 's-stages') renderStageList();
+        prefetchVaultStages();
         return true;
       }
       const msg = (out.data && out.data.error)
@@ -2697,6 +2960,9 @@
       setAccountBusy(false);
       $('acc-login-password').value = '';
       setAccountView('home');
+      vaultStages = []; vaultLoaded = false; vaultDeleteSlot = null;
+      if (shopOpen) renderAddons();
+      if (screen === 's-stages') renderStageList();
       showAccountMsg('연결이 해제되었습니다. 게임 진행 데이터는 이 기기에 그대로 남아 있어요.', 'ok', 5000);
       return true;
     };
@@ -2720,6 +2986,1060 @@
         body: JSON.stringify({ saveData: save })
       }).catch(function () {});
     } catch (e) { /* ignore */ }
+  }
+
+  /* =========================================================
+     나만의 스테이지 만들기 — 보관소 · 에디터 · 공유 링크
+     ========================================================= */
+  function defaultStageTemplate(slot) {
+    const designs = ['namsan_brick', 'eiffel_iron', 'tokyo_orange'];
+    const bgs = ['seoul_sunset', 'paris_night', 'cloud_dawn'];
+    const idx = Math.max(0, Math.min(2, (slot || 1) - 1));
+    return {
+      title: '나의 타워 ' + (slot || 1), design: designs[idx], bg: bgs[idx], heightM: 0,
+      blocks: [
+        { type: 'solid', x: 2, y: 1, w: 2 },
+        { type: 'solid', x: 6, y: 3, w: 2 },
+        { type: 'solid', x: 10, y: 5, w: 2 },
+        { type: 'solid', x: 14, y: 7, w: 2 },
+        { type: 'checkpoint', x: 14, y: 9, w: 2 },
+        { type: 'solid', x: 18, y: 9, w: 2 },
+        { type: 'goal', x: 18, y: 11, w: 2 }
+      ]
+    };
+  }
+
+  function normalizeStageRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const slot = Math.floor(Number(raw.slot));
+    if (!(slot >= 1 && slot <= CUSTOM_MAX_SLOTS)) return null;
+    const blocks = (Array.isArray(raw.blocks) ? raw.blocks : []).map(function (b) { return DATA.normalizeCustomBlock(b); }).filter(Boolean).slice(0, CUSTOM_CFG.maxBlocks);
+    const designIds = DATA.CUSTOM_STAGE_DESIGN_IDS || [];
+    const bgIds = DATA.CUSTOM_STAGE_BG_IDS || [];
+    const design = designIds.indexOf(raw.design) !== -1 ? raw.design : designIds[0];
+    const bg = bgIds.indexOf(raw.bg) !== -1 ? raw.bg : bgIds[0];
+    const title = String(raw.title === undefined || raw.title === null ? '' : raw.title).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CUSTOM_CFG.maxTitle) || '나의 스테이지';
+    return {
+      slot: slot, title: title, design: design, bg: bg,
+      heightM: Math.max(0, Math.floor(Number(raw.heightM) || 0)),
+      blocks: blocks,
+      updatedAt: (typeof raw.updatedAt === 'string' && raw.updatedAt) ? raw.updatedAt : null
+    };
+  }
+
+  function stageErrorText(err) {
+    if (err === 'no-session' || err === 'unauthorized') return '계정 세션이 만료되었어요. 상점 → 인벤토리 → ⚙ 계정 설정에서 다시 연결해 주세요.';
+    if (err === 'no-server') return '계정 서버 URL이 설정되지 않았습니다. js/data.js의 ACCOUNT_CONFIG.apiUrl(또는 PREMIUM_CONFIG.redeemApiUrl)을 확인해 주세요.';
+    if (err === 'network') return '서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+    return String(err || '알 수 없는 오류');
+  }
+
+  function stageApiBase() { return accountApiBase(); }
+
+  function getMyStages() {
+    if (!account) return Promise.resolve({ ok: false, error: 'no-session' });
+    const apiBase = stageApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    const token = account.token;
+    return fetch(apiBase + '/stages', { method: 'GET', headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function (res) { return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; }); })
+      .then(function (out) {
+        if (out.res.ok && out.data && out.data.ok === true && Array.isArray(out.data.stages)) {
+          return { ok: true, stages: out.data.stages };
+        }
+        if (out.res.status === 401) {
+          invalidateSession(out.data && out.data.error);
+          return { ok: false, error: 'unauthorized', status: 401 };
+        }
+        return { ok: false, status: out.res.status, error: (out.data && out.data.error) ? String(out.data.error) : ('스테이지 목록을 불러오지 못했어요. (HTTP ' + out.res.status + ')') };
+      })
+      .catch(function () { return { ok: false, error: 'network' }; });
+  }
+
+  function putMyStage(slot, payload) {
+    if (!account) return Promise.resolve({ ok: false, error: 'no-session' });
+    const apiBase = stageApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    const token = account.token;
+    return fetch(apiBase + '/stages/' + slot, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify(payload)
+    }).then(function (res) { return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; }); })
+      .then(function (out) {
+        if (out.res.ok && out.data && out.data.ok === true && out.data.stage) {
+          return { ok: true, stage: out.data.stage, updatedAt: out.data.updatedAt };
+        }
+        if (out.res.status === 401) {
+          invalidateSession(out.data && out.data.error);
+          return { ok: false, error: 'unauthorized', status: 401 };
+        }
+        return { ok: false, status: out.res.status, error: (out.data && out.data.error) ? String(out.data.error) : ('저장하지 못했어요. (HTTP ' + out.res.status + ')') };
+      })
+      .catch(function () { return { ok: false, error: 'network' }; });
+  }
+
+  function deleteMyStage(slot) {
+    if (!account) return Promise.resolve({ ok: false, error: 'no-session' });
+    const apiBase = stageApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, error: 'no-server' });
+    const token = account.token;
+    return fetch(apiBase + '/stages/' + slot, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } })
+      .then(function (res) { return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; }); })
+      .then(function (out) {
+        if (out.res.ok && out.data && out.data.ok === true) return { ok: true };
+        if (out.res.status === 401) {
+          invalidateSession(out.data && out.data.error);
+          return { ok: false, error: 'unauthorized', status: 401 };
+        }
+        return { ok: false, status: out.res.status, error: (out.data && out.data.error) ? String(out.data.error) : ('삭제하지 못했어요. (HTTP ' + out.res.status + ')') };
+      })
+      .catch(function () { return { ok: false, error: 'network' }; });
+  }
+
+  function upsertVaultStage(rec) {
+    if (!rec) return;
+    vaultStages = vaultStages.filter(function (s) { return s.slot !== rec.slot; });
+    vaultStages.push(rec);
+    vaultStages.sort(function (a, b) { return a.slot - b.slot; });
+    vaultLoaded = true;
+    updateVaultCardCount();
+  }
+
+  function updateVaultCardCount() {
+    const el = document.getElementById('vault-card-count');
+    if (el) el.textContent = vaultLoaded ? String(vaultStages.length) : '—';
+    const art = document.getElementById('vault-card-art');
+    if (art) {
+      const s = vaultStages.filter(function (v) { return v.slot === 1; })[0] || null;
+      TArt.drawCustomThumb(art, s || defaultStageTemplate(1), performance.now() / 1000);
+    }
+  }
+
+  function prefetchVaultStages() {
+    if (!account || vaultLoading) return;
+    vaultLoading = true;
+    getMyStages().then(function (out) {
+      vaultLoading = false;
+      if (out.ok) {
+        vaultStages = out.stages.map(normalizeStageRecord).filter(Boolean).sort(function (a, b) { return a.slot - b.slot; });
+        vaultLoaded = true;
+        updateVaultCardCount();
+        if (screen === 's-vault') renderVault();
+      } else if (screen === 's-vault') {
+        vaultMsg = { text: stageErrorText(out.error), kind: 'warn' };
+        renderVault();
+      } else if (screen === 's-stages') {
+        renderStageList();
+      }
+    });
+  }
+
+  function loadVaultStages() {
+    if (!account) {
+      vaultMsg = { text: '계정 연동이 필요해요.', kind: 'warn' };
+      renderVault();
+      return Promise.resolve(false);
+    }
+    vaultLoading = true;
+    vaultMsg = { text: '', kind: '' };
+    renderVault();
+    return getMyStages().then(function (out) {
+      vaultLoading = false;
+      if (out.ok) {
+        vaultStages = out.stages.map(normalizeStageRecord).filter(Boolean).sort(function (a, b) { return a.slot - b.slot; });
+        vaultLoaded = true;
+        renderVault();
+        return true;
+      }
+      vaultMsg = { text: stageErrorText(out.error), kind: 'warn' };
+      renderVault();
+      return false;
+    });
+  }
+
+  function openVault() {
+    if (!account) { showToast('계정 연동이 필요해요.', 'warn'); showScreen('s-stages'); return false; }
+    if (!hasAddon(CUSTOM_ADDON) || !isAddonOn(CUSTOM_ADDON)) {
+      showToast('상점 부가 기능에서 「나만의 스테이지 만들기」를 켜 주세요.', 'warn');
+      showScreen('s-stages');
+      return false;
+    }
+    vaultDeleteSlot = null;
+    vaultMsg = { text: '', kind: '' };
+    showScreen('s-vault');
+    renderVault();
+    loadVaultStages();
+    return true;
+  }
+
+  function renderVault() {
+    if ($('vault-wallet')) $('vault-wallet').textContent = fmtNum(save.wallet);
+    if ($('vault-user')) $('vault-user').textContent = account ? ((account.displayName || account.username) + ' (@' + account.username + ')') : '—';
+    const slotsEl = $('vault-slots');
+    if (!slotsEl) return;
+    const msgEl = $('vault-msg');
+    if (msgEl) {
+      if (vaultMsg.text) { msgEl.hidden = false; msgEl.className = 'vault-msg' + (vaultMsg.kind ? ' ' + vaultMsg.kind : ''); msgEl.textContent = vaultMsg.text; }
+      else { msgEl.hidden = true; msgEl.textContent = ''; }
+    }
+    $('vault-count').textContent = '저장된 스테이지 ' + vaultStages.length + ' / ' + CUSTOM_MAX_SLOTS + (vaultLoading ? ' · 불러오는 중…' : '');
+    slotsEl.innerHTML = '';
+    for (let slot = 1; slot <= CUSTOM_MAX_SLOTS; slot++) {
+      const rec = vaultStages.filter(function (s) { return s.slot === slot; })[0] || null;
+      slotsEl.appendChild(makeVaultSlotEl(slot, rec));
+    }
+    updateVaultCardCount();
+  }
+
+  function makeVaultSlotEl(slot, rec) {
+    const card = document.createElement('article');
+    card.className = 'vault-slot ' + (rec ? 'filled' : 'empty') + (vaultDeleteSlot === slot ? ' confirm' : '');
+    card.setAttribute('data-slot', String(slot));
+    card.setAttribute('data-filled', rec ? '1' : '0');
+    const top = document.createElement('div');
+    top.className = 'vault-slot-top';
+    const no = document.createElement('span'); no.className = 'vault-slot-no'; no.textContent = 'SLOT ' + slot;
+    const st = document.createElement('span'); st.className = 'vault-slot-state';
+    st.textContent = rec ? (rec.updatedAt ? ('수정 ' + fmtSyncTime(rec.updatedAt)) : '저장됨') : '비어 있음';
+    top.appendChild(no); top.appendChild(st);
+    card.appendChild(top);
+    if (!rec) {
+      const empty = document.createElement('div');
+      empty.className = 'vault-slot-empty';
+      const plus = document.createElement('span'); plus.className = 'plus'; plus.textContent = '+';
+      const txt = document.createElement('span'); txt.textContent = '아직 만든 스테이지가 없어요 — 최대 3개까지 저장할 수 있어요';
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn primary small vault-new-btn'; btn.setAttribute('data-slot', String(slot));
+      btn.textContent = '+ 새 스테이지 만들기';
+      btn.disabled = vaultLoading;
+      btn.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); createStageInSlot(slot); });
+      empty.appendChild(plus); empty.appendChild(txt); empty.appendChild(btn);
+      card.appendChild(empty);
+      return card;
+    }
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'vault-thumb-wrap';
+    const cv = document.createElement('canvas');
+    cv.className = 'vault-thumb';
+    cv.width = 160; cv.height = 100;
+    cv.setAttribute('aria-label', rec.title + ' 미리보기');
+    thumbWrap.appendChild(cv);
+    card.appendChild(thumbWrap);
+    TArt.drawCustomThumb(cv, rec, performance.now() / 1000);
+
+    const title = document.createElement('h3'); title.className = 'vault-slot-title'; title.textContent = rec.title;
+    card.appendChild(title);
+    const meta = document.createElement('div'); meta.className = 'vault-slot-meta';
+    const dMeta = DATA.customDesignMeta(rec.design), bMeta = DATA.customBgMeta(rec.bg);
+    meta.innerHTML = '<span class="chip">🏰 ' + dMeta.name + '</span><span class="chip">🌌 ' + bMeta.name + '</span><span class="block-count">블록 ' + rec.blocks.length + '개</span>';
+    card.appendChild(meta);
+
+    if (vaultDeleteSlot === slot) {
+      const box = document.createElement('div');
+      box.className = 'vault-confirm-box';
+      const q = document.createElement('p'); q.textContent = '「' + rec.title + '」을(를) 정말 삭제할까요? 되돌릴 수 없어요.';
+      const rowEl = document.createElement('div'); rowEl.className = 'row';
+      const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn small danger'; yes.setAttribute('data-vault-action', 'confirm-delete'); yes.textContent = '삭제';
+      yes.addEventListener('click', function () { Audio.play('click'); deleteVaultStage(slot); });
+      const no = document.createElement('button'); no.type = 'button'; no.className = 'btn small'; no.setAttribute('data-vault-action', 'cancel-delete'); no.textContent = '취소';
+      no.addEventListener('click', function () { Audio.play('click'); vaultDeleteSlot = null; renderVault(); });
+      rowEl.appendChild(yes); rowEl.appendChild(no);
+      box.appendChild(q); box.appendChild(rowEl);
+      card.appendChild(box);
+      return card;
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'vault-slot-actions';
+    function addAct(label, action, cls, fn) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn small ' + (cls || ''); b.setAttribute('data-vault-action', action); b.setAttribute('data-slot', String(slot));
+      b.textContent = label;
+      b.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); fn(); });
+      actions.appendChild(b);
+      return b;
+    }
+    addAct('✏ 편집하기', 'edit', 'primary', function () { openEditor(slot, rec); });
+    addAct('▶ 플레이', 'play', '', function () { playVaultStage(slot); });
+    addAct('📤 공유', 'share', '', function () { shareVaultStage(slot); });
+    addAct('🗑 삭제', 'delete', 'danger', function () { vaultDeleteSlot = slot; renderVault(); });
+    card.appendChild(actions);
+    return card;
+  }
+
+  function createStageInSlot(slot) {
+    if (!account) { vaultMsg = { text: '계정 연동이 필요해요.', kind: 'warn' }; renderVault(); return Promise.resolve(false); }
+    const existing = vaultStages.filter(function (s) { return s.slot === slot; })[0];
+    if (existing) { openEditor(slot, existing); return Promise.resolve(true); }
+    if (vaultLoading) return Promise.resolve(false);
+    const tpl = defaultStageTemplate(slot);
+    vaultMsg = { text: 'SLOT ' + slot + ' 에 새 스테이지를 저장하는 중…', kind: '' };
+    renderVault();
+    return putMyStage(slot, tpl).then(function (out) {
+      if (out.ok) {
+        const rec = normalizeStageRecord(out.stage);
+        upsertVaultStage(rec);
+        vaultMsg = { text: 'SLOT ' + slot + ' 에 새 스테이지를 만들었어요. 에디터에서 자유롭게 꾸며 보세요!', kind: 'ok' };
+        renderVault();
+        openEditor(slot, rec);
+        return true;
+      }
+      vaultMsg = { text: '새 스테이지를 저장하지 못했어요: ' + stageErrorText(out.error), kind: 'warn' };
+      renderVault();
+      return false;
+    });
+  }
+
+  function deleteVaultStage(slot) {
+    if (!account) return Promise.resolve(false);
+    return deleteMyStage(slot).then(function (out) {
+      if (out.ok) {
+        vaultStages = vaultStages.filter(function (s) { return s.slot !== slot; });
+        vaultDeleteSlot = null;
+        vaultMsg = { text: 'SLOT ' + slot + ' 스테이지를 삭제했어요.', kind: 'ok' };
+        renderVault();
+        return true;
+      }
+      if (out.status === 404) {
+        vaultDeleteSlot = null;
+        vaultMsg = { text: '이미 삭제된 스테이지예요 — 목록을 다시 불러옵니다.', kind: 'warn' };
+        loadVaultStages();
+        return false;
+      }
+      vaultDeleteSlot = null;
+      vaultMsg = { text: '삭제하지 못했어요: ' + stageErrorText(out.error), kind: 'warn' };
+      renderVault();
+      return false;
+    });
+  }
+
+  function playVaultStage(slot) {
+    const rec = vaultStages.filter(function (s) { return s.slot === slot; })[0];
+    if (!rec || !account) return false;
+    const stage = DATA.buildCustomStageData(Object.assign({}, rec, { username: account.username, author: account.displayName || account.username }));
+    return startCustomPlay(stage, { type: 'vault', slot: slot });
+  }
+
+  function shareVaultStage(slot) {
+    if (!account) return false;
+    const link = buildShareLink(account.username, slot);
+    copyShareLink(link, '친구에게 이 링크를 보내면 로그인 없이도 내 스테이지를 플레이할 수 있어요!');
+    return link;
+  }
+
+  /* ---------- 공유 링크 ---------- */
+  function buildShareLink(username, slot) {
+    const raw = String(window.location.href || '');
+    const base = raw.split('#')[0].split('?')[0];
+    return base + '#/' + encodeURIComponent(String(username || '').trim().toLowerCase()) + '/' + String(slot);
+  }
+
+  function copyShareLink(link, desc) {
+    const finish = function (copied) {
+      if (copied) showToast('📤 공유 링크를 복사했어요!', 'checkpoint');
+      else openCopyModal(link, desc || '자동 복사가 안 됐어요 — 아래 입력창의 링크를 직접 복사해 주세요.');
+      return copied;
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(link).then(function () { return finish(true); }).catch(function () { return finish(false); });
+      }
+    } catch (e) { /* fall through to modal */ }
+    return Promise.resolve(finish(false));
+  }
+
+  function openCopyModal(link, desc) {
+    copyLinkValue = link;
+    copyOpen = true;
+    const modal = $('copy-modal');
+    if (!modal) return;
+    $('copy-link-input').value = link;
+    $('copy-desc').textContent = desc || '아래 링크를 복사해서 친구에게 보내 보세요!';
+    const m = $('copy-msg');
+    if (m) { m.hidden = true; m.textContent = ''; m.className = 'copy-msg'; }
+    modal.hidden = false;
+    try { $('copy-link-input').focus(); $('copy-link-input').select(); } catch (e) {}
+  }
+
+  function closeCopyModal() {
+    if (!copyOpen) return;
+    copyOpen = false;
+    $('copy-modal').hidden = true;
+  }
+
+  function tryCopyFromModal() {
+    const input = $('copy-link-input');
+    const msg = $('copy-msg');
+    if (!input || !msg) return;
+    try { input.focus(); input.select(); } catch (e) {}
+    const fallback = function () {
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      msg.hidden = false;
+      msg.className = 'copy-msg' + (ok ? '' : ' warn');
+      msg.textContent = ok ? '복사했어요! 이제 친구에게 붙여넣어 보내세요.' : '자동 복사가 안 됐어요 — 선택된 링크를 길게 눌러 직접 복사해 주세요.';
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(copyLinkValue).then(function () {
+          msg.hidden = false; msg.className = 'copy-msg'; msg.textContent = '복사했어요! 이제 친구에게 붙여넣어 보내세요.';
+        }).catch(fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
+
+  /* ---------- 스테이지 에디터 ---------- */
+  function editorDraftPayload() {
+    const blocks = (editorData.blocks || []).map(function (b) { return DATA.normalizeCustomBlock(b); }).filter(Boolean);
+    const title = String(editorData.title || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CUSTOM_CFG.maxTitle);
+    return { title: title, design: editorData.design, bg: editorData.bg, heightM: Math.max(0, Math.floor(Number(editorData.heightM) || 0)), blocks: blocks };
+  }
+  function editorIsDirty() {
+    if (!editorData) return false;
+    return JSON.stringify(editorDraftPayload()) !== editorSavedJson;
+  }
+  function setEditorStatus(text, kind) {
+    editorStatus = { text: text || '', kind: kind || '' };
+    updateEditorChrome();
+  }
+  function updateEditorChrome() {
+    const dirty = editorIsDirty();
+    const state = $('editor-save-state');
+    if (state) {
+      state.className = 'editor-save-state ' + (dirty ? 'dirty' : 'saved');
+      state.textContent = editorSaving ? '저장 중…' : (dirty ? '● 저장 안 됨' : '✓ 저장됨');
+    }
+    const stEl = $('editor-status');
+    if (stEl) {
+      stEl.className = 'editor-status' + (editorStatus.kind ? ' ' + editorStatus.kind : '');
+      stEl.textContent = editorStatus.text || (dirty ? '저장하지 않은 변경이 있어요 — 💾 저장을 눌러 주세요' : '');
+    }
+    const sb = $('btn-editor-share'); if (sb) sb.disabled = editorSaving;
+    const sv = $('btn-editor-save');
+    if (sv) { sv.disabled = editorSaving; sv.textContent = editorSaving ? '저장 중…' : '💾 저장'; }
+    const bk = $('btn-editor-back'); if (bk) bk.textContent = editorBackArmed ? '⚠ 확인 후 나가기' : '← 보관소';
+  }
+  function updateEditorCamUI() {
+    const maxCam = CUSTOM_CFG.maxRows * CUSTOM_CFG.grid - 270 + 40;
+    editorCam = Math.max(0, Math.min(maxCam, Math.round(Number(editorCam) || 0)));
+    const sl = $('editor-scroll');
+    if (sl) { sl.min = '0'; sl.max = String(maxCam); sl.value = String(editorCam); }
+    const alt = $('editor-alt-label');
+    if (alt) alt.textContent = '고도 ' + editorCam + ' ~ ' + (editorCam + 270) + 'px';
+    const row = $('editor-row-label');
+    if (row) row.textContent = '행 ' + (Math.floor(editorCam / CUSTOM_CFG.grid) + 1) + ' ~ ' + Math.floor((editorCam + 270) / CUSTOM_CFG.grid) + ' (최대 ' + CUSTOM_CFG.maxRows + '행)';
+  }
+
+  function setEditorTool(type) {
+    if (type !== 'erase' && !CUSTOM_BLOCK_META[type]) return false;
+    editorTool = type;
+    renderEditorPalette();
+    return true;
+  }
+  function setEditorDesign(id) {
+    if (!editorData || DATA.CUSTOM_STAGE_DESIGN_IDS.indexOf(id) === -1) return false;
+    editorData.design = id; editorBackArmed = false;
+    renderEditorChips(); updateEditorChrome(); return true;
+  }
+  function setEditorBg(id) {
+    if (!editorData || DATA.CUSTOM_STAGE_BG_IDS.indexOf(id) === -1) return false;
+    editorData.bg = id; editorBackArmed = false;
+    renderEditorChips(); updateEditorChrome(); return true;
+  }
+  function setEditorWidth(n) {
+    editorWidth = Math.max(1, Math.min(CUSTOM_CFG.maxWidth, Math.floor(Number(n) || 2)));
+    const el = $('editor-width'); if (el) el.value = String(editorWidth);
+    renderEditorPalette();
+    return editorWidth;
+  }
+  function setEditorSpan(n) {
+    editorSpan = Math.max(1, Math.min(CUSTOM_CFG.maxSpan, Math.floor(Number(n) || 4)));
+    const el = $('editor-span'); if (el) el.value = String(editorSpan);
+    renderEditorPalette();
+    return editorSpan;
+  }
+  function setEditorCam(v) {
+    editorCam = v;
+    updateEditorCamUI();
+    drawEditor();
+    return editorCam;
+  }
+  function setEditorNameValue(value) {
+    if (!editorData) return;
+    editorData.title = String(value === undefined || value === null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, CUSTOM_CFG.maxTitle);
+    editorBackArmed = false;
+    updateEditorChrome();
+  }
+
+  function renderEditorChips() {
+    const dEl = $('editor-designs');
+    if (dEl) {
+      dEl.innerHTML = '';
+      (DATA.CUSTOM_STAGE_CONFIG ? DATA.CUSTOM_STAGE_CONFIG.designs : []).forEach(function (d) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'editor-chip' + (editorData && editorData.design === d.id ? ' active' : '');
+        b.setAttribute('data-design', d.id);
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', editorData && editorData.design === d.id ? 'true' : 'false');
+        const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = d.colors.body;
+        b.appendChild(sw); b.appendChild(document.createTextNode(d.name));
+        b.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); setEditorDesign(d.id); drawEditor(); });
+        dEl.appendChild(b);
+      });
+    }
+    const bEl = $('editor-bgs');
+    if (bEl) {
+      bEl.innerHTML = '';
+      (DATA.CUSTOM_STAGE_CONFIG ? DATA.CUSTOM_STAGE_CONFIG.backgrounds : []).forEach(function (g) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'editor-chip' + (editorData && editorData.bg === g.id ? ' active' : '');
+        b.setAttribute('data-bg', g.id);
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', editorData && editorData.bg === g.id ? 'true' : 'false');
+        const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = (g.sky && g.sky[2]) || '#33569e';
+        b.appendChild(sw); b.appendChild(document.createTextNode(g.name));
+        b.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); setEditorBg(g.id); drawEditor(); });
+        bEl.appendChild(b);
+      });
+    }
+  }
+
+  function renderEditorPalette() {
+    const pEl = $('editor-palette');
+    if (!pEl) return;
+    pEl.innerHTML = '';
+    CUSTOM_CFG.blockTypes.forEach(function (bt) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'editor-chip' + (editorTool === bt.id ? ' active' : '');
+      b.setAttribute('data-block-type', bt.id);
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', editorTool === bt.id ? 'true' : 'false');
+      b.title = bt.desc;
+      b.textContent = bt.icon + ' ' + bt.name;
+      b.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); setEditorTool(bt.id); });
+      pEl.appendChild(b);
+    });
+    const e = document.createElement('button');
+    e.type = 'button';
+    e.className = 'editor-chip erase' + (editorTool === 'erase' ? ' active' : '');
+    e.setAttribute('data-block-type', 'erase');
+    e.setAttribute('role', 'radio');
+    e.setAttribute('aria-checked', editorTool === 'erase' ? 'true' : 'false');
+    e.title = '블록 지우기';
+    e.textContent = '🧹 지우개';
+    e.addEventListener('click', function () { Audio.unlock(); Audio.play('click'); setEditorTool('erase'); });
+    pEl.appendChild(e);
+    const hint = $('editor-hint');
+    if (hint) {
+      if (editorTool === 'erase') {
+        hint.textContent = '🧹 지우개 모드 — 지우고 싶은 블록을 클릭하거나 드래그하세요 · 출발점은 지면 왼쪽 고정이에요';
+      } else {
+        const meta = CUSTOM_BLOCK_META[editorTool];
+        const extra = (editorTool === 'moving' || editorTool === 'elevator') ? (' · 이동 거리 ' + editorSpan + '칸') : '';
+        hint.textContent = (meta ? (meta.icon + ' ' + meta.name + ' — ' + meta.desc) : '') + extra + ' · 캔버스를 클릭·드래그해 설치 (가로 ' + editorWidth + '칸) · 출발점은 지면 왼쪽 고정이에요';
+      }
+    }
+  }
+
+  function openEditor(slot, rec) {
+    if (!account) { showToast('계정 연동이 필요해요.', 'warn'); return false; }
+    const norm = normalizeStageRecord(Object.assign({}, rec || {}, { slot: slot }));
+    if (!norm) return false;
+    editorSlot = slot;
+    editorData = { title: norm.title, design: norm.design, bg: norm.bg, heightM: norm.heightM, blocks: norm.blocks.map(function (b) { return Object.assign({}, b); }) };
+    editorSavedJson = JSON.stringify(editorDraftPayload());
+    editorTool = 'solid'; editorWidth = CUSTOM_CFG.defaultWidth || 2; editorSpan = CUSTOM_CFG.defaultSpan || 4;
+    editorCam = 0; editorPainting = false; editorLastCell = ''; editorHover = null; editorBackArmed = false;
+    editorStatus = { text: '', kind: '' };
+    $('editor-name').value = editorData.title;
+    $('editor-width').value = String(editorWidth);
+    $('editor-span').value = String(editorSpan);
+    $('editor-slot-label').textContent = 'SLOT ' + slot;
+    renderEditorChips();
+    renderEditorPalette();
+    updateEditorChrome();
+    updateEditorCamUI();
+    showScreen('s-editor');
+    drawEditor();
+    return true;
+  }
+
+  function placeEditorBlock(col, row, type) {
+    if (!editorData) return false;
+    const meta = CUSTOM_BLOCK_META[type || editorTool];
+    if (!meta) return false;
+    row = Math.floor(Number(row)); col = Math.floor(Number(col));
+    if (!(row >= 1 && row <= CUSTOM_CFG.maxRows)) return false;
+    if (!(col >= 0 && col < CUSTOM_CFG.cols)) return false;
+    let w = Math.max(1, Math.min(CUSTOM_CFG.maxWidth, meta.wide ? editorWidth : 1));
+    if (col + w > CUSTOM_CFG.cols) col = CUSTOM_CFG.cols - w;
+    if (col < 0) return false;
+    const block = { type: meta.id, x: col, y: row, w: w };
+    if (meta.id === 'moving') {
+      const room = CUSTOM_CFG.cols - col;
+      if (room < 2) { setEditorStatus('이동 발판은 오른쪽 벽에서 한 칸 이상 띄워 놓아 주세요.', 'warn'); return false; }
+      if (w > room - 1) w = room - 1;
+      block.w = w;
+      block.span = Math.max(1, Math.min(editorSpan, CUSTOM_CFG.maxSpan, room - w));
+    } else if (meta.id === 'elevator') {
+      if (row >= CUSTOM_CFG.maxRows) { setEditorStatus('수직 이동 발판은 맨 위 행에 놓을 수 없어요.', 'warn'); return false; }
+      block.span = Math.max(1, Math.min(editorSpan, CUSTOM_CFG.maxSpan, CUSTOM_CFG.maxRows - row));
+    }
+    let next = editorData.blocks.filter(function (b) {
+      if (meta.id === 'goal' && b.type === 'goal') return false;   /* 정상 깃발은 1개만 */
+      if (b.y !== row) return true;
+      return !(b.x < col + w && b.x + b.w > col);
+    });
+    if (next.length >= CUSTOM_CFG.maxBlocks) {
+      setEditorStatus('블록은 최대 ' + CUSTOM_CFG.maxBlocks + '개까지 놓을 수 있어요.', 'warn');
+      return false;
+    }
+    next.push(block);
+    editorData.blocks = next;
+    editorBackArmed = false;
+    editorStatus = { text: '', kind: '' };
+    updateEditorChrome();
+    return true;
+  }
+
+  function eraseEditorBlock(col, row) {
+    if (!editorData) return false;
+    col = Math.floor(Number(col)); row = Math.floor(Number(row));
+    const before = editorData.blocks.length;
+    editorData.blocks = editorData.blocks.filter(function (b) { return !(b.y === row && col >= b.x && col < b.x + b.w); });
+    if (editorData.blocks.length === before) return false;
+    editorBackArmed = false;
+    editorStatus = { text: '', kind: '' };
+    updateEditorChrome();
+    return true;
+  }
+
+  function editorCellFromEvent(e) {
+    const cv = $('editor-canvas');
+    if (!cv) return null;
+    const rect = cv.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const lx = (e.clientX - rect.left) / rect.width * 480;
+    const ly = (e.clientY - rect.top) / rect.height * 270;
+    if (lx < 0 || lx >= 480 || ly < 0 || ly >= 270) return null;
+    const alt = editorCam + (270 - ly);
+    return {
+      col: Math.max(0, Math.min(CUSTOM_CFG.cols - 1, Math.floor(lx / CUSTOM_CFG.grid))),
+      row: Math.floor(alt / CUSTOM_CFG.grid)
+    };
+  }
+
+  function editorApplyAt(cell) {
+    if (!cell || !editorData) return false;
+    const key = cell.col + ',' + cell.row;
+    if (key === editorLastCell) return false;
+    editorLastCell = key;
+    if (editorTool === 'erase') return eraseEditorBlock(cell.col, cell.row);
+    return placeEditorBlock(cell.col, cell.row, editorTool);
+  }
+
+  function drawEditorBlock(ctx, b, i, px, py, pw, sy, t) {
+    const G = CUSTOM_CFG.grid;
+    if (b.type === 'spike') {
+      TArt.drawSpike(ctx, px + 2, sy, Math.max(4, pw - 4), t, i);
+      return;
+    }
+    const kind = (b.type === 'solid' || b.type === 'moving' || b.type === 'elevator' || b.type === 'checkpoint') ? 'custom' : (b.type === 'goal' ? 'summit' : b.type);
+    let move = null;
+    if (b.type === 'moving') move = { toX: (b.x + (b.span || 4)) * G, toY: py, speed: CUSTOM_CFG.moverSpeed, phase: 0, dwell: CUSTOM_CFG.moverDwell };
+    else if (b.type === 'elevator') move = { toX: px, toY: (b.y + (b.span || 4)) * G, speed: CUSTOM_CFG.moverSpeed, phase: 0, dwell: CUSTOM_CFG.moverDwell };
+    TArt.drawPlatform(ctx, { id: i + 1, kind: kind, x: px, y: py, baseX: px, baseY: py, w: pw, design: editorData.design, move: move, shakeT: 0, bounceAnim: 0 }, px, sy, t);
+    if (b.type === 'checkpoint') TArt.drawCheckpoint(ctx, Math.round(px + pw / 2), sy, false, t, false);
+    if (b.type === 'goal') TArt.drawGoal(ctx, Math.round(px + pw / 2), sy, false, t);
+    if (move) {
+      const SY2 = function (alt) { return 270 - (alt - editorCam); };
+      ctx.strokeStyle = 'rgba(255, 226, 120, 0.6)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(px + pw / 2, sy);
+      ctx.lineTo(move.toX + pw / 2, SY2(move.toY));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function drawEditor() {
+    if (!editorData) return;
+    const cv = $('editor-canvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const t = performance.now() / 1000;
+    const G = CUSTOM_CFG.grid;
+    const cam = editorCam;
+    const SY = function (alt) { return 270 - (alt - cam); };
+    TArt.drawBackdrop(ctx, { custom: true, customBg: editorData.bg, customDesign: editorData.design, heightPx: CUSTOM_CFG.maxRows * G }, cam, t);
+    const dm = DATA.customDesignMeta(editorData.design);
+    const gy = SY(0);
+    if (gy < 270) {
+      TArt.rect(ctx, 0, gy, 480, 270 - gy + 4, dm.colors.dark);
+      TArt.rect(ctx, 0, gy, 480, 4, dm.colors.top);
+      TArt.rect(ctx, 0, gy + 4, 480, 2, dm.colors.body);
+    }
+    /* 격자 */
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= CUSTOM_CFG.cols; c++) {
+      const x = Math.round(c * G) + 0.5;
+      ctx.strokeStyle = (c % 4 === 0) ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 270); ctx.stroke();
+    }
+    const firstRow = Math.max(0, Math.floor(cam / G));
+    const lastRow = Math.min(CUSTOM_CFG.maxRows, Math.ceil((cam + 270) / G));
+    for (let r = firstRow; r <= lastRow; r++) {
+      const y = Math.round(SY(r * G)) + 0.5;
+      ctx.strokeStyle = (r % 5 === 0) ? 'rgba(255,226,120,0.28)' : 'rgba(255,255,255,0.09)';
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(480, y); ctx.stroke();
+    }
+    /* 출발점 (지면 고정) */
+    const sx = CUSTOM_CFG.startX;
+    if (gy > -24 && gy < 300) {
+      TArt.rect(ctx, sx - 1, gy - 16, 2, 16, '#ffd23e');
+      TArt.rect(ctx, sx + 1, gy - 16, 9, 5, '#ffd23e');
+      TArt.rect(ctx, sx - 12, gy - 25, 26, 10, 'rgba(5,9,32,0.78)');
+      ctx.fillStyle = '#ffe9a6';
+      ctx.font = 'bold 7px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('출발', sx + 1, gy - 17);
+    }
+    /* 블록 */
+    editorData.blocks.forEach(function (b, i) {
+      const px = b.x * G, py = b.y * G, pw = b.w * G;
+      const sy = SY(py);
+      if (sy < -20 || sy > 290) return;
+      drawEditorBlock(ctx, b, i, px, py, pw, sy, t);
+    });
+    /* 커서 미리보기 */
+    if (editorHover && editorHover.row >= 1 && editorHover.row <= CUSTOM_CFG.maxRows) {
+      const w = editorTool === 'erase' ? 1 : Math.max(1, Math.min(CUSTOM_CFG.maxWidth, editorWidth));
+      let col = Math.min(editorHover.col, CUSTOM_CFG.cols - w);
+      const hx = col * G, hy = SY(editorHover.row * G);
+      ctx.strokeStyle = editorTool === 'erase' ? 'rgba(255,120,100,0.95)' : 'rgba(255,226,120,0.95)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hx + 1, hy + 1, w * G - 2, G - 2);
+      ctx.lineWidth = 1;
+    }
+  }
+
+  function saveEditor() {
+    if (editorSaving) return Promise.resolve(false);
+    if (!account) { setEditorStatus('계정 연동이 필요해요.', 'warn'); return Promise.resolve(false); }
+    if (!editorData) return Promise.resolve(false);
+    const payload = editorDraftPayload();
+    if (!payload.title) { setEditorStatus('스테이지 타워 이름을 1~24자로 입력해 주세요.', 'warn'); try { $('editor-name').focus(); } catch (e) {} return Promise.resolve(false); }
+    if (payload.blocks.length > CUSTOM_CFG.maxBlocks) { setEditorStatus('블록은 최대 ' + CUSTOM_CFG.maxBlocks + '개까지 저장할 수 있어요.', 'warn'); return Promise.resolve(false); }
+    editorSaving = true;
+    editorStatus = { text: '서버에 저장하는 중…', kind: '' };
+    updateEditorChrome();
+    return putMyStage(editorSlot, payload).then(function (out) {
+      editorSaving = false;
+      if (out.ok) {
+        const rec = normalizeStageRecord(out.stage);
+        if (rec) {
+          upsertVaultStage(rec);
+          editorData = { title: rec.title, design: rec.design, bg: rec.bg, heightM: rec.heightM, blocks: rec.blocks.map(function (b) { return Object.assign({}, b); }) };
+          $('editor-name').value = editorData.title;
+          editorSavedJson = JSON.stringify(editorDraftPayload());
+          editorStatus = { text: '✓ 서버에 저장했어요 · SLOT ' + editorSlot + ' · ' + fmtSyncTime(rec.updatedAt), kind: 'ok' };
+        }
+        updateEditorChrome();
+        drawEditor();
+        return true;
+      }
+      editorStatus = { text: '저장 실패 — ' + stageErrorText(out.error), kind: 'warn' };
+      updateEditorChrome();
+      return false;
+    });
+  }
+
+  function shareEditor() {
+    if (!account) { setEditorStatus('공유하려면 계정 연동이 필요해요.', 'warn'); return Promise.resolve(false); }
+    const doCopy = function () {
+      const link = buildShareLink(account.username, editorSlot);
+      editorStatus = { text: '🔗 공유 링크: ' + link, kind: 'ok' };
+      updateEditorChrome();
+      return copyShareLink(link, '자동 복사가 안 됐어요 — 아래 입력창의 링크를 직접 복사해 주세요.').then(function (copied) {
+        if (!copied) setEditorStatus('🔗 공유 링크를 준비했어요 — 복사 창에서 링크를 복사해 주세요. ' + link, 'ok');
+        return true;
+      });
+    };
+    if (!editorIsDirty() && editorSavedJson) return doCopy();
+    editorStatus = { text: '공유하기 전에 최신 내용을 서버에 저장하는 중…', kind: '' };
+    updateEditorChrome();
+    return saveEditor().then(function (ok) {
+      if (!ok) { setEditorStatus('공유하려면 먼저 저장해야 해요 — 저장에 실패해 링크를 복사하지 않았습니다.', 'warn'); return false; }
+      return doCopy();
+    });
+  }
+
+  function editorTestPlay() {
+    if (!editorData) return false;
+    const payload = editorDraftPayload();
+    const stage = DATA.buildCustomStageData(Object.assign({}, payload, {
+      username: account ? account.username : '', author: account ? (account.displayName || account.username) : '',
+      slot: editorSlot, title: payload.title || '나의 스테이지'
+    }));
+    return startCustomPlay(stage, { type: 'editor-test', slot: editorSlot });
+  }
+
+  function returnToEditorFromTest() {
+    clearGameOverlays();
+    if (editorData) { showScreen('s-editor'); drawEditor(); }
+    else openVault();
+  }
+
+  function editorBack() {
+    if (editorIsDirty() && !editorBackArmed) {
+      editorBackArmed = true;
+      setEditorStatus('저장하지 않은 변경이 있어요 — 저장하려면 💾 저장, 그냥 나가려면 ← 보관소를 한 번 더 눌러 주세요.', 'warn');
+      return false;
+    }
+    editorBackArmed = false;
+    openVault();
+    return true;
+  }
+
+  /* ---------- 커스텀 / 공유 스테이지 플레이 ---------- */
+  function startCustomPlay(stage, source) {
+    if (!stage) return false;
+    currentCustomStage = stage;
+    currentCustomSource = source || { type: 'vault' };
+    currentStageIdx = -1;
+    resultShown = false;
+    for (const k in hudCache) delete hudCache[k];
+    $('paused').hidden = true;
+    $('result').hidden = true;
+    $('tip').hidden = true;
+    $('toast').className = 'toast';
+    $('btn-quit').textContent = (source && source.type === 'shared') ? '타워 선택' : (source && source.type === 'editor-test' ? '에디터' : '보관소');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    Game.setModes(activeModes());
+    showScreen('s-game');
+    return Game.startCustomStage(stage);
+  }
+
+  /* 현재 스테이지를 처음부터 즉시 다시 시작 — R 키 · 다시 시작/다시 도전 버튼 공용 경로 */
+  function restartCurrentStage() {
+    if (currentCustomStage) {
+      resultShown = false;
+      for (const k in hudCache) delete hudCache[k];
+      $('paused').hidden = true;
+      $('result').hidden = true;
+      $('tip').hidden = true;
+      $('toast').className = 'toast';
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      Game.setModes(activeModes());
+      showScreen('s-game');
+      return Game.startCustomStage(currentCustomStage);
+    }
+    if (currentStageIdx >= 0 && currentStageIdx < STAGES.length) {
+      startStage(currentStageIdx);
+      return true;
+    }
+    return false;
+  }
+
+  /* ---------- 공유 링크 진입 (#/<username>/<slot> 또는 ?stage=<username>/<slot>) ---------- */
+  function parseSharedRoute() {
+    const hash = String(window.location.hash || '');
+    let m = hash.match(/^#\/([^/?#]+)\/([^/?#]+)\/?$/);
+    let username = '', slot = '';
+    if (m) { try { username = decodeURIComponent(m[1]); } catch (e) { username = m[1]; } slot = m[2]; }
+    else {
+      try {
+        const q = new URLSearchParams(window.location.search || '');
+        const raw = q.get('stage');
+        if (raw) {
+          const parts = String(raw).split('/');
+          if (parts.length === 2) { try { username = decodeURIComponent(parts[0]); } catch (e) { username = parts[0]; } slot = parts[1]; }
+        }
+      } catch (e) {}
+    }
+    username = String(username || '').trim().toLowerCase();
+    slot = String(slot || '').trim();
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return null;
+    if (!/^[1-3]$/.test(slot)) return null;
+    return { username: username, slot: parseInt(slot, 10) };
+  }
+
+  function clearSharedHash() {
+    try {
+      const base = window.location.href.split('#')[0].split('?')[0];
+      if (window.location.hash) history.replaceState(null, '', base);
+    } catch (e) {}
+    sharedRoute = null;
+  }
+
+  let sharedErrorTimer = 0;
+
+  function renderSharedScreen() {
+    const raw = sharedStageRaw;
+    const route = sharedRoute;
+    $('shared-title').textContent = sharedLoading ? '공유 스테이지를 불러오는 중…' : (raw ? raw.title : '공유 스테이지');
+    $('shared-author').textContent = raw
+      ? ((raw.displayName || raw.username || '') + ' (@' + (raw.username || '') + ') · SLOT ' + raw.slot)
+      : (route ? ('@' + route.username + ' · SLOT ' + route.slot) : '—');
+    const chips = $('shared-chips');
+    if (chips) {
+      if (raw) {
+        const dMeta = DATA.customDesignMeta(raw.design), bMeta = DATA.customBgMeta(raw.bg);
+        chips.innerHTML = '<span class="chip">🏰 ' + dMeta.name + '</span><span class="chip">🌌 ' + bMeta.name + '</span>'
+          + '<span class="chip">🧱 블록 ' + (Array.isArray(raw.blocks) ? raw.blocks.length : 0) + '개</span>'
+          + '<span class="chip">📏 ' + (raw.heightM || Math.round((raw.blocks || []).reduce(function (mx, b) { return Math.max(mx, (b.y || 0) * CUSTOM_CFG.grid); }, 20) / 2)) + 'm</span>'
+          + '<span class="chip">🔓 로그인 없이 플레이 가능</span>';
+      } else chips.innerHTML = '';
+    }
+    $('shared-desc').textContent = raw
+      ? '친구가 만든 나만의 스테이지예요! 블록을 밟고 정상 깃발까지 올라가 보세요. 커스텀 스테이지는 공식 타워의 진행도 · 코인 보상과 따로 기록됩니다.'
+      : (sharedLoading ? '서버에서 스테이지 정보를 가져오는 중이에요…' : '공유 스테이지를 불러오지 못했어요.');
+    const msgEl = $('shared-msg');
+    if (msgEl) {
+      if (sharedMsg) { msgEl.hidden = false; msgEl.textContent = sharedMsg; }
+      else { msgEl.hidden = true; msgEl.textContent = ''; }
+    }
+    const playBtn = $('btn-shared-play');
+    if (playBtn) { playBtn.disabled = !raw || sharedLoading; playBtn.hidden = !raw; }
+    const cv = $('shared-thumb');
+    if (cv && raw) TArt.drawCustomThumb(cv, raw, performance.now() / 1000);
+  }
+
+  function openSharedStage(route) {
+    sharedRoute = route || parseSharedRoute();
+    if (!sharedRoute) return Promise.resolve(false);
+    sharedStageRaw = null;
+    sharedMsg = '';
+    sharedLoading = true;
+    clearTimeout(sharedErrorTimer);
+    renderSharedScreen();
+    showScreen('s-shared');
+    const apiBase = stageApiBase();
+    if (!apiBase) {
+      sharedLoading = false;
+      sharedMsg = '공유 스테이지를 불러올 서버 주소가 설정되지 않았습니다. 메인 화면으로 돌아갑니다.';
+      renderSharedScreen();
+      return Promise.resolve(false);
+    }
+    const myRoute = sharedRoute;
+    const url = apiBase + '/stages/public/' + encodeURIComponent(myRoute.username) + '/' + myRoute.slot;
+    return fetch(url, { method: 'GET' })
+      .then(function (res) { return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; }); })
+      .then(function (out) {
+        if (sharedRoute !== myRoute) return false;
+        sharedLoading = false;
+        if (out.res.ok && out.data && out.data.ok === true && out.data.stage) {
+          sharedStageRaw = out.data.stage;
+          sharedMsg = '';
+          renderSharedScreen();
+          return true;
+        }
+        if (out.res.status === 404) {
+          sharedStageRaw = null;
+          sharedMsg = '존재하지 않거나 삭제된 스테이지예요. 잠시 후 메인 화면으로 돌아갑니다.';
+          renderSharedScreen();
+          sharedErrorTimer = setTimeout(function () {
+            if (screen === 's-shared' && sharedRoute === myRoute) { clearSharedHash(); showScreen('s-title'); }
+          }, 2200);
+          return false;
+        }
+        sharedMsg = (out.data && out.data.error) ? String(out.data.error) : ('공유 스테이지를 불러오지 못했어요. (HTTP ' + out.res.status + ')');
+        renderSharedScreen();
+        return false;
+      })
+      .catch(function () {
+        if (sharedRoute !== myRoute) return false;
+        sharedLoading = false;
+        sharedMsg = '서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+        renderSharedScreen();
+        return false;
+      });
+  }
+
+  function playSharedStage() {
+    if (!sharedStageRaw) return false;
+    const raw = sharedStageRaw;
+    const stage = DATA.buildCustomStageData(Object.assign({}, raw, { username: raw.username, author: raw.displayName || raw.username }));
+    return startCustomPlay(stage, { type: 'shared', username: raw.username, slot: raw.slot });
+  }
+
+  function wireCustomUI() {
+    if ($('btn-vault-back')) $('btn-vault-back').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); showScreen('s-stages'); });
+    if ($('btn-vault-refresh')) $('btn-vault-refresh').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); loadVaultStages(); });
+    if ($('btn-editor-back')) $('btn-editor-back').addEventListener('click', function () { Audio.play('click'); editorBack(); });
+    if ($('btn-editor-vault')) $('btn-editor-vault').addEventListener('click', function () { Audio.play('click'); editorBack(); });
+    if ($('btn-editor-save')) $('btn-editor-save').addEventListener('click', function () { Audio.unlock(); saveEditor(); });
+    if ($('btn-editor-test')) $('btn-editor-test').addEventListener('click', function () { Audio.unlock(); Audio.play('start'); editorTestPlay(); });
+    if ($('btn-editor-share')) $('btn-editor-share').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); shareEditor(); });
+    if ($('editor-name')) {
+      $('editor-name').addEventListener('input', function () {
+        const el = $('editor-name');
+        let v = el.value.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, CUSTOM_CFG.maxTitle);
+        if (v !== el.value) el.value = v;
+        setEditorNameValue(v);
+      });
+      $('editor-name').addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); try { $('editor-name').blur(); } catch (err) {} }
+      });
+    }
+    if ($('editor-width')) $('editor-width').addEventListener('change', function () { setEditorWidth($('editor-width').value); });
+    if ($('editor-span')) $('editor-span').addEventListener('change', function () { setEditorSpan($('editor-span').value); });
+    if ($('editor-scroll')) $('editor-scroll').addEventListener('input', function () { setEditorCam($('editor-scroll').value); });
+    if ($('editor-up')) $('editor-up').addEventListener('click', function () { Audio.unlock(); setEditorCam(editorCam + 80); });
+    if ($('editor-down')) $('editor-down').addEventListener('click', function () { Audio.unlock(); setEditorCam(editorCam - 80); });
+    const cv = $('editor-canvas');
+    if (cv) {
+      cv.addEventListener('pointerdown', function (e) {
+        if (!editorData) return;
+        e.preventDefault();
+        Audio.unlock();
+        editorPainting = true; editorLastCell = '';
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+        const cell = editorCellFromEvent(e);
+        editorHover = cell;
+        editorApplyAt(cell);
+        drawEditor();
+      });
+      cv.addEventListener('pointermove', function (e) {
+        if (!editorData) return;
+        const cell = editorCellFromEvent(e);
+        if (editorPainting) {
+          if (cell) editorApplyAt(cell);
+          editorHover = cell;
+          drawEditor();
+        } else if (cell && (!editorHover || editorHover.col !== cell.col || editorHover.row !== cell.row)) {
+          editorHover = cell; drawEditor();
+        }
+      });
+      const endPaint = function () { editorPainting = false; editorLastCell = ''; };
+      cv.addEventListener('pointerup', endPaint);
+      cv.addEventListener('pointercancel', endPaint);
+      cv.addEventListener('pointerleave', function () { if (!editorPainting) { editorHover = null; drawEditor(); } });
+      cv.addEventListener('wheel', function (e) {
+        if (screen !== 's-editor') return;
+        e.preventDefault();
+        setEditorCam(editorCam + (e.deltaY > 0 ? -60 : 60));
+      }, { passive: false });
+    }
+    if ($('btn-shared-tostages')) $('btn-shared-tostages').addEventListener('click', function () { Audio.play('click'); clearSharedHash(); showScreen('s-title'); });
+    if ($('btn-shared-play')) $('btn-shared-play').addEventListener('click', function () { Audio.unlock(); Audio.play('start'); playSharedStage(); });
+    ['btn-copy-close', 'btn-copy-close2'].forEach(function (id) { if ($(id)) $(id).addEventListener('click', function () { closeCopyModal(); }); });
+    if ($('btn-copy-again')) $('btn-copy-again').addEventListener('click', function () { Audio.unlock(); tryCopyFromModal(); });
+    if ($('copy-modal')) $('copy-modal').addEventListener('pointerdown', function (e) { if (e.target === $('copy-modal')) closeCopyModal(); });
+    if ($('copy-link-input')) $('copy-link-input').addEventListener('focus', function () { try { this.select(); } catch (e) {} });
+  }
+
+  function startEditorLoop() {
+    setInterval(function () { if (screen === 's-editor' && editorData) drawEditor(); }, 110);
   }
 
   /* =========================================================
@@ -2754,7 +4074,11 @@
   function onKeyDown(e) {
     const code = e.code || '';
     const t = e.target;
-    const typing = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable));
+    const typing = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable));
+    if (copyOpen) {
+      if (code === 'Escape') { e.preventDefault(); closeCopyModal(); }
+      return;
+    }
     if (accountOpen) {
       /* 계정 모달이 열려 있으면 입력칸 타이핑을 방해하지 않고 Esc 로만 닫습니다. */
       if (code === 'Escape') { e.preventDefault(); closeAccount(); return; }
@@ -2790,6 +4114,15 @@
         e.preventDefault();
         if (!$('result').hidden) return;
         togglePause();
+        return;
+      }
+      /* R — 현재 스테이지를 처음부터 즉시 다시 시작 (공식 타워 · 커스텀/공유 모두, 버튼과 같은 경로)
+         입력칸 포커스 · 일시정지 · 결과 창 · 모달 열림 상태에서는 동작하지 않습니다. */
+      if ((code === 'KeyR' || String(e.key || '').toLowerCase() === 'r') && !typing) {
+        e.preventDefault();
+        if (resultShown || !$('result').hidden || !$('paused').hidden || Game.isOver() || Game.isCleared()) return;
+        Audio.unlock();
+        restartCurrentStage();
         return;
       }
       if (code === 'KeyM') { e.preventDefault(); toggleMute(); return; }
@@ -2864,8 +4197,8 @@
     });
     $('btn-pause').addEventListener('click', function () { togglePause(); });
     $('btn-resume').addEventListener('click', function () { togglePause(false); });
-    $('btn-restart').addEventListener('click', function () { Audio.play('click'); startStage(currentStageIdx); });
-    $('btn-quit').addEventListener('click', function () { Audio.play('click'); quitToStages(); });
+    $('btn-restart').addEventListener('click', function () { Audio.play('click'); restartCurrentStage(); });
+    $('btn-quit').addEventListener('click', function () { Audio.play('click'); quitCurrent(); });
 
     // shop / inventory modal
     document.querySelectorAll('.shop-toggle').forEach(function (b) {
@@ -2959,6 +4292,7 @@
      ========================================================= */
   function init() {
     wire();
+    wireCustomUI();
     applyMute();
     refreshTitle();
     updateWalletUI(false);
@@ -2977,12 +4311,21 @@
     });
     startTitleLoop();
     startThumbLoop();
+    startEditorLoop();
     setInterval(function () { if (shopOpen) paintShopPreviews(); }, 120);
     renderAccountUI();
     showScreen('s-title');
-    /* 저장된 세션이 있으면 서버의 최신 진행 데이터를 조용히 받아옵니다 (다른 기기에서 바꾼 내용 반영).
-       서버 URL 미설정 · 오프라인이어도 게임은 localStorage 만으로 정상 동작합니다. */
-    if (account && accountApiBase()) {
+    window.addEventListener('hashchange', function () {
+      const r = parseSharedRoute();
+      if (r) openSharedStage(r);
+    });
+    /* 공유 링크(#/<username>/<slot> 또는 ?stage=<username>/<slot>)로 들어오면 해당 스테이지 화면을 엽니다. */
+    const sharedStart = parseSharedRoute();
+    if (sharedStart) {
+      openSharedStage(sharedStart);
+    } else if (account && accountApiBase()) {
+      /* 저장된 세션이 있으면 서버의 최신 진행 데이터를 조용히 받아옵니다 (다른 기기에서 바꾼 내용 반영).
+         서버 URL 미설정 · 오프라인이어도 게임은 localStorage 만으로 정상 동작합니다. */
       pullSaveFromServer().then(function (out) {
         if (out && out.ok) renderAccountUI();
       });
@@ -3065,7 +4408,38 @@
     closeAccount: closeAccount,
     syncNow: syncNow,
     pushSave: pushSaveToServer,
-    pullSave: pullSaveFromServer
+    pullSave: pullSaveFromServer,
+    /* 나만의 스테이지 만들기 (보관소 · 에디터 · 공유 링크) — test/debug helpers */
+    CUSTOM_CFG: CUSTOM_CFG,
+    isAddonOn: isAddonOn, toggleAddon: toggleAddon, customVaultVisible: customVaultVisible,
+    vaultState: function () {
+      return { screen: screen, stages: vaultStages.map(function (s) { return Object.assign({}, s, { blocks: s.blocks.map(function (b) { return Object.assign({}, b); }) }); }), loaded: vaultLoaded, loading: vaultLoading, msg: vaultMsg.text, msgKind: vaultMsg.kind, deleteSlot: vaultDeleteSlot, maxSlots: CUSTOM_MAX_SLOTS };
+    },
+    openVault: openVault, loadVaultStages: loadVaultStages, createStageInSlot: createStageInSlot,
+    deleteVaultStage: deleteVaultStage, playVaultStage: playVaultStage,
+    editVaultStage: function (slot) { const rec = vaultStages.filter(function (s) { return s.slot === slot; })[0]; return rec ? openEditor(slot, rec) : false; },
+    shareVaultStage: shareVaultStage,
+    editorState: function () {
+      return {
+        open: screen === 's-editor', slot: editorSlot,
+        title: editorData ? editorData.title : '', design: editorData ? editorData.design : '', bg: editorData ? editorData.bg : '',
+        blocks: editorData ? editorData.blocks.map(function (b) { return Object.assign({}, b); }) : [],
+        tool: editorTool, width: editorWidth, span: editorSpan, cam: editorCam,
+        dirty: editorIsDirty(), saving: editorSaving, status: editorStatus.text, statusKind: editorStatus.kind, savedJson: editorSavedJson
+      };
+    },
+    openEditor: openEditor, setEditorTool: setEditorTool, setEditorDesign: setEditorDesign, setEditorBg: setEditorBg,
+    setEditorWidth: setEditorWidth, setEditorSpan: setEditorSpan, setEditorCam: setEditorCam,
+    placeEditorBlock: placeEditorBlock, eraseEditorBlock: eraseEditorBlock,
+    saveEditor: saveEditor, shareEditor: shareEditor, testPlayEditor: editorTestPlay, editorBack: editorBack,
+    buildShareLink: buildShareLink,
+    copyModalState: function () { return { open: copyOpen, link: copyLinkValue, input: $('copy-link-input') ? $('copy-link-input').value : '' }; },
+    closeCopyModal: closeCopyModal,
+    sharedState: function () { return { route: sharedRoute, stage: sharedStageRaw, loading: sharedLoading, msg: sharedMsg, screen: screen }; },
+    openSharedStage: openSharedStage, parseSharedRoute: parseSharedRoute,
+    customSource: function () { return currentCustomSource ? Object.assign({}, currentCustomSource) : null; },
+    currentCustomStage: function () { return currentCustomStage; },
+    restartCurrentStage: restartCurrentStage
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
