@@ -4034,6 +4034,7 @@
     if ($('btn-shared-play')) $('btn-shared-play').addEventListener('click', function () { Audio.unlock(); Audio.play('start'); playSharedStage(); });
     ['btn-copy-close', 'btn-copy-close2'].forEach(function (id) { if ($(id)) $(id).addEventListener('click', function () { closeCopyModal(); }); });
     if ($('btn-copy-again')) $('btn-copy-again').addEventListener('click', function () { Audio.unlock(); tryCopyFromModal(); });
+    if ($('btn-copy-inline')) $('btn-copy-inline').addEventListener('click', function () { Audio.unlock(); tryCopyFromModal(); });
     if ($('copy-modal')) $('copy-modal').addEventListener('pointerdown', function (e) { if (e.target === $('copy-modal')) closeCopyModal(); });
     if ($('copy-link-input')) $('copy-link-input').addEventListener('focus', function () { try { this.select(); } catch (e) {} });
   }

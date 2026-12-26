@@ -501,7 +501,10 @@
         <button class="iconbtn" id="btn-copy-close" type="button" aria-label="공유 링크 닫기">✕</button>
       </header>
       <p class="copy-desc" id="copy-desc">아래 링크를 복사해서 친구에게 보내 보세요!</p>
-      <input class="copy-input" id="copy-link-input" type="text" readonly aria-label="공유 링크 주소">
+      <div style="display:flex; gap:8px; align-items:center;">
+  <input class="copy-input" id="copy-link-input" type="text" readonly aria-label="공유 링크 주소" style="flex:1; min-width:0;">
+  <button class="btn primary" id="btn-copy-inline" type="button" style="white-space:nowrap;">복사</button>
+</div>
       <p class="copy-msg" id="copy-msg" role="status" hidden></p>
       <div class="card-actions">
         <button class="btn primary" id="btn-copy-again" type="button">링크 복사</button>
