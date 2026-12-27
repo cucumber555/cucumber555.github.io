@@ -49,6 +49,10 @@
   };
   const CUSTOM_BLOCK_META = {};
   (CUSTOM_CFG.blockTypes || []).forEach(function (b) { CUSTOM_BLOCK_META[b.id] = b; });
+  /* 알림통(쪽지함 · 업데이트 공지 · 미니 스테이지 피드) */
+  const INBOX = DATA.INBOX_CONFIG || { messageCost: 5, messageMaxLength: 300, pollIntervalMs: 12000, toastMs: 1500, toastBodyMax: 48, receivedLimit: 100, sentLimit: 50 };
+  const UPDATE_NOTICES = Array.isArray(DATA.UPDATE_NOTICES) ? DATA.UPDATE_NOTICES : [];
+  const INBOX_STATE_KEY = 'towerInboxState_v1';   /* 마지막으로 본 공지 id/버전 · 미니 스테이지 승인 시각 (기기별 읽음 상태) */
 
   let save = loadSave();
   let screen = 's-title';
@@ -100,6 +104,29 @@
   let sharedMsg = '';
   let copyOpen = false;
   let copyLinkValue = '';
+
+  /* ---- inbox / notification state ---- */
+  let inboxOpen = false;
+  let inboxTab = 'messages';         /* 'messages' | 'ministages' */
+  let inboxView = 'list';            /* 'list' | 'compose' */
+  let mailTab = 'received';          /* 'received' | 'sent' */
+  let inboxAutoPaused = false;
+  let inboxState = loadInboxState(); /* { seenNoticeId, seenLocalVersion, seenMiniStageAt, auto } */
+  let inboxSummary = null;           /* GET /notifications/summary 결과 */
+  let inboxMessages = { received: [], sent: [] };
+  let inboxNoticesServer = [];
+  let inboxNotices = [];             /* 서버 공지 + data.js UPDATE_NOTICES (version 중복 제거) */
+  let inboxNoticeNewKeys = {};
+  let inboxNoticesLoadedForOpen = false;   /* 이번에 알림통을 연 뒤 공지 목록을 실제로 그렸는지 (NEW 배지 계산 → 본 처리 순서 보장) */
+  let inboxMiniStages = [];          /* 관리자 승인을 받은 미니 스테이지 피드 */
+  let inboxMsg = { text: '', kind: '' };
+  let inboxAlert = false;
+  let inboxBaselineMsgId = null;     /* 첫 로드 기준 쪽지 id — 이후 새로 온 쪽지만 토스트 */
+  let inboxPollTimer = 0;
+  let inboxPollInFlight = false;
+  let msgToastTimer = 0;
+  let composeSending = false;
+  let editorShareStatus = 'none';    /* 에디터에서 연 슬롯의 미니 스테이지 공유·심사 상태 */
 
   /* =========================================================
      save data
@@ -2669,6 +2696,7 @@
     account = null;
     accountDirty = false;
     persistSession();
+    onInboxAccountChanged();
     if (accountOpen) {
       setAccountView('home');
       showAccountMsg(reason ? String(reason) : '세션이 만료되었습니다. 계정 연동에서 다시 연결해 주세요.', 'warn', 6000);
@@ -2871,6 +2899,7 @@
         if (shopOpen) { renderAddons(); renderAccountUI(); }
         if (screen === 's-stages') renderStageList();
         prefetchVaultStages();
+        onInboxAccountChanged();
         return true;
       }
       const msg = (out.data && out.data.error)
@@ -2928,6 +2957,7 @@
         if (shopOpen) { renderAddons(); renderAccountUI(); }
         if (screen === 's-stages') renderStageList();
         prefetchVaultStages();
+        onInboxAccountChanged();
         return true;
       }
       const msg = (out.data && out.data.error)
@@ -2963,6 +2993,7 @@
       vaultStages = []; vaultLoaded = false; vaultDeleteSlot = null;
       if (shopOpen) renderAddons();
       if (screen === 's-stages') renderStageList();
+      onInboxAccountChanged();
       showAccountMsg('연결이 해제되었습니다. 게임 진행 데이터는 이 기기에 그대로 남아 있어요.', 'ok', 5000);
       return true;
     };
@@ -3019,11 +3050,15 @@
     const design = designIds.indexOf(raw.design) !== -1 ? raw.design : designIds[0];
     const bg = bgIds.indexOf(raw.bg) !== -1 ? raw.bg : bgIds[0];
     const title = String(raw.title === undefined || raw.title === null ? '' : raw.title).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CUSTOM_CFG.maxTitle) || '나의 스테이지';
+    const validShare = ['none', 'pending', 'approved', 'rejected'];
     return {
       slot: slot, title: title, design: design, bg: bg,
       heightM: Math.max(0, Math.floor(Number(raw.heightM) || 0)),
       blocks: blocks,
-      updatedAt: (typeof raw.updatedAt === 'string' && raw.updatedAt) ? raw.updatedAt : null
+      updatedAt: (typeof raw.updatedAt === 'string' && raw.updatedAt) ? raw.updatedAt : null,
+      shareStatus: validShare.indexOf(raw.shareStatus) !== -1 ? raw.shareStatus : 'none',
+      sharedAt: (typeof raw.sharedAt === 'string' && raw.sharedAt) ? raw.sharedAt : null,
+      approvedAt: (typeof raw.approvedAt === 'string' && raw.approvedAt) ? raw.approvedAt : null
     };
   }
 
@@ -3234,6 +3269,14 @@
     const dMeta = DATA.customDesignMeta(rec.design), bMeta = DATA.customBgMeta(rec.bg);
     meta.innerHTML = '<span class="chip">🏰 ' + dMeta.name + '</span><span class="chip">🌌 ' + bMeta.name + '</span><span class="block-count">블록 ' + rec.blocks.length + '개</span>';
     card.appendChild(meta);
+    const shareRow = document.createElement('div');
+    shareRow.className = 'vault-share-row';
+    shareRow.setAttribute('data-share-status', rec.shareStatus || 'none');
+    const shareEl = document.createElement('span');
+    shareEl.className = 'vault-share-badge ' + (rec.shareStatus || 'none');
+    shareEl.textContent = stageShareBadgeText(rec.shareStatus || 'none') || '공유 전 — 📤 공유를 누르면 관리자 승인 후 미니 스테이지 피드에 올라가요';
+    shareRow.appendChild(shareEl);
+    card.appendChild(shareRow);
 
     if (vaultDeleteSlot === slot) {
       const box = document.createElement('div');
@@ -3325,6 +3368,16 @@
     if (!account) return false;
     const link = buildShareLink(account.username, slot);
     copyShareLink(link, '친구에게 이 링크를 보내면 로그인 없이도 내 스테이지를 플레이할 수 있어요!');
+    /* 개인 공유 링크는 그대로 즉시 동작 + 미니 스테이지 등록 신청(관리자 승인 대기) */
+    requestStageShare(slot).then(function (res) {
+      applyShareStatusToVault(slot, res);
+      if (res.ok) {
+        vaultMsg = { text: '🔗 공유 링크를 복사했어요 · ⏳ 미니 스테이지 승인 대기 (관리자 승인 후 피드에 공개)', kind: 'ok' };
+      } else if (res.error !== 'no-server') {
+        vaultMsg = { text: '🔗 공유 링크를 복사했어요 · 미니 스테이지 신청 실패: ' + stageErrorText(res.error), kind: 'warn' };
+      }
+      if (screen === 's-vault') renderVault();
+    });
     return link;
   }
 
@@ -3412,24 +3465,34 @@
       state.className = 'editor-save-state ' + (dirty ? 'dirty' : 'saved');
       state.textContent = editorSaving ? '저장 중…' : (dirty ? '● 저장 안 됨' : '✓ 저장됨');
     }
-        const stEl = $('editor-status');
+    const stEl = $('editor-status');
     if (stEl) {
       stEl.className = 'editor-status' + (editorStatus.kind ? ' ' + editorStatus.kind : '');
-      const msg = editorStatus.text || (dirty ? '저장하지 않은 변경이 있어요 — 💾 저장을 눌러 주세요' : '');
-      stEl.textContent = msg;
-      const m = msg.match(/https?:\/\/\S+/);
-      if (m) {
-        const url = m[0];
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.textContent = '복사';
-        btn.style.cssText = 'margin-left:8px; padding:2px 8px; font-size:11px; border:1px solid #ffd54f; border-radius:4px; background:#14286a; color:#fff6cf; cursor:pointer; vertical-align:middle;';
-        btn.addEventListener('click', function () {
-          Audio.unlock();
-          copyShareLink(url);
+      const statusText = editorStatus.text || (dirty ? '저장하지 않은 변경이 있어요 — 💾 저장을 눌러 주세요' : '');
+      /* 문구에 https://... 공유 링크가 있으면 바로 옆에 「복사」 버튼을 붙인다 */
+      const urlMatch = statusText.match(/https?:\/\/[^\s]+/);
+      if (urlMatch) {
+        stEl.textContent = '';
+        stEl.appendChild(document.createTextNode(statusText + ' '));
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.id = 'btn-editor-copy-inline';
+        copyBtn.className = 'btn small editor-inline-copy';
+        copyBtn.textContent = '복사';
+        copyBtn.title = '공유 링크 다시 복사';
+        copyBtn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          copyShareLink(urlMatch[0], '자동 복사가 안 됐어요 — 아래 입력창의 링크를 직접 복사해 주세요.');
         });
-        stEl.appendChild(btn);
+        stEl.appendChild(copyBtn);
+      } else {
+        stEl.textContent = statusText;
       }
+    }
+    const slotLabel = $('editor-slot-label');
+    if (slotLabel) {
+      const badge = stageShareBadgeText(editorShareStatus);
+      slotLabel.textContent = 'SLOT ' + editorSlot + (badge ? ' · ' + badge : '');
     }
     const sb = $('btn-editor-share'); if (sb) sb.disabled = editorSaving;
     const sv = $('btn-editor-save');
@@ -3571,6 +3634,7 @@
     editorTool = 'solid'; editorWidth = CUSTOM_CFG.defaultWidth || 2; editorSpan = CUSTOM_CFG.defaultSpan || 4;
     editorCam = 0; editorPainting = false; editorLastCell = ''; editorHover = null; editorBackArmed = false;
     editorStatus = { text: '', kind: '' };
+    editorShareStatus = norm.shareStatus || 'none';
     $('editor-name').value = editorData.title;
     $('editor-width').value = String(editorWidth);
     $('editor-span').value = String(editorSpan);
@@ -3783,8 +3847,23 @@
       editorStatus = { text: '🔗 공유 링크: ' + link, kind: 'ok' };
       updateEditorChrome();
       return copyShareLink(link, '자동 복사가 안 됐어요 — 아래 입력창의 링크를 직접 복사해 주세요.').then(function (copied) {
-        if (!copied) setEditorStatus('🔗 공유 링크를 준비했어요 — 복사 창에서 링크를 복사해 주세요. ' + link, 'ok');
-        return true;
+        const baseText = copied ? ('🔗 공유 링크: ' + link) : ('🔗 공유 링크를 준비했어요 — 복사 창에서 링크를 복사해 주세요. ' + link);
+        if (!copied) setEditorStatus(baseText, 'ok');
+        /* 개인 공유 링크는 그대로 즉시 동작 + 미니 스테이지 등록 신청(관리자 승인 대기) */
+        return requestStageShare(editorSlot).then(function (res) {
+          applyShareStatusToVault(editorSlot, res);
+          if (res.ok) {
+            editorShareStatus = res.shareStatus || 'pending';
+            const badge = stageShareBadgeText(editorShareStatus);
+            setEditorStatus(baseText + ' · ' + badge + ' (관리자 승인 후 피드 공개 · 승인 전에도 링크로 바로 플레이 가능)', 'ok');
+          } else if (res.error !== 'no-server' && res.error !== 'no-session') {
+            setEditorStatus(baseText + ' · 미니 스테이지 신청 실패: ' + stageErrorText(res.error), 'warn');
+          } else {
+            setEditorStatus(baseText, 'ok');
+          }
+          updateEditorChrome();
+          return true;
+        });
       });
     };
     if (!editorIsDirty() && editorSavedJson) return doCopy();
@@ -3985,6 +4064,642 @@
     return startCustomPlay(stage, { type: 'shared', username: raw.username, slot: raw.slot });
   }
 
+  /* =========================================================
+     알림통 — 쪽지함 · 업데이트 공지 · 미니 스테이지 피드
+     ========================================================= */
+  function defaultInboxState() { return { seenNoticeId: 0, seenLocalVersion: '', seenMiniStageAt: '', auto: false }; }
+  function loadInboxState() {
+    try {
+      const raw = localStorage.getItem(INBOX_STATE_KEY);
+      if (!raw) return defaultInboxState();
+      const p = JSON.parse(raw);
+      const s = defaultInboxState();
+      if (p && typeof p === 'object') {
+        s.seenNoticeId = Math.max(0, parseInt(p.seenNoticeId, 10) || 0);
+        s.seenLocalVersion = (typeof p.seenLocalVersion === 'string') ? p.seenLocalVersion : '';
+        s.seenMiniStageAt = (typeof p.seenMiniStageAt === 'string') ? p.seenMiniStageAt : '';
+        s.auto = p.auto === true;
+      }
+      return s;
+    } catch (e) { return defaultInboxState(); }
+  }
+  function persistInboxState() {
+    try { localStorage.setItem(INBOX_STATE_KEY, JSON.stringify(inboxState)); } catch (e) { /* storage unavailable */ }
+  }
+  function cmpVersion(a, b) {
+    const pa = String(a || '').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    const pb = String(b || '').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+  function latestLocalNotice() {
+    let best = null;
+    UPDATE_NOTICES.forEach(function (n) { if (!best || cmpVersion(n.version, best.version) > 0) best = n; });
+    return best;
+  }
+  function stageShareBadgeText(status) {
+    if (status === 'pending') return '⏳ 승인 대기';
+    if (status === 'approved') return '✓ 피드 공개 중';
+    if (status === 'rejected') return '✕ 반려됨';
+    return '';
+  }
+  function inboxErrorText(out) {
+    if (!out) return '알 수 없는 오류';
+    if (out.error === 'no-server') return '서버 주소가 설정되지 않았어요.';
+    if (out.error === 'network') return '서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.';
+    return String(out.error || '알 수 없는 오류');
+  }
+
+  /* 알림통 API 헬퍼 — 로그인 시 Bearer 토큰을 함께 보낸다 (auth:false 는 공개 경로) */
+  function inboxRequest(path, opts) {
+    opts = opts || {};
+    const apiBase = accountApiBase();
+    if (!apiBase) return Promise.resolve({ ok: false, status: 0, error: 'no-server' });
+    const headers = {};
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (opts.auth !== false && account && account.token) headers['Authorization'] = 'Bearer ' + account.token;
+    return fetch(apiBase + path, {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      if (out.res.ok && out.data && out.data.ok === true) return { ok: true, status: out.res.status, data: out.data };
+      return { ok: false, status: out.res.status, data: out.data, error: (out.data && out.data.error) ? String(out.data.error) : ('HTTP ' + out.res.status) };
+    }).catch(function () { return { ok: false, status: 0, error: 'network' }; });
+  }
+
+  /* ---------- 알림 종 상태 (기본 ↔ 울림) ---------- */
+  function computeInboxAlert() {
+    const s = inboxSummary;
+    if (s && s.loggedIn && (s.unreadMessages || 0) > 0) return true;
+    if (s && (Number(s.latestNoticeId) || 0) > (inboxState.seenNoticeId || 0)) return true;
+    const localLatest = latestLocalNotice();
+    if (localLatest && cmpVersion(localLatest.version, inboxState.seenLocalVersion) > 0) return true;
+    if (s && s.latestMiniStageAt && String(s.latestMiniStageAt) > String(inboxState.seenMiniStageAt || '')) return true;
+    return false;
+  }
+  function updateInboxBell() {
+    inboxAlert = computeInboxAlert();
+    ['btn-inbox-title', 'btn-inbox-select'].forEach(function (id) {
+      const el = $(id);
+      if (!el) return;
+      el.classList.toggle('has-alert', inboxAlert);
+      el.setAttribute('data-alert', inboxAlert ? '1' : '0');
+      el.setAttribute('aria-label', inboxAlert ? '알림통 — 새 알림이 있어요' : '알림통 열기');
+    });
+    updateUnreadBadges();
+  }
+  function updateUnreadBadges() {
+    const unread = (inboxSummary && inboxSummary.loggedIn) ? (inboxSummary.unreadMessages || 0) : 0;
+    ['tab-inbox-unread', 'inbox-unread-badge'].forEach(function (id) {
+      const el = $(id);
+      if (!el) return;
+      if (unread > 0) { el.hidden = false; el.textContent = unread > 99 ? '99+' : String(unread); }
+      else { el.hidden = true; el.textContent = '0'; }
+    });
+  }
+
+  /* ---------- 새 쪽지 상단 알림 박스 (정확히 1.5초) ---------- */
+  function showMsgToast(msg) {
+    const el = $('msg-toast');
+    if (!el || !msg) return;
+    const who = msg.senderDisplay || msg.senderUsername || '누군가';
+    let body = String(msg.body || '').replace(/\s+/g, ' ').trim();
+    const max = INBOX.toastBodyMax || 48;
+    if (body.length > max) body = body.slice(0, Math.max(1, max - 1)) + '…';
+    el.textContent = who + ': ' + body;
+    el.setAttribute('data-msg-id', String(msg.id || ''));
+    el.hidden = false;
+    clearTimeout(msgToastTimer);
+    msgToastTimer = setTimeout(function () { msgToastTimer = 0; el.hidden = true; }, INBOX.toastMs || 1500);
+  }
+  function hideMsgToast() {
+    clearTimeout(msgToastTimer); msgToastTimer = 0;
+    const el = $('msg-toast'); if (el) el.hidden = true;
+  }
+
+  /* ---------- 알림 요약 (12초 폴링) ---------- */
+  function fetchInboxSummary(opts) {
+    opts = opts || {};
+    return inboxRequest('/notifications/summary', { auth: !!account }).then(function (out) {
+      if (!out.ok) return out;
+      const s = out.data || {};
+      inboxSummary = s;
+      const latestId = Number(s.latestMessageId || 0);
+      if (inboxBaselineMsgId === null) {
+        inboxBaselineMsgId = latestId;             /* 첫 로드: 기존 쪽지는 기준 ID만 저장 (토스트 없음) */
+      } else if (latestId > inboxBaselineMsgId) {
+        inboxBaselineMsgId = latestId;
+        if (s.latestMessage && !(account && s.latestMessage.senderUsername === account.username)) showMsgToast(s.latestMessage);
+        if (inboxOpen && inboxView === 'list' && inboxTab === 'messages' && mailTab === 'received' && account) loadInboxMessages(true);
+      } else if (latestId < inboxBaselineMsgId) {
+        inboxBaselineMsgId = latestId;
+      }
+      refreshInboxSeenForOpenView();
+      updateInboxBell();
+      return out;
+    });
+  }
+  function refreshInboxSeenForOpenView() {
+    if (!inboxOpen || inboxView !== 'list') return;
+    if (inboxTab === 'messages') { if (inboxNoticesLoadedForOpen) markNoticesSeen(); }
+    else if (inboxTab === 'ministages') markMiniSeen();
+  }
+  function markNoticesSeen() {
+    let changed = false;
+    let maxServer = Number((inboxSummary && inboxSummary.latestNoticeId) || 0);
+    inboxNoticesServer.forEach(function (n) { maxServer = Math.max(maxServer, Number(n.id) || 0); });
+    if (maxServer > (inboxState.seenNoticeId || 0)) { inboxState.seenNoticeId = maxServer; changed = true; }
+    const localLatest = latestLocalNotice();
+    if (localLatest && cmpVersion(localLatest.version, inboxState.seenLocalVersion) > 0) { inboxState.seenLocalVersion = localLatest.version; changed = true; }
+    if (changed) { persistInboxState(); updateInboxBell(); }
+  }
+  function markMiniSeen() {
+    let latest = String((inboxSummary && inboxSummary.latestMiniStageAt) || '');
+    inboxMiniStages.forEach(function (st) { const t = String(st.approvedAt || ''); if (t > latest) latest = t; });
+    if (latest && latest > String(inboxState.seenMiniStageAt || '')) {
+      inboxState.seenMiniStageAt = latest; persistInboxState(); updateInboxBell();
+    }
+  }
+  function inboxPollEligible() {
+    if (document.hidden) return false;
+    if (!accountApiBase()) return false;
+    /* 비로그인 첫 방문은 서버에 자동 요청을 보내지 않는다 (오프라인/로컬 전용 보장).
+       알림통을 한 번 열어 본 기기(auto)나 로그인한 계정만 12초마다 새 소식을 확인한다. */
+    return !!account || inboxState.auto === true;
+  }
+  function pollInbox() {
+    if (!inboxPollEligible() || inboxPollInFlight) return Promise.resolve(false);
+    inboxPollInFlight = true;
+    return fetchInboxSummary().then(function (out) {
+      inboxPollInFlight = false;
+      return !!(out && out.ok);
+    });
+  }
+  function startInboxPolling() {
+    if (inboxPollTimer) return;
+    inboxPollTimer = setInterval(function () { pollInbox(); }, INBOX.pollIntervalMs || 12000);
+  }
+
+  /* ---------- 알림통 열기 / 닫기 / 탭 ---------- */
+  function openInbox(tab) {
+    if (resultShown && screen === 's-game') return false;
+    const wantTab = (tab === 'ministages') ? 'ministages' : 'messages';
+    if (!inboxOpen) {
+      inboxOpen = true;
+      if (screen === 's-game' && Game.isActive() && !Game.isPaused() && !Game.isOver() && !Game.isCleared() && !resultShown) {
+        inboxAutoPaused = true;
+        Game.releaseAll();
+        Game.setPaused(true);
+      }
+      Audio.play('click');
+    }
+    if (!inboxState.auto) { inboxState.auto = true; persistInboxState(); }
+    hideMsgToast();
+    inboxView = 'list';
+    inboxTab = wantTab;
+    mailTab = 'received';
+    inboxMsg = { text: '', kind: '' };
+    $('inbox-modal').hidden = false;
+    inboxNoticesLoadedForOpen = false;
+    renderInboxChrome();
+    renderInboxMsg();
+    loadInboxNotices();
+    fetchInboxSummary();
+    if (account) loadInboxMessages(); else { inboxMessages = { received: [], sent: [] }; renderInboxMessagesPane(); }
+    if (wantTab === 'ministages') loadMiniStages();
+    return true;
+  }
+  function closeInbox() {
+    if (!inboxOpen) return;
+    if ($('account') && !$('account').hidden) closeAccount();
+    inboxOpen = false;
+    inboxView = 'list';
+    inboxMsg = { text: '', kind: '' };
+    $('inbox-modal').hidden = true;
+    if (inboxAutoPaused) {
+      inboxAutoPaused = false;
+      if (screen === 's-game' && Game.isActive() && Game.isPaused() && $('paused').hidden) Game.setPaused(false);
+    }
+    Audio.play('click');
+  }
+  function setInboxTab(tab) {
+    if (!inboxOpen) return false;
+    inboxView = 'list';
+    inboxTab = (tab === 'ministages') ? 'ministages' : 'messages';
+    inboxMsg = { text: '', kind: '' };
+    renderInboxChrome();
+    renderInboxMsg();
+    if (inboxTab === 'ministages') loadMiniStages();
+    else {
+      inboxNoticesLoadedForOpen = false;
+      loadInboxNotices();
+      if (account) loadInboxMessages(true); else renderInboxMessagesPane();
+    }
+    Audio.play('click');
+    return true;
+  }
+  function setMailTab(tab) {
+    mailTab = (tab === 'sent') ? 'sent' : 'received';
+    renderInboxMessagesPane();
+    if (mailTab === 'received' && account) markReceivedRead();
+    Audio.play('click');
+  }
+  function renderInboxChrome() {
+    const showMessages = inboxView === 'list' && inboxTab === 'messages';
+    const showMini = inboxView === 'list' && inboxTab === 'ministages';
+    const showCompose = inboxView === 'compose';
+    [['tab-inbox-messages', showMessages], ['tab-inbox-ministages', showMini]].forEach(function (pair) {
+      const el = $(pair[0]);
+      if (!el) return;
+      el.classList.toggle('active', pair[1]);
+      el.setAttribute('aria-selected', pair[1] ? 'true' : 'false');
+    });
+    if ($('pane-inbox-messages')) $('pane-inbox-messages').hidden = !showMessages;
+    if ($('pane-inbox-ministages')) $('pane-inbox-ministages').hidden = !showMini;
+    if ($('pane-inbox-compose')) $('pane-inbox-compose').hidden = !showCompose;
+    if ($('btn-inbox-compose')) $('btn-inbox-compose').hidden = showCompose;
+    renderInboxMessagesPane();
+    if (showCompose) renderComposeView();
+    updateWalletUI(false);
+  }
+  function renderInboxMsg() {
+    const el = $('inbox-msg');
+    if (!el) return;
+    if (inboxMsg.text) { el.hidden = false; el.className = 'inbox-msg' + (inboxMsg.kind ? ' ' + inboxMsg.kind : ''); el.textContent = inboxMsg.text; }
+    else { el.hidden = true; el.textContent = ''; el.className = 'inbox-msg'; }
+  }
+
+  /* ---------- 업데이트 공지 ---------- */
+  function fmtNoticeDate(raw) {
+    const s = String(raw || '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    const p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function mergeNotices(serverList) {
+    const merged = [];
+    const seenVersions = {};
+    (serverList || []).forEach(function (n) {
+      if (n.version) seenVersions[String(n.version)] = true;
+      merged.push({ key: 'server-' + n.id + (n.version ? '-' + n.version : ''), serverId: Number(n.id) || 0,
+        version: String(n.version || ''), title: n.title || '', body: n.body || '', date: n.createdAt || '', source: 'server' });
+    });
+    UPDATE_NOTICES.forEach(function (n) {
+      if (n.version && seenVersions[String(n.version)]) return;   /* version 기준 중복 제거 (서버 공지 우선) */
+      merged.push({ key: 'local-' + n.version, serverId: 0, version: String(n.version || ''),
+        title: n.title || '', body: n.body || '', date: n.date || '', source: 'local' });
+    });
+    merged.sort(function (a, b) {
+      if (a.version && b.version) {
+        const c = cmpVersion(b.version, a.version);
+        if (c !== 0) return c;
+      }
+      if (a.date && b.date && a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.serverId || 0) - (a.serverId || 0);
+    });
+    return merged;
+  }
+  function loadInboxNotices() {
+    return inboxRequest('/notices', { auth: false }).then(function (out) {
+      inboxNoticesServer = (out.ok && Array.isArray(out.data.notices)) ? out.data.notices : [];
+      inboxNotices = mergeNotices(inboxNoticesServer);
+      inboxNoticeNewKeys = {};
+      inboxNotices.forEach(function (n) {
+        const isNew = n.serverId > 0 ? n.serverId > (inboxState.seenNoticeId || 0) : cmpVersion(n.version, inboxState.seenLocalVersion) > 0;
+        if (isNew) inboxNoticeNewKeys[n.key] = true;
+      });
+      renderNotices();
+      inboxNoticesLoadedForOpen = true;
+      if (out.ok) {
+        let maxServer = inboxNoticesServer.reduce(function (m, x) { return Math.max(m, Number(x.id) || 0); }, 0);
+        if (inboxSummary) inboxSummary.latestNoticeId = Math.max(Number(inboxSummary.latestNoticeId || 0), maxServer);
+      }
+      refreshInboxSeenForOpenView();
+      updateInboxBell();
+      return out.ok;
+    });
+  }
+  function renderNotices() {
+    const list = $('inbox-notice-list');
+    if (!list) return;
+    list.textContent = '';
+    if ($('inbox-notice-count')) $('inbox-notice-count').textContent = inboxNotices.length ? (inboxNotices.length + '건 · 최신순') : '';
+    if ($('inbox-notice-empty')) $('inbox-notice-empty').hidden = inboxNotices.length > 0;
+    inboxNotices.forEach(function (n) {
+      const isNew = !!inboxNoticeNewKeys[n.key];
+      const card = document.createElement('article');
+      card.className = 'inbox-notice' + (isNew ? ' new' : '');
+      card.setAttribute('data-notice-id', String(n.serverId || ''));
+      card.setAttribute('data-notice-version', n.version || '');
+      card.setAttribute('data-notice-source', n.source);
+      const top = document.createElement('div'); top.className = 'inbox-notice-top';
+      const title = document.createElement('h4'); title.className = 'inbox-notice-title'; title.textContent = n.title;
+      top.appendChild(title);
+      if (n.version) {
+        const b = document.createElement('span'); b.className = 'inbox-notice-badge' + (isNew ? ' new' : '');
+        b.textContent = (isNew ? 'NEW · ' : '') + 'v' + n.version;
+        top.appendChild(b);
+      }
+      if (n.date) { const d = document.createElement('span'); d.className = 'inbox-notice-date'; d.textContent = fmtNoticeDate(n.date); top.appendChild(d); }
+      card.appendChild(top);
+      const body = document.createElement('p'); body.className = 'inbox-notice-body'; body.textContent = n.body;
+      card.appendChild(body);
+      list.appendChild(card);
+    });
+  }
+
+  /* ---------- 쪽지함 ---------- */
+  function loadInboxMessages(silent) {
+    if (!account) { inboxMessages = { received: [], sent: [] }; renderInboxMessagesPane(); return Promise.resolve(false); }
+    return inboxRequest('/messages', { auth: true }).then(function (out) {
+      if (!out.ok) {
+        if (!silent) { inboxMsg = { text: '쪽지함을 불러오지 못했어요 — ' + inboxErrorText(out), kind: 'warn' }; renderInboxMsg(); }
+        return false;
+      }
+      inboxMessages = {
+        received: Array.isArray(out.data.received) ? out.data.received : [],
+        sent: Array.isArray(out.data.sent) ? out.data.sent : []
+      };
+      if (inboxSummary) inboxSummary.unreadMessages = Number(out.data.unreadMessages || 0);
+      renderInboxMessagesPane();
+      updateInboxBell();
+      if (inboxOpen && inboxView === 'list' && inboxTab === 'messages' && mailTab === 'received') markReceivedRead();
+      return true;
+    });
+  }
+  function markReceivedRead() {
+    if (!account) return;
+    const unread = inboxMessages.received.filter(function (m) { return !m.isRead; });
+    if (!unread.length) return;
+    const ids = unread.map(function (m) { return m.id; });
+    inboxRequest('/messages/read', { method: 'POST', auth: true, body: { ids: ids } }).then(function (out) {
+      if (!out.ok) return;
+      unread.forEach(function (m) { m.isRead = true; });
+      if (inboxSummary) inboxSummary.unreadMessages = Number(out.data.unreadMessages || 0);
+      renderInboxMessagesPane();
+      updateInboxBell();
+    });
+  }
+  function renderInboxMessagesPane() {
+    const isReceived = mailTab !== 'sent';
+    if ($('tab-inbox-received')) { $('tab-inbox-received').classList.toggle('active', isReceived); $('tab-inbox-received').setAttribute('aria-selected', isReceived ? 'true' : 'false'); }
+    if ($('tab-inbox-sent')) { $('tab-inbox-sent').classList.toggle('active', !isReceived); $('tab-inbox-sent').setAttribute('aria-selected', !isReceived ? 'true' : 'false'); }
+    const list = $('inbox-mail-list');
+    if (!list) return;
+    const empty = $('inbox-mail-empty');
+    list.textContent = '';
+    if (!account) {
+      if (empty) { empty.hidden = false; empty.textContent = '계정 연동 후 개인 쪽지를 받을 수 있어요. (업데이트 공지는 위에서 누구나 볼 수 있어요!)'; }
+      return;
+    }
+    const items = isReceived ? inboxMessages.received : inboxMessages.sent;
+    if (!items.length) {
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = isReceived ? '아직 받은 쪽지가 없어요. 친구가 보낸 쪽지를 기다려 보세요!' : '아직 보낸 쪽지가 없어요. ✉ 쪽지 쓰기로 ★5 코인을 내고 쪽지를 보내 보세요!';
+      }
+      return;
+    }
+    if (empty) { empty.hidden = true; empty.textContent = ''; }
+    items.forEach(function (m) {
+      const el = document.createElement('article');
+      el.className = 'inbox-mail-item' + (isReceived && !m.isRead ? ' unread' : '');
+      el.setAttribute('data-msg-id', String(m.id));
+      el.setAttribute('data-read', m.isRead ? '1' : '0');
+      const top = document.createElement('div'); top.className = 'inbox-mail-top';
+      const who = document.createElement('span'); who.className = 'inbox-mail-who';
+      if (isReceived) {
+        who.textContent = (m.senderDisplay || m.senderUsername) + ' ';
+        const small = document.createElement('small'); small.textContent = '@' + m.senderUsername; who.appendChild(small);
+      } else {
+        who.textContent = '→ ' + (m.recipientDisplay || m.recipientUsername) + ' ';
+        const small = document.createElement('small'); small.textContent = '@' + m.recipientUsername; who.appendChild(small);
+      }
+      top.appendChild(who);
+      if (isReceived && !m.isRead) { const nb = document.createElement('span'); nb.className = 'inbox-notice-badge new'; nb.textContent = 'NEW'; top.appendChild(nb); }
+      if (!isReceived) { const sb = document.createElement('span'); sb.className = 'inbox-notice-badge'; sb.textContent = m.isRead ? '읽음' : '안 읽음'; top.appendChild(sb); }
+      const when = document.createElement('span'); when.className = 'inbox-mail-when'; when.textContent = fmtSyncTime(m.createdAt).slice(5, 16); top.appendChild(when);
+      el.appendChild(top);
+      const body = document.createElement('p'); body.className = 'inbox-mail-body'; body.textContent = m.body;
+      el.appendChild(body);
+      list.appendChild(el);
+    });
+  }
+
+  /* ---------- 쪽지 쓰기 ---------- */
+  function setComposeNote(text, kind) {
+    const el = $('compose-note');
+    if (!el) return;
+    if (text) { el.hidden = false; el.className = 'inbox-compose-note' + (kind === 'ok' ? ' ok' : ''); el.textContent = text; }
+    else { el.hidden = true; el.textContent = ''; el.className = 'inbox-compose-note'; }
+  }
+  function renderComposeView() {
+    const linked = !!account;
+    if ($('compose-guest')) $('compose-guest').hidden = linked;
+    if ($('inbox-compose-form')) $('inbox-compose-form').hidden = !linked;
+    if ($('compose-wallet')) $('compose-wallet').textContent = fmtNum(save.wallet);
+    const cost = INBOX.messageCost || 5;
+    if ($('btn-compose-send') && !composeSending) $('btn-compose-send').textContent = '보내기 (★' + cost + ')';
+  }
+  function openCompose() {
+    if (!inboxOpen) return;
+    inboxView = 'compose';
+    setComposeNote('');
+    renderInboxChrome();
+    if ($('compose-count') && $('compose-body')) $('compose-count').textContent = String($('compose-body').value.length) + ' / ' + (INBOX.messageMaxLength || 300);
+    try { if (account && $('compose-to')) $('compose-to').focus(); } catch (e) {}
+  }
+  function closeCompose() {
+    inboxView = 'list';
+    setComposeNote('');
+    renderInboxChrome();
+  }
+  function sendInboxMessage() {
+    if (composeSending) return Promise.resolve(false);
+    if (!account) { setComposeNote('계정 연동이 필요해요.'); return Promise.resolve(false); }
+    const cost = INBOX.messageCost || 5;
+    const maxLen = INBOX.messageMaxLength || 300;
+    const toRaw = String(($('compose-to') && $('compose-to').value) || '').replace(/^@+/, '').trim().toLowerCase();
+    const bodyText = String(($('compose-body') && $('compose-body').value) || '').trim();
+    if (!toRaw) { setComposeNote('받는 사람 아이디를 입력해 주세요.'); return Promise.resolve(false); }
+    if (toRaw === String(account.username || '').toLowerCase()) { setComposeNote('자기 자신에게는 쪽지를 보낼 수 없어요.'); return Promise.resolve(false); }
+    if (!/^[a-z0-9_]{3,20}$/.test(toRaw)) { setComposeNote('받는 사람 아이디를 찾을 수 없어요. (영문 소문자·숫자·밑줄 3~20자 · 코인은 차감되지 않았어요)'); return Promise.resolve(false); }
+    if (!bodyText) { setComposeNote('쪽지 내용을 입력해 주세요.'); return Promise.resolve(false); }
+    if (bodyText.length > maxLen) { setComposeNote('쪽지는 최대 ' + maxLen + '자까지 쓸 수 있어요.'); return Promise.resolve(false); }
+    if (save.wallet < cost) { setComposeNote('코인이 부족해요! 쪽지 1통에 ★' + cost + ' 코인이 필요해요. (보유 ★' + fmtNum(save.wallet) + ')'); return Promise.resolve(false); }
+    composeSending = true;
+    const btn = $('btn-compose-send');
+    if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
+    return inboxRequest('/messages', { method: 'POST', auth: true, body: { toUsername: toRaw, body: bodyText } }).then(function (out) {
+      composeSending = false;
+      if (btn) { btn.disabled = false; btn.textContent = '보내기 (★' + cost + ')'; }
+      if (out.ok) {
+        save.wallet = Math.max(0, save.wallet - cost);
+        persist();
+        updateWalletUI(true);
+        clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+        pushSaveToServer();                     /* 5코인 차감 즉시 서버에 저장 동기화 */
+        if (out.data && out.data.message) inboxMessages.sent.unshift(out.data.message);
+        if ($('compose-to')) $('compose-to').value = '';
+        if ($('compose-body')) $('compose-body').value = '';
+        if ($('compose-count')) $('compose-count').textContent = '0 / ' + maxLen;
+        setComposeNote('');
+        inboxView = 'list';
+        inboxTab = 'messages';
+        mailTab = 'sent';
+        inboxMsg = { text: '쪽지를 보냈어요! ★' + cost + ' 코인을 사용했어요. (보유 ★' + fmtNum(save.wallet) + ')', kind: 'ok' };
+        renderInboxChrome();
+        renderInboxMsg();
+        loadInboxMessages(true);
+        return true;
+      }
+      let msg;
+      if (out.status === 401) {
+        invalidateSession('세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.');
+        msg = '계정 세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요. (코인은 차감되지 않았어요)';
+      } else if (out.error === 'recipient_not_found') {
+        msg = '받는 사람 아이디를 찾을 수 없어요. (코인은 차감되지 않았어요)';
+      } else if (out.error === 'insufficient_coins') {
+        msg = '코인이 부족해요! ★' + cost + ' 코인이 필요해요. (코인은 차감되지 않았어요)';
+      } else if (out.error === 'network') {
+        msg = '서버에 연결할 수 없어 쪽지를 보내지 못했어요. (코인은 차감되지 않았어요)';
+      } else if (out.error === 'no-server') {
+        msg = '서버 주소가 설정되지 않아 쪽지를 보낼 수 없어요. (코인은 차감되지 않았어요)';
+      } else {
+        msg = '쪽지를 보내지 못했어요: ' + out.error + ' (코인은 차감되지 않았어요)';
+      }
+      setComposeNote(msg);
+      return false;
+    });
+  }
+
+  /* ---------- 미니 스테이지 피드 ---------- */
+  function loadMiniStages() {
+    return inboxRequest('/mini-stages', { auth: false }).then(function (out) {
+      if (!out.ok) {
+        inboxMiniStages = [];
+        renderMiniStages();
+        inboxMsg = { text: '미니 스테이지를 불러오지 못했어요 — ' + inboxErrorText(out), kind: 'warn' };
+        renderInboxMsg();
+        return false;
+      }
+      inboxMiniStages = (Array.isArray(out.data.stages) ? out.data.stages : []).map(function (s) {
+        const n = normalizeStageRecord(s) || {};
+        return {
+          username: String(s.username || ''), displayName: s.displayName || s.username || '',
+          slot: Number(s.slot) || 1, title: s.title || n.title || '미니 스테이지',
+          design: s.design, bg: s.bg, heightM: Number(s.heightM) || 0,
+          blocks: Array.isArray(s.blocks) ? s.blocks : [],
+          sharedAt: s.sharedAt || null, approvedAt: s.approvedAt || null, updatedAt: s.updatedAt || null
+        };
+      });
+      if (inboxSummary) {
+        let latest = String(inboxSummary.latestMiniStageAt || '');
+        inboxMiniStages.forEach(function (st) { const t = String(st.approvedAt || ''); if (t > latest) latest = t; });
+        inboxSummary.latestMiniStageAt = latest || null;
+        inboxSummary.miniStageCount = inboxMiniStages.length;
+      }
+      renderMiniStages();
+      markMiniSeen();
+      updateInboxBell();
+      return true;
+    });
+  }
+  function renderMiniStages() {
+    const box = $('inbox-mini-list');
+    if (!box) return;
+    box.textContent = '';
+    if ($('inbox-mini-count')) $('inbox-mini-count').textContent = inboxMiniStages.length ? (inboxMiniStages.length + '개 · 최신 승인순') : '';
+    if ($('inbox-mini-empty')) $('inbox-mini-empty').hidden = inboxMiniStages.length > 0;
+    inboxMiniStages.forEach(function (st) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'inbox-mini-card';
+      card.setAttribute('data-username', st.username);
+      card.setAttribute('data-slot', String(st.slot));
+      const cv = document.createElement('canvas');
+      cv.className = 'inbox-mini-thumb';
+      cv.width = 160; cv.height = 90;
+      card.appendChild(cv);
+      const info = document.createElement('div'); info.className = 'inbox-mini-info';
+      const h = document.createElement('p'); h.className = 'inbox-mini-title'; h.textContent = st.title;
+      info.appendChild(h);
+      const au = document.createElement('div'); au.className = 'inbox-mini-author';
+      au.textContent = (st.displayName || st.username) + ' (@' + st.username + ')';
+      info.appendChild(au);
+      const chips = document.createElement('div'); chips.className = 'inbox-mini-chips';
+      const dm = DATA.customDesignMeta(st.design), bm = DATA.customBgMeta(st.bg);
+      ['🏰 ' + dm.name, '🌌 ' + bm.name, '🧱 ' + (st.blocks || []).length + '개'].forEach(function (t) {
+        const c = document.createElement('span'); c.className = 'inbox-mini-chip'; c.textContent = t; chips.appendChild(c);
+      });
+      info.appendChild(chips);
+      const play = document.createElement('span'); play.className = 'btn small primary inbox-mini-play'; play.textContent = '▶ 플레이하기';
+      info.appendChild(play);
+      card.appendChild(info);
+      card.addEventListener('click', function () { Audio.unlock(); Audio.play('start'); playMiniStage(st); });
+      box.appendChild(card);
+      try { TArt.drawCustomThumb(cv, st, performance.now() / 1000); } catch (e) { /* preview unavailable */ }
+    });
+  }
+  function playMiniStage(st) {
+    if (!st) return false;
+    const raw = {
+      slot: st.slot, title: st.title, design: st.design, bg: st.bg, heightM: st.heightM, blocks: st.blocks,
+      username: st.username, displayName: st.displayName, author: st.displayName || st.username
+    };
+    const stage = DATA.buildCustomStageData(raw);
+    stage.author = st.displayName || st.username;
+    stage.username = st.username;
+    closeInbox();
+    hideMsgToast();
+    return startCustomPlay(stage, { type: 'shared', username: st.username, slot: st.slot, from: 'mini' });
+  }
+
+  /* ---------- 공유 신청 (POST /stages/<slot>/share → 관리자 승인 대기) ---------- */
+  function requestStageShare(slot) {
+    if (!account) return Promise.resolve({ ok: false, error: 'no-session' });
+    if (!accountApiBase()) return Promise.resolve({ ok: false, error: 'no-server' });
+    return inboxRequest('/stages/' + slot + '/share', { method: 'POST', auth: true }).then(function (out) {
+      if (out.ok) return { ok: true, shareStatus: out.data.shareStatus || 'pending', sharedAt: out.data.sharedAt || null, message: out.data.message || '' };
+      if (out.status === 401) { invalidateSession('세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.'); return { ok: false, error: 'unauthorized' }; }
+      return { ok: false, status: out.status, error: out.error };
+    });
+  }
+  function applyShareStatusToVault(slot, res) {
+    vaultStages.forEach(function (s) {
+      if (s.slot !== slot || !res || !res.ok) return;
+      s.shareStatus = res.shareStatus || 'pending';
+      s.sharedAt = res.sharedAt || s.sharedAt;
+      s.approvedAt = null;
+    });
+    if (editorSlot === slot && res && res.ok) editorShareStatus = res.shareStatus || 'pending';
+  }
+
+  /* 로그인·로그아웃 직후 알림통 상태를 계정에 맞게 다시 불러온다. */
+  function onInboxAccountChanged() {
+    inboxBaselineMsgId = null;
+    inboxMessages = { received: [], sent: [] };
+    if (!account) {
+      inboxSummary = null;
+      if (inboxOpen && inboxView === 'list') renderInboxChrome();
+      updateInboxBell();
+      return;
+    }
+    pollInbox();
+    if (inboxOpen) {
+      if (inboxView === 'list' && inboxTab === 'messages') loadInboxMessages(true);
+      else if (inboxView === 'compose') renderComposeView();
+    }
+  }
+
   function wireCustomUI() {
     if ($('btn-vault-back')) $('btn-vault-back').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); showScreen('s-stages'); });
     if ($('btn-vault-refresh')) $('btn-vault-refresh').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); loadVaultStages(); });
@@ -4048,9 +4763,64 @@
     if ($('btn-shared-play')) $('btn-shared-play').addEventListener('click', function () { Audio.unlock(); Audio.play('start'); playSharedStage(); });
     ['btn-copy-close', 'btn-copy-close2'].forEach(function (id) { if ($(id)) $(id).addEventListener('click', function () { closeCopyModal(); }); });
     if ($('btn-copy-again')) $('btn-copy-again').addEventListener('click', function () { Audio.unlock(); tryCopyFromModal(); });
-    if ($('btn-copy-inline')) $('btn-copy-inline').addEventListener('click', function () { Audio.unlock(); tryCopyFromModal(); });
     if ($('copy-modal')) $('copy-modal').addEventListener('pointerdown', function (e) { if (e.target === $('copy-modal')) closeCopyModal(); });
     if ($('copy-link-input')) $('copy-link-input').addEventListener('focus', function () { try { this.select(); } catch (e) {} });
+    if ($('btn-copy-inline')) $('btn-copy-inline').addEventListener('click', function () { Audio.unlock(); copyFromInlineButton(); });
+
+    /* ---- 알림통 (타이틀 · 타워 선택 우측 상단 종 버튼) ---- */
+    ['btn-inbox-title', 'btn-inbox-select'].forEach(function (id) {
+      if ($(id)) $(id).addEventListener('click', function () { Audio.unlock(); openInbox('messages'); });
+    });
+    if ($('btn-inbox-close')) $('btn-inbox-close').addEventListener('click', function () { closeInbox(); });
+    if ($('inbox-modal')) $('inbox-modal').addEventListener('pointerdown', function (e) { if (e.target === $('inbox-modal')) closeInbox(); });
+    document.querySelectorAll('#inbox-modal .inbox-tab').forEach(function (b) {
+      b.addEventListener('click', function () { Audio.unlock(); setInboxTab(b.getAttribute('data-inbox-tab')); });
+    });
+    document.querySelectorAll('#inbox-modal .inbox-subtab').forEach(function (b) {
+      b.addEventListener('click', function () { Audio.unlock(); setMailTab(b.getAttribute('data-mail-tab')); });
+    });
+    if ($('btn-inbox-compose')) $('btn-inbox-compose').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); openCompose(); });
+    if ($('btn-compose-back')) $('btn-compose-back').addEventListener('click', function () { Audio.play('click'); closeCompose(); });
+    if ($('btn-compose-cancel')) $('btn-compose-cancel').addEventListener('click', function () { Audio.play('click'); closeCompose(); });
+    if ($('btn-compose-open-account')) $('btn-compose-open-account').addEventListener('click', function () {
+      Audio.unlock(); Audio.play('click');
+      closeInbox();
+      if (screen !== 's-game' && screen !== 's-stages' && screen !== 's-title') showScreen('s-title');
+      openShop('inventory');
+      openAccount();
+    });
+    if ($('inbox-compose-form')) $('inbox-compose-form').addEventListener('submit', function (e) { e.preventDefault(); Audio.unlock(); sendInboxMessage(); });
+    if ($('compose-body')) $('compose-body').addEventListener('input', function () {
+      if ($('compose-count')) $('compose-count').textContent = String(String($('compose-body').value || '').length) + ' / ' + (INBOX.messageMaxLength || 300);
+      setComposeNote('');
+    });
+    if ($('compose-to')) $('compose-to').addEventListener('input', function () { setComposeNote(''); });
+    if ($('msg-toast')) $('msg-toast').addEventListener('click', function () { Audio.unlock(); openInbox('messages'); });
+  }
+
+  /* 공유 링크 복사 모달: 입력창 옆 인라인 「복사」 버튼 */
+  function copyFromInlineButton() {
+    const input = $('copy-link-input');
+    const msg = $('copy-msg');
+    const link = copyLinkValue || (input ? input.value : '');
+    if (!link) return;
+    const done = function (ok) {
+      if (!msg) return;
+      msg.hidden = false;
+      msg.className = 'copy-msg' + (ok ? '' : ' warn');
+      msg.textContent = ok ? '복사했어요! 이제 친구에게 붙여넣어 보내세요.' : '자동 복사가 안 됐어요 — 링크를 길게 눌러 직접 복사해 주세요.';
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function () { done(true); }).catch(function () { done(fallbackInlineCopy(input)); });
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    done(fallbackInlineCopy(input));
+  }
+  function fallbackInlineCopy(input) {
+    try { if (input) { input.focus(); input.select(); } } catch (e) {}
+    try { return document.execCommand('copy'); } catch (e) { return false; }
   }
 
   function startEditorLoop() {
@@ -4092,6 +4862,13 @@
     const typing = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable));
     if (copyOpen) {
       if (code === 'Escape') { e.preventDefault(); closeCopyModal(); }
+      return;
+    }
+    if (inboxOpen) {
+      /* 알림통 모달이 열려 있으면 입력칸 타이핑을 방해하지 않고 Esc 로만 닫는다. */
+      if (code === 'Escape') { e.preventDefault(); closeInbox(); return; }
+      if (code === 'KeyM' && !typing) { e.preventDefault(); toggleMute(); return; }
+      if (!typing && KEY_ACTIONS[code]) e.preventDefault();
       return;
     }
     if (accountOpen) {
@@ -4272,6 +5049,7 @@
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && screen === 's-game' && Game.isActive() && !Game.isPaused() && !Game.isOver() && !Game.isCleared()) togglePause(true);
+      if (!document.hidden) pollInbox();   /* 탭으로 돌아오면 새 쪽지 · 소식 확인 */
     });
     window.addEventListener('touchstart', function () {
       document.body.classList.add('touch-mode');
@@ -4330,6 +5108,10 @@
     setInterval(function () { if (shopOpen) paintShopPreviews(); }, 120);
     renderAccountUI();
     showScreen('s-title');
+    updateInboxBell();
+    startInboxPolling();
+    /* 로그인 상태면 첫 로드부터 알림 요약을 확인한다. 비로그인 첫 방문은 알림통을 한 번 열면(auto) 12초 폴링 시작 */
+    if (account && accountApiBase()) pollInbox();
     window.addEventListener('hashchange', function () {
       const r = parseSharedRoute();
       if (r) openSharedStage(r);
@@ -4454,7 +5236,34 @@
     openSharedStage: openSharedStage, parseSharedRoute: parseSharedRoute,
     customSource: function () { return currentCustomSource ? Object.assign({}, currentCustomSource) : null; },
     currentCustomStage: function () { return currentCustomStage; },
-    restartCurrentStage: restartCurrentStage
+    restartCurrentStage: restartCurrentStage,
+    /* 알림통 (쪽지함 · 업데이트 공지 · 미니 스테이지) — test/debug helpers */
+    INBOX_CONFIG: INBOX,
+    updateNotices: UPDATE_NOTICES,
+    inboxState: function () {
+      const toast = $('msg-toast');
+      return {
+        open: inboxOpen, tab: inboxTab, view: inboxView, mailTab: mailTab, alert: inboxAlert,
+        seenNoticeId: inboxState.seenNoticeId, seenLocalVersion: inboxState.seenLocalVersion,
+        seenMiniStageAt: inboxState.seenMiniStageAt, auto: inboxState.auto,
+        summary: inboxSummary ? JSON.parse(JSON.stringify(inboxSummary)) : null,
+        notices: inboxNotices.map(function (n) { return Object.assign({}, n); }),
+        noticesServerCount: inboxNoticesServer.length,
+        messages: {
+          received: inboxMessages.received.map(function (m) { return Object.assign({}, m); }),
+          sent: inboxMessages.sent.map(function (m) { return Object.assign({}, m); })
+        },
+        miniStages: inboxMiniStages.map(function (s) { return Object.assign({}, s, { blocks: (s.blocks || []).map(function (b) { return Object.assign({}, b); }) }); }),
+        msg: inboxMsg.text, msgKind: inboxMsg.kind, baselineMsgId: inboxBaselineMsgId,
+        toastVisible: !!(toast && !toast.hidden), toastText: toast ? toast.textContent : ''
+      };
+    },
+    openInbox: openInbox, closeInbox: closeInbox, setInboxTab: setInboxTab, setMailTab: setMailTab,
+    openCompose: openCompose, closeCompose: closeCompose, sendInboxMessage: sendInboxMessage,
+    loadInboxMessages: loadInboxMessages, loadMiniStages: loadMiniStages, loadInboxNotices: loadInboxNotices,
+    pollInbox: pollInbox, fetchInboxSummary: fetchInboxSummary, showMsgToast: showMsgToast,
+    requestStageShare: requestStageShare, stageShareBadgeText: stageShareBadgeText,
+    playMiniStage: playMiniStage, copyFromInlineButton: copyFromInlineButton
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

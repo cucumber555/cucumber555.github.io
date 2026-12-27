@@ -1612,6 +1612,62 @@
        둘 중 한 곳에만 주소를 넣어도 두 기능이 모두 동작합니다.
      · 둘 다 비어 있으면 계정 만들기/연결하기를 눌렀을 때 친절한 설정 안내만 보여 주고,
        절대 가짜 성공을 내지 않습니다. (진행 데이터는 localStorage 에 그대로 유지) */
+  /* =========================================================
+     알림통 (쪽지함 · 업데이트 공지 · 미니 스테이지 피드)
+     =========================================================
+     · UPDATE_NOTICES: 게임에 기본으로 들어 있는 업데이트 공지 목록(최신순).
+       서버(GET /notices · announcements 테이블)의 공지와 version 기준으로 중복을 제거해
+       쪽지함의 「📢 업데이트 공지」에 함께 보여 줍니다.
+       (서버에 닿지 않아도 공지를 볼 수 있고, 새 버전을 받으면 종 아이콘이 울려요!)
+     · INBOX_CONFIG: 서버 server.py 의 MESSAGE_* 상수와 같은 값 */
+  var UPDATE_NOTICES = [
+    {
+      version: '1.2.0', date: '2026-12-27',
+      title: '🔔 v1.2.0 · 알림통(쪽지함 & 미니 스테이지) 오픈!',
+      body: '타이틀과 타워 선택 화면 우측 상단에 종 모양 「알림통」이 생겼어요!\n'
+        + '· 💌 쪽지함 — 계정을 연동하면 다른 등반가에게 쪽지를 보낼 수 있어요. (1통 ★5 코인)\n'
+        + '· 📢 업데이트 공지 — 이제부터 모든 업데이트 소식은 이 쪽지함에서 확인할 수 있어요.\n'
+        + '· 🗼 미니 스테이지 — 「나만의 스테이지」를 공유하면 관리자 승인 후 피드에 올라가고, 누구나 로그인 없이 바로 플레이할 수 있어요.\n'
+        + '새 쪽지나 새 소식이 도착하면 종 아이콘이 울리고, 화면 위에 잠깐 알려 드려요!'
+    },
+    {
+      version: '1.1.0', date: '2026-12-26',
+      title: '🛠️ v1.1.0 · 나만의 스테이지 만들기 + R 키 즉시 재시작',
+      body: '상점 부가 기능에 「나만의 스테이지 만들기」(★200)가 추가되었어요.\n'
+        + '· 8종 블록 · 타워 디자인 8종 · 배경 6종으로 직접 스테이지를 만들고 최대 3개까지 보관\n'
+        + '· 우측 상단 📤 공유 링크(#/아이디/슬롯)로 친구에게 바로 보여 주기\n'
+        + '· 어떤 스테이지에서든 R 키로 즉시 처음부터 다시 도전!'
+    },
+    {
+      version: '1.0.2', date: '2026-12-23',
+      title: '🛍️ v1.0.2 · 상점 대규모 업그레이드',
+      body: '상점에 물감 10색 · 장착 아이템 9종 · 부가 기능(스피드 랭킹 · 나만의 스테이지)과 새 코인 스킨 3종(피닉스 · 코스믹 · 엠페러)이 추가되었어요.\n'
+        + '인벤토리에서 스킨 부위별 물감 칠하기와 모자 · 망토 착용을 해 보세요!'
+    },
+    {
+      version: '1.0.1', date: '2026-12-22',
+      title: '🔐 v1.0.1 · 계정 연동 & 게임모드(하드 · 도둑)',
+      body: '계정을 연동하면 다른 기기에서도 코인 · 별 · 최고기록 · 스킨을 이어서 즐길 수 있어요.\n'
+        + '게임모드(하드 · 도둑 · 하드+도둑)가 추가되었고, 부르즈 할리파를 완주하면 보상 전용 스킨(별 머리 · 그림자 도둑)을 받아요!'
+    },
+    {
+      version: '1.0.0', date: '2026-12-21',
+      title: '🗼 v1.0.0 · 세계 타워 오르기 정식 출시!',
+      body: '남산서울타워(236m)부터 부르즈 할리파(828m)까지 세계의 12개 타워를 높이 순서대로 오르는 8비트 등반 게임이에요.\n'
+        + '코인 지갑 ★ · 스킨 16종 · 합성(Lv.1~5)과 프리미엄 해금 코드까지 모두 즐겨 보세요!'
+    }
+  ];
+
+  var INBOX_CONFIG = {
+    messageCost: 5,            /* 쪽지 1통 전송 비용 (코인) */
+    messageMaxLength: 300,     /* 쪽지 본문 최대 길이 */
+    pollIntervalMs: 12000,     /* 새 쪽지 · 공지 · 미니 스테이지 자동 확인 주기 (12초) */
+    toastMs: 1500,             /* 화면 위 새 쪽지 알림 박스 표시 시간 (정확히 1.5초) */
+    toastBodyMax: 48,          /* 알림 박스에 보여 줄 내용 최대 글자 수 (나머지는 …) */
+    receivedLimit: 100,
+    sentLimit: 50
+  };
+
   var ACCOUNT_CONFIG = {
     /* 계정 연동 · 클라우드 저장 · 스피드 랭킹 전체 유저 순위의 기본 Worker 주소 (끝의 / 없이) */
     apiUrl: 'https://tower-api.netso.win'
@@ -1633,6 +1689,7 @@
     customDesignMeta: customDesignMeta, customBgMeta: customBgMeta, customBlockMeta: customBlockMeta,
     normalizeCustomBlock: normalizeCustomBlock, buildCustomStageData: buildCustomStageData,
     DONATION_CONFIG: DONATION_CONFIG, PREMIUM_CONFIG: PREMIUM_CONFIG, ACCOUNT_CONFIG: ACCOUNT_CONFIG,
+    UPDATE_NOTICES: UPDATE_NOTICES, INBOX_CONFIG: INBOX_CONFIG,
     sha256Hex: sha256Hex, hashCode: hashCode,
     MOVER_DWELL: MOVER_DWELL,
     moverDwell: moverDwell,

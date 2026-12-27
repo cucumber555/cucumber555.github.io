@@ -11,6 +11,10 @@
 - **12개 타워 스테이지 (높이 오름차순)** — 각 타워마다 외형·배경·기믹이 완전히 다릅니다(아래 표).
 - **게임모드 (하드 · 도둑)** — PC에서 **`G` 키**(모바일은 가방 아이콘 → 🎮 게임모드 탭)로 게임모드 창을 열어 모드를 개별 ON/OFF 할 수 있고, 한 번에 **최대 2개**까지 켤 수 있습니다(3번째는 "최대 2개까지 선택할 수 있어요" 안내). **하드모드**는 목숨 1개 강제(스킨 하트 보너스 무시) · 체크포인트 비활성 · 1회 피격/낙하 즉시 실패 · 높은 곳에서 추락(약 120px 이상 낙하) 시 즉시 낙사 + **부르즈 할리파 완주 시 별 머리 스킨 영구 지급**, **도둑모드**는 장착 스킨과 무관하게 전용 **도둑 스킨**으로 플레이 + 모든 스테이지(1~12)에 **순찰 경찰** 배치(접촉 시 하트 감소·넉백·무적) + **부르즈 할리파 완주 시 도둑 스킨 영구 지급**(둘 다 상점 미판매 보상 전용)입니다. 모드 조합(`normal` / `hard` / `thief` / `hard+thief`)마다 해금·별·최고기록이 **독립 저장**되고 일반 모드 기록은 절대 덮어쓰지 않습니다. 하드+도둑 동시 ON 시 모든 규칙이 함께 적용됩니다.
 - **코인 지갑 & 상점 · 인벤토리 · 스킨 19종** — 스테이지에서 줍는 코인(`★`)과 정상 정복 보너스가 지갑(`wallet`)에 차곡차곡 쌓입니다. `S`(상점) / `E`(인벤토리) 키로 통합 모달을 열면 상점은 **`스킨` | `물감` | `장착 아이템` | `부가 기능`** 서브 카테고리 탭으로 나뉘어 있고(맨 아래 **후원하기** 유지), **코인 스킨 10종**과 **프리미엄 스킨 6종(각 ₩500 · 해금 코드로 영구 해금)**, 그리고 게임모드 완주 보상 전용 스킨 2종(**그림자 도둑 · 별 머리 등반가**, 상점 미판매)이 있습니다. 추가로 **물감 10색**(코인 구매 → 인벤토리에서 모자·재킷·목도리 부위별로 내 스킨에 칠하기 · 기본 색으로 되돌리기), **장착 아이템 9종**(머리 5종: 캡 모자·베레모·헤드폰·탐험가 헬멧·왕관 / 등 4종: 빨간 망토·별빛 망토·작은 날개·제트팩, 꾸미기 전용), **부가 기능 「스피드 랭킹」**(★100 코인 영구 설치 → 타워 선택 화면의 모든 모드 × 타워 카드에 🏆 아이콘 → 최단 클리어 순위표 모달: 기기 상위 10개 + 서버 전체 유저 상위 20명)이 있습니다. 인벤토리에서 **장착**하면 게임 속 등반가·미리보기에 즉시 반영됩니다. 모든 스킨은 **디자인뿐 아니라 고유 패시브 능력**이 있고 **비쌀수록 더 강합니다**(기본 등반가는 기존 물리 그대로). 상점에서 **같은 스킨을 한 번 더 구매(사본)** 하고 인벤토리의 **「합성하기」** 로 여분 1개를 소모하면 **Lv.1 → Lv.5**까지 강화되며, Lv.2부터 캐릭터 주변에 등급별 **반짝이 오라 이펙트**가 생깁니다. 모바일(터치)에서는 HUD의 **♪ 소리 버튼 바로 옆** 작은 상점 아이콘으로 열며, 데스크톱에서는 이 버튼이 숨겨집니다. 상점 맨 아래에는 **후원하기** 영역(1,000 / 3,000 / 5,000 / 10,000원 선택 + 후원하기 버튼)이 있습니다. 프리미엄 해금 코드는 **Cloudflare Workers 1회용 코드 서버**(`PREMIUM_CONFIG.redeemApiUrl`)와 연동하면 코드 하나를 한 사람만 한 번 쓸 수 있게 보호할 수 있습니다(아래 **“🌐 1회용 코드 서버(Cloudflare Workers) 연동 방법”** 참고).
+- **🔔 알림통 (쪽지함 · 업데이트 공지 · 미니 스테이지 피드)** — 타이틀과 타워 선택 화면 **우측 상단의 종 아이콘**을 누르면 알림통이 열립니다. 기본 상태는 크림/골드 종 아이콘, **안 읽은 쪽지 · 새 업데이트 공지 · 새로 승인된 미니 스테이지**가 있으면 울림파 + `!` 삼각형 배지가 붙은 2번째 종 아이콘으로 바뀝니다. 알림통 상단은 **`💌 쪽지함` | `🗼 미니 스테이지`** 탭 + **`✉ 쪽지 쓰기`** 버튼입니다.
+  - **쪽지함**: `📢 업데이트 공지`(서버 `GET /notices` + `js/data.js`의 `UPDATE_NOTICES` 를 version 기준 중복 제거해 최신순 표시 — **비로그인 포함 모든 유저 열람 가능**) 아래에 `💌 받은 쪽지` / `📨 보낸 쪽지` 탭. 쪽지는 **계정 연동한 사람만** 계정이 있는 사람에게 보낼 수 있고, **1통에 ★5 코인**이 차감됩니다. 서버에 없는 아이디·코인 부족·네트워크 오류 시에는 **코인을 차감하지 않**고 안내합니다.
+  - **새 쪽지 도착 알림**: 로그인 중에는 12초마다 `GET /notifications/summary` 로 새 소식을 확인해, 새 쪽지가 오면 화면 상단 중앙에 작은 8비트 박스로 **`보낸 사람: 내용`** 을 **정확히 1.5초(1500ms)** 보여 주고 사라집니다(길면 `…` 말줄임 · 박스를 누르면 바로 쪽지함 열기 · 기존에 있던 쪽지는 토스트 없이 기준 ID만 저장).
+  - **미니 스테이지 탭**: 「나만의 스테이지」에서 📤 공유하면 서버에 **승인 대기(pending)** 로 올라가고, **관리자 승인(approved)**을 받은 스테이지만 이 피드에 최신 승인순으로 카드(타워 미리보기 + 제목 + 제작자 표시 이름/@아이디 + 디자인/배경 칩 + `▶ 플레이하기`)로 보입니다. **누구나 로그인 없이** 바로 플레이할 수 있고 공식 타워 진행도·코인에는 영향을 주지 않습니다.
 - **손맛 좋은 등반 조작** — 달리기, 점프, **2단 점프**, **대시**(공중 1회, 0.13초 중력 정지), 코요테 타임(0.09초)과 점프 버퍼(0.10초).
 - **등반 UI** — 현재 고도(m) / 목표 높이, 진행률 바(체크포인트·정상 마커), 체크포인트 깃발, 남은 하트 ♥ 3개(+스킨 보너스 하트), 클리어 타임(스피드런), 별/코인 수집, 지갑 코인, 바람·돌풍·모래바람 경고 표시.
 - **Web Audio 8비트 사운드** — 점프, 2단 점프, 코인, 체크포인트, 스프링, 대시, 착지, 부서짐, 강풍, 볼트 경고/피격, 실패, 정상 클리어 팡파르, 스킨 구매·장착·합성 효과음 + 음소거 토글(`♪` / `M`).
@@ -285,9 +289,9 @@ tower-climb-8bit-web/
 │   ├── art.js            팔레트 · 등반가 12×16 픽셀 프레임(9상태+폴백) · 스킨 19종(기본+코인 10+프리미엄 6+보상 도둑·별 머리) 팔레트/액세서리 · 물감 팔레트 덮어쓰기(resolvePalette) · 장착 아이템 9종 오버레이(drawItemOverlay/drawItemPreview) · 순찰 경찰 스프라이트 · 합성 오라 · 스킨 미리보기 · 발판/깃발/코인/볼트 · 12개 타워 배경 · 타이틀/썸네일
 │   ├── audio.js          Web Audio 8비트 효과음 22종 신디사이저 · 음소거
 │   ├── physics.js        플레이어 물리(중력/점프/2단/대시/스프링/바람/발판 충돌 + 스킨·합성 보정 mods) — 브라우저·Node 공용 (mods 미지정 시 기존과 동일)
-│   ├── data.js           12개 타워 데이터 · 이동 발판 수학 · GAME_MODES(하드·도둑, rewardSkin 포함) · buildPolice 순찰 배치 · COIN_RULES · SKINS(19종) · FUSION · resolveAbility · PAINTS(10색)/PAINT_PARTS · ITEMS(9종)/ITEM_SLOTS · ADDONS(스피드 랭킹 · 나만의 스테이지 만들기) · CUSTOM_STAGE_CONFIG(그리드·블록 8종·타워 디자인 8종·배경 6종) · normalizeCustomBlock · buildCustomStageData · DONATION_CONFIG · PREMIUM_CONFIG · ACCOUNT_CONFIG
+│   ├── data.js           12개 타워 데이터 · 이동 발판 수학 · GAME_MODES(하드·도둑, rewardSkin 포함) · buildPolice 순찰 배치 · COIN_RULES · SKINS(19종) · FUSION · resolveAbility · PAINTS(10색)/PAINT_PARTS · ITEMS(9종)/ITEM_SLOTS · ADDONS(스피드 랭킹 · 나만의 스테이지 만들기) · CUSTOM_STAGE_CONFIG(그리드·블록 8종·타워 디자인 8종·배경 6종) · normalizeCustomBlock · buildCustomStageData · UPDATE_NOTICES(기본 업데이트 공지) · INBOX_CONFIG(쪽지 ★5 · 폴링 12초 · 토스트 1.5초) · DONATION_CONFIG · PREMIUM_CONFIG · ACCOUNT_CONFIG
 │   ├── game.js           게임 엔진(1/60초 고정 스텝) · 카메라 · 이동식 발판 · 부서지는 철골/메가 빔 · 볼트 · 가시(hazard) 블록 · 게임모드 규칙(목숨 1·체크포인트 잠금·도둑 스킨 강제·순찰 경찰) · 커스텀/공유 스테이지 시작(startCustomStage) · 파티클 · 장착 스킨·능력·합성 오라 렌더 · 디버그 훅
-│   └── ui.js             화면 전환 · 타워 선택(모드 배지·모드별 진행도·🏆 랭킹 아이콘·보관소 카드) · HUD · localStorage 저장(지갑·스킨·사본·레벨·activeModes/modeProgress/modeRewards·물감/아이템/부가기능/addonToggle/localRankings) · 상점(스킨·물감·장착 아이템·부가 기능 서브탭 + 계정 연동 배지·ON/OFF 토글)/인벤토리/🎮 게임모드 모달 · 합성 · 프리미엄 해금 코드 · 스피드 랭킹 모달(GET/POST /leaderboard) · 나만의 스테이지 보관소(GET/PUT/DELETE /stages) · 스테이지 에디터(8종 블록·디자인/배경·공유) · 공유 링크 진입(#/아이디/슬롯) · R 키 즉시 재시작 · 후원하기 · 키보드/터치 입력 · 일시정지/결과/엔딩
+│   └── ui.js             화면 전환 · 타워 선택(모드 배지·모드별 진행도·🏆 랭킹 아이콘·보관소 카드) · HUD · localStorage 저장(지갑·스킨·사본·레벨·activeModes/modeProgress/modeRewards·물감/아이템/부가기능/addonToggle/localRankings) · 상점(스킨·물감·장착 아이템·부가 기능 서브탭 + 계정 연동 배지·ON/OFF 토글)/인벤토리/🎮 게임모드 모달 · 합성 · 프리미엄 해금 코드 · 스피드 랭킹 모달(GET/POST /leaderboard) · 나만의 스테이지 보관소(GET/PUT/DELETE /stages · POST /stages/<slot>/share) · 스테이지 에디터(8종 블록·디자인/배경·공유·인라인 복사 버튼) · 공유 링크 진입(#/아이디/슬롯) · 알림통 모달(쪽지함·업데이트 공지·미니 스테이지 피드·쪽지 쓰기 ★5·12초 폴링·1.5초 새 쪽지 박스) · R 키 즉시 재시작 · 후원하기 · 키보드/터치 입력 · 일시정지/결과/엔딩
 ├── verify/
 │   ├── reachability.js   도달 가능성 전수 검증 스크립트 (Node)
 │   ├── report.json       도달성 검증 리포트 (BFS 경로 포함)
@@ -437,7 +441,7 @@ var PREMIUM_CONFIG = {
 - 설치 후에는 **ON/OFF 토글**(`save.addonToggle.custom_stage`)로 켜고 끌 수 있습니다. **ON + 계정 연동** 상태일 때만 타워 선택 화면의 **12번 부르즈 할리파 바로 다음**에 **「나만의 스테이지 보관소」** 카드가 나타납니다. OFF 이면 숨겨집니다(설치와 저장한 스테이지는 유지).
 - **보관소**: 내 스테이지를 **최대 3개(슬롯 1~3)**까지 저장합니다(`0/3` ~ `3/3`). 빈 슬롯은 `+ 새 스테이지 만들기`로 기본 템플릿(7블록)을 만들어 서버에 바로 저장합니다. 스테이지가 있으면 **편집하기 · 플레이 · 공유 · 삭제(확인 단계 포함)** 버튼이 있습니다. 저장/삭제는 서버 성공 응답을 받은 경우에만 반영되며, 실패 시 가짜 성공을 표시하지 않습니다.
 - **스테이지 에디터**:
-  - **우측 상단 📤 공유 버튼** — 저장되지 않은 변경이 있으면 먼저 저장한 뒤 공유 링크를 클립보드에 복사합니다. 클립보드가 막힌 환경에서는 복사 가능한 입력창 모달로 폴백합니다.
+  - **우측 상단 📤 공유 버튼** — 저장되지 않은 변경이 있으면 먼저 저장한 뒤 공유 링크를 클립보드에 복사하고, 동시에 **미니 스테이지 등록을 신청(`POST /stages/<slot>/share`) → 관리자 승인 대기(pending)** 합니다. 개인 공유 링크(`#/아이디/슬롯`)는 승인과 무관하게 바로 열리며, 에디터 상단 슬롯 표시와 보관소 카드에 `⏳ 승인 대기` / `✓ 피드 공개 중` / `✕ 반려됨` 배지가 붙습니다. 클립보드가 막힌 환경에서는 **입력창 바로 옆 인라인 「복사」 버튼(`#btn-copy-inline`)** 이 있는 복사 모달로 폴백하고, `#editor-status` 문구에 `https://…` 공유 링크가 보이면 **바로 옆에 「복사」 버튼(`#btn-editor-copy-inline`)** 이 붙습니다.
   - **스테이지 타워 이름**(최대 24자) · **타워 디자인 8종**(남산 벽돌 · 에펠 철골 · 도쿄 주황 · 타이베이 청옥 · 롯데 유리 · 메카 황금 · 상하이 나선 · 부르즈 은빛) · **배경 6종**(서울 노을 · 파리 밤하늘 · 사막 해질녘 · 성층권 별빛 · 구름 위 새벽 · 네온 야경).
   - **블록 팔레트 8종 + 🧹 지우개**: 일반 발판(`solid`) · 이동 발판(`moving`, 좌우 왕복) · 수직 이동 발판(`elevator`, 상하 왕복) · 스프링(`spring`) · 부서지는 발판(`crumble`) · 가시(`spike`, 닿으면 하트 1개 감소) · 체크포인트 깃발(`checkpoint`) · 정상 깃발(`goal`, 스테이지당 1개) + 지우개(`erase`, 편집 전용). 가로 길이 1~4칸, 이동 거리 2~10칸 설정. 출발점은 지면 왼쪽(x=60) 고정입니다.
   - 캔버스는 **20px 그리드(24열 × 50행 = 480 × 1000px)** 스냅으로 마우스 클릭·드래그, 모바일 터치로 설치/삭제합니다. 슬라이더·`▲ 위`/`▼ 아래` 버튼·마우스 휠로 보기 높이를 올려 위쪽 정상까지 자유롭게 쌓을 수 있습니다.
@@ -461,8 +465,31 @@ var PREMIUM_CONFIG = {
 | PUT | `/stages/<slot>` (1~3) | Bearer 토큰 | `{ title, design, bg, blocks, heightM? }` 저장/덮어쓰기 → `200 { ok: true, slot, stage, updatedAt }` · 검증 실패 `400` |
 | DELETE | `/stages/<slot>` (1~3) | Bearer 토큰 | 슬롯 삭제 → `200 { ok: true, deleted: slot }` · 없으면 `404` |
 | GET | `/stages/public/<username>/<slot>` | 없음 | 공유 링크 열람용 `{ ok: true, stage: { username, displayName, slot, title, design, bg, heightM, blocks, updatedAt } }` (비밀번호 해시·토큰·saveData 등 개인정보 미포함) · 없으면 `404` |
+| POST | `/stages/<slot>/share` | Bearer 토큰 | 미니 스테이지 등록 신청 → `{ ok: true, slot, shareStatus: 'pending', sharedAt, approvedAt: null, message }` · 스테이지 없으면 `404` |
+| GET | `/mini-stages` | 없음 | 관리자 **승인(approved)** 을 받은 미니 스테이지 피드(최신 승인순, 최대 50) `{ ok, count, stages: [{ username, displayName, slot, title, design, bg, heightM, blocks, sharedAt, approvedAt, updatedAt }] }` |
+| GET | `/notifications/summary` | Bearer 선택 | 알림통 요약 `{ ok, loggedIn, unreadMessages, latestMessageId, latestMessage, latestNoticeId, latestMiniStageAt, miniStageCount }` |
+| GET | `/messages` | Bearer 토큰 | 받은 쪽지(최신순 100) · 보낸 쪽지(최신순 50) · `unreadMessages` · `cost: 5` |
+| POST | `/messages` | Bearer 토큰 | `{ toUsername, body }` 쪽지 보내기(본문 1~300자 · 자기 자신 불가 · 없는 아이디 `404 recipient_not_found` · 서버 지갑 < 5 면 `402 insufficient_coins`) → `201 { ok, message, cost: 5, wallet }` |
+| POST | `/messages/read` | Bearer 토큰 | `{ ids?: [..], all?: true }` 받은 쪽지 읽음 처리 → `{ ok, updated, unreadMessages }` |
+| GET | `/notices` | 없음 | 업데이트 공지 목록(최신순 최대 50) `{ ok, count, notices: [{ id, title, body, version, createdAt }] }` |
+| POST | `/admin/notice` | 관리자 키 | `{ title, body, version? }` 업데이트 공지 등록 → `201 { ok, notice }` |
+| GET | `/admin/mini-stages?status=pending\|approved\|rejected\|all` | 관리자 키 | 미니 스테이지 심사 목록(제목·제작자·슬롯·블록 수·디자인/배경·신청/승인 시각·상태) |
+| POST | `/admin/mini-stages/<username>/<slot>/review` | 관리자 키 | `{ action: 'approve' \| 'reject' }` → 승인 시 `shareStatus: 'approved'` + `approvedAt` 기록 / 반려 시 `rejected` |
 
-  CORS `Access-Control-Allow-Methods` 에 `DELETE` 포함, `/health` 의 `features` 에 `stages` 가 추가됩니다. 서버 설정·재시작 방법은 `tower-climb-selfhosted-server/README_리눅스_노트북_서버_설정법.md` 를 참고하세요.
+  CORS `Access-Control-Allow-Methods` 에 `DELETE` 포함, `/health` 의 `features` 에 `stages` · `messages` · `notices` · `mini_stages` 가 추가됩니다. 서버 설정·재시작 방법은 `tower-climb-selfhosted-server/README_리눅스_노트북_서버_설정법.md` 를 참고하세요.
+
+---
+
+## 🔔 알림통 — 쪽지함 · 업데이트 공지 · 미니 스테이지 (v1.2.0)
+
+- **알림통 버튼** — 타이틀 `#btn-inbox-title` · 타워 선택 `#btn-inbox-select` (우측 상단, ♪·상점 버튼 옆). 두 버튼 모두 기본 종(크림·골드)과 알림 종(울림파 2줄 + `!` 삼각형 배지) 인라인 SVG를 함께 품고 있다가 상태에 따라 전환됩니다.
+- **알림 상태(종 울림) 조건** — ① 안 읽은 받은 쪽지 > 0 ② 마지막으로 본 `latestNoticeId` 보다 큰 서버 공지가 있음 ③ `data.js`의 최신 `UPDATE_NOTICES` 버전을 아직 안 봄 ④ 마지막으로 본 `latestMiniStageAt` 보다 최신 승인 미니 스테이지가 있음. 읽음 상태는 기기별 `localStorage` 키 `towerInboxState_v1`(`{ seenNoticeId, seenLocalVersion, seenMiniStageAt, auto }`)에만 저장되며 계정 `saveData` 에는 섞이지 않습니다.
+- **자동 확인(폴링)** — `INBOX_CONFIG.pollIntervalMs = 12000`(12초)마다 `GET /notifications/summary`, 탭이 숨겨져 있으면 건너뜁니다. **로그인한 계정은 첫 로드부터**, 비로그인은 **알림통을 한 번 열어 본 기기(`auto: true`)부터** 자동 확인합니다(비로그인 첫 방문은 서버에 아무 요청도 보내지 않아 오프라인/로컬 전용 원칙을 유지하고, `UPDATE_NOTICES` 의 새 버전 공지로 종을 울립니다).
+- **새 쪽지 상단 박스(`#msg-toast`)** — 새 `latestMessageId` 가 감지되면 화면 상단 중앙에 `보낸 사람: 내용`(긴 내용은 `…` 말줄임)을 **`INBOX_CONFIG.toastMs = 1500`ms 동안만** 표시 후 숨깁니다. 첫 로드 시점에 이미 있던 쪽지는 토스트 없이 기준 ID만 저장하고, 박스를 누르면 쪽지함이 열립니다. 게임 플레이 중에도 동작합니다.
+- **쪽지 쓰기** — 로그인 상태: 받는 사람 아이디(`toUsername`, `@` 자동 제거) · 내용(최대 300자) · `전송 비용: ★5 코인 (보유 ★ N)` · `보내기 (★5)`. **지갑이 5코인 미만이면 차단**하고 안내하며, 서버 성공(201) 응답을 받은 경우에만 5코인을 차감해 지갑 UI를 즉시 갱신하고 `PUT /save` 로 바로 동기화합니다. 서버도 계정 `saveData.wallet` 이 있으면 한 번 더 검증(부족 시 `402`, 성공 시 서버에서도 5 차감)합니다. 비로그인: `계정 연동이 필요해요` + **계정 설정 열기** 버튼(코인 미차감).
+- **미니 스테이지** — 공유 신청은 `pending` → 관리자가 `admin.html` 의 「미니 스테이지 승인 관리」에서 `승인`/`거절`. **승인된 스테이지만** 피드·`latestMiniStageAt`·`miniStageCount` 에 반영됩니다. 승인된 스테이지를 수정해 저장하거나 다시 공유하면 재심사(`pending`)로 돌아갑니다. 카드 클릭 / `▶ 플레이하기` → `startCustomPlay` 로 바로 플레이(비로그인 가능 · 공식 진행도/코인 무영향).
+- **모바일 390px** — 타이틀 우측 상단은 `♪ ← 상점 ← 알림통` 순, 타워 선택 상단은 두 줄로 접혀 넘침이 없습니다. 알림통 팝업·쪽지 쓰기·미니 스테이지 카드는 390px 에서 가로 넘침 0입니다.
+- **`UPDATE_NOTICES`** — `js/data.js` 에 최근 업데이트 5건(v1.0.0 ~ v1.2.0)을 기본 공지로 포함합니다. 서버 공지와 `version` 이 같으면 서버 공지 1건만 표시하고, 서버에 없는 버전은 로컬 공지로 함께 보여 줍니다.
 
 ---
 
@@ -471,6 +498,15 @@ var PREMIUM_CONFIG = {
 - **고정 타임스텝(1/60초)** 시뮬레이션 + `requestAnimationFrame` 렌더링 → 프레임률과 무관하게 동일한 물리.
 - **렌더링** — 내부 해상도 480×270. 세로 카메라가 등반가를 부드럽게 추적하며, 고도가 올라갈수록 하늘이 밤빛으로 짙어집니다. 타워 구조물은 월드 좌표(패럴랙스 1.0), 스카이라인·산·구름·구름바다·은하수는 레이어별 패럴랙스. 부르즈 할리파는 고도에 따라 밤하늘에서 성층권 별빛 하늘로 하늘 팔레트가 보간됩니다.
 - **사운드** — Web Audio 미지원/차단 환경에서는 자동 무음. 첫 키·터치 이후 오디오가 활성화됩니다(자동재생 정책).
+- **검증 결과 (2026-12-27 알림통 — 쪽지함 · 업데이트 공지 · 미니 스테이지 피드 · 관리자 승인 업데이트)**
+  - `node --check` — `js/*.js`(art·audio·data·game·physics·ui) · `verify/*.js` 전부 통과.
+  - `python3 tower-climb-selfhosted-server/test_server.py` — **632/632 PASS** (기존 441 + 알림통 신규 191: 스키마·기존 DB 마이그레이션·시드 공지, `/notices`, `/admin/notice` 권한/검증, `/notifications/summary` 비로그인/잘못된 토큰, `/stages/<slot>/share` pending, `/admin/mini-stages` 목록·승인·거절·재심사·정렬, `/mini-stages` 공개·개인정보 미포함, `/messages` 전송·지갑 이중 차감·읽음 처리·격리·300자 제한, ADMIN_KEY 미설정 503).
+  - `node verify/reachability.js` **12/12 PASS**, `node verify/gamemodes.js` **29 checks PASS** (기존 그대로).
+  - **기존 Playwright E2E `tools/tower_e2e.py` 830/830 PASS** — 수정 없이 그대로 통과 (비로그인 첫 방문 자동 요청 0 · 로그인 페이지의 요약 폴링은 로컬 브리지 404 로 허용 범위).
+  - **기존 Playwright E2E `tools/tower_custom_e2e.py` 135/135 PASS** — 공유 버튼이 `POST /stages/<slot>/share` 를 함께 호출한 뒤에도 개인 링크 복사 · 클립보드 폴백 · 공유 링크 진입 그대로 통과.
+  - **신규 Playwright E2E `tools/tower_inbox_e2e.py` 144/144 PASS** (로컬 `server.py` + 게임 사본 · alice/bob 계정): 비로그인 공지 열람·쪽지 쓰기 차단(계정 모달 · 코인 미차감), alice → bob 쪽지 ★5 코인 차감·즉시 저장 동기화, 없는 아이디 404·서버 402(지갑 3) 시 코인 미차감, 에디터·보관소 공유 → `pending`(피드 미노출) → 관리자 승인 후 bob 비로그인 피드 노출·종 아이콘 2번 전환·`▶ 플레이하기` 즉시 플레이, **12초 폴링으로 새 쪽지 감지 → 상단 박스 실측 1500ms 표시 → 소멸**, 읽으면 종 기본 복귀, 인라인 복사 버튼 2곳(`#btn-editor-copy-inline` · `#btn-copy-inline`), admin.html 승인/거절·공지 등록, 반려 미노출, 모바일 390px 넘침 0, 콘솔/페이지 에러 0 · 외부 요청 0 · 운영 서버 요청 0.
+  - 대표 스크린샷: `downloads/tower-inbox-bell-normal.png`(기본 종 아이콘 — 타이틀/타워 선택), `downloads/tower-inbox-bell-alert.png`(알림 종 + 상단 1.5초 쪽지 박스), `downloads/tower-inbox-messages.png`(쪽지함 탭), `downloads/tower-inbox-compose.png`(쪽지 쓰기 ★5 코인), `downloads/tower-inbox-ministages.png`(미니 스테이지 피드), `downloads/tower-inbox-mobile.png`(390px 알림통), `downloads/tower-inbox-admin-review.png`(admin.html 승인 관리).
+  - 아래는 이전 업데이트(2026-12-26) 시점의 기록입니다.
 - **검증 결과 (2026-12-26 「나만의 스테이지 만들기」 + R 키 재시작 업데이트)**
   - `node --check` — `js/*.js`(art·audio·data·game·physics·ui) · `verify/*.js` 전부 통과.
   - `python3 tower-climb-selfhosted-server/test_server.py` — **441/441 PASS** (신규 스테이지 API 검증 97개 포함: 테이블 추가·기존 테이블 보존, 401 인증, 슬롯 1~3 검증, 제목/디자인/배경/blocks 검증, 200개 제한, 64KB 제한, 공개 조회 비개인정보 확인, 다른 유저 격리, 삭제 404, 재시작 후 영속성, CORS DELETE 포함).
