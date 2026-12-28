@@ -72,7 +72,11 @@
     /* 도둑모드 전용 보상 스킨 — 검은 비니·복면, 줄무늬 상의, 작은 보따리 */
     thief: { k: '#07080f', c: '#1c1f2e', C: '#30344a', s: '#f2c9a0', S: '#c89468', e: '#ffffff', w: '#ffffff', j: '#eef0f8', J: '#2a2e44', p: '#22243a', P: '#10111c', b: '#6a4a24', B: '#4a3018', r: '#14161f', R: '#0a0c14', o: '#101018' },
     /* 하드모드 완주 보상 스킨 — 반짝이는 황금 별 머리, 밤하늘빛 재킷, 혜성 목도리 */
-    star: { k: '#2a1608', c: '#ffd93e', C: '#e0a018', s: '#ffe9a6', S: '#e8b860', e: '#3a2208', w: '#fff6a8', j: '#5a48c8', J: '#3a2c90', p: '#2a2a5a', P: '#1a1840', b: '#ffd93e', B: '#c8891a', r: '#4ad8ff', R: '#1c88c0', o: '#241a3c' }
+    star: { k: '#2a1608', c: '#ffd93e', C: '#e0a018', s: '#ffe9a6', S: '#e8b860', e: '#3a2208', w: '#fff6a8', j: '#5a48c8', J: '#3a2c90', p: '#2a2a5a', P: '#1a1840', b: '#ffd93e', B: '#c8891a', r: '#4ad8ff', R: '#1c88c0', o: '#241a3c' },
+    /* 쓰나미모드 완주 보상 스킨 — 물방울 왕관 · 파도 물결 · 거품 목걸이의 물 등반가 */
+    water: { k: '#08306a', c: '#4ad8ff', C: '#1c8ad8', s: '#eafcff', S: '#a8e0ff', e: '#06306a', w: '#ffffff', j: '#1c6ad8', J: '#0c3a94', p: '#0e4aa8', P: '#082a6a', b: '#8ae8ff', B: '#3aa8e0', r: '#bff4ff', R: '#58c0e8', o: '#0a245c' },
+    /* 투명모드 완주 보상 스킨 — 반투명한 푸른 유령 + 도깨비불 (drawClimber 가 알파를 낮춰 그림) */
+    phantom: { k: '#1a1a4a', c: '#c8e8ff', C: '#8a9aff', s: '#d8f4ff', S: '#9ac8f0', e: '#8affea', w: '#ffffff', j: '#7a5aff', J: '#4a2ab0', p: '#4a3a9a', P: '#2a1a66', b: '#8affea', B: '#3ab8c0', r: '#c8e8ff', R: '#8a9aff', o: '#2a1a66' }
   };
   const BASE = [
     '....kkkk....',
@@ -496,6 +500,41 @@
         const dy = state === 'dash' ? 2 : 0;
         p(-2, 6 + dy, '#ffe98a'); p(-3, 8 + dy, '#ffd93e'); p(-1, 11 + dy, '#4ad8ff'); p(-2, 13 + dy, '#4ad8ff');
       }
+    } else if (skinId === 'water') {
+      /* 물 등반가: 물결 망토 + 파도 머리 + 물방울 왕관 + 거품 목걸이 */
+      const bob = Math.round(Math.sin(tt * 4) * 1);
+      /* back: wave cape */
+      box(-3, 7, 3, 6, '#1c8ad8'); p(-2, 7, '#4ad8ff'); p(-1, 7, '#8ae8ff'); p(-3, 8, '#0c5ab8');
+      p(-4, 9 + bob, '#4ad8ff'); p(-4, 10 + bob, '#1c8ad8'); p(-3, 11, '#0c5ab8'); p(-2, 12, '#1c8ad8');
+      /* wave crest hair (cap rows) */
+      box(1, 1, 10, 1, '#4ad8ff'); p(2, 1, '#bff4ff'); p(4, 1, '#eafcff'); p(7, 1, '#bff4ff'); p(9, 1, '#4ad8ff');
+      box(2, 2, 8, 1, '#1c8ad8'); p(3, 2, '#8ae8ff'); p(6, 2, '#8ae8ff'); p(8, 2, '#1c8ad8');
+      /* droplet crown */
+      p(5, -3, '#bff4ff'); p(5, -2, '#4ad8ff'); p(4, -1, '#4ad8ff'); p(5, -1, '#eafcff'); p(6, -1, '#4ad8ff');
+      p(4, 0, '#1c8ad8'); p(5, 0, '#8ae8ff'); p(6, 0, '#1c8ad8');
+      p(2, -1, '#8ae8ff'); p(9, -1, '#8ae8ff'); p(1, 0, '#4ad8ff'); p(10, 0, '#4ad8ff');
+      /* bubble necklace & foam sparkles */
+      const bub = Math.floor(tt * 5) % 2 === 0;
+      p(2, 8, bub ? '#ffffff' : '#bff4ff'); p(9, 8, bub ? '#bff4ff' : '#ffffff'); p(4, 12, '#8ae8ff'); p(7, 12, '#bff4ff');
+      /* splashing droplets while airborne or dashing */
+      if (state === 'jump' || state === 'doublejump' || state === 'dash' || state === 'fall') {
+        const dy = Math.round(Math.sin(tt * 6) * 1.2);
+        p(-2, 4 + dy, '#8ae8ff'); p(13, 6 - dy, '#bff4ff'); p(-1, 11 + dy, '#4ad8ff'); p(12, 12 - dy, '#eafcff');
+      }
+    } else if (skinId === 'phantom') {
+      /* 유령 등반가: 도깨비불 머리 + 반짝이는 유령 눈 + 안개 꼬리 + 떠도는 불빛 */
+      const gl = Math.round(Math.sin(tt * 3.2) * 1.2);
+      /* wispy ghost tail under the legs */
+      box(3, 14, 6, 1, '#8affea'); p(2, 15, '#c8e8ff'); p(4, 15, '#7a5aff'); p(6, 15, '#8affea'); p(8, 15, '#c8e8ff'); p(9, 14, '#7a5aff');
+      p(1, 13, '#c8e8ff'); p(10, 13, '#8affea');
+      /* ghost flame crown */
+      p(4, -2, '#8affea'); p(5, -3, '#c8e8ff'); p(6, -3, '#8affea'); p(7, -2, '#7a5aff'); p(3, -1, '#c8e8ff'); p(8, -1, '#8affea');
+      /* glowing ghost eyes */
+      p(4, 4, '#8affea'); p(4, 5, '#ffffff'); p(7, 4, '#8affea'); p(7, 5, '#ffffff');
+      /* floating will-o-wisp sparkles */
+      const tw = Math.floor(tt * 4) % 2 === 0;
+      p(-2, 5 + gl, tw ? '#c8e8ff' : '#8affea'); p(13, 7 - gl, tw ? '#8affea' : '#c8e8ff');
+      p(-1, 10 - gl, '#7a5aff'); p(12, 11 + gl, '#c8e8ff'); p(5, 12, tw ? '#ffffff' : '#8affea');
     }
   }
 
@@ -599,6 +638,10 @@
     const x0 = Math.round(cx - 6 * s);
     const y0 = Math.round(feetScreenY) - 16 * s;
     ctx.save();
+    /* 유령 등반가(반투명 스킨): 몸과 장식을 반투명하게 그려 물리 판정과 별개로 유령처럼 보이게 한다 */
+    if (opts.skin === 'phantom') {
+      ctx.globalAlpha = 0.6 + 0.08 * Math.sin((animT || 0) * 4.5);
+    }
     if (facing < 0) {
       ctx.translate(x0 + 12 * s, 0);
       ctx.scale(-1, 1);
@@ -698,6 +741,86 @@
     const tt = t || 0;
     const state = (Math.floor(tt / 2.2) % 2 === 0) ? 'run' : 'idle';
     drawClimberPreview(canvas, 'classic', state, tt, 1, { items: items });
+  }
+
+  /* =========================================================
+     v1.3.0 신규 모드 연출 — 투명 모드(반투명 실루엣 · 기준 블록 표시) · 쓰나미 모드(차오르는 파도)
+     ========================================================= */
+  /* 투명 모드: 기준 블록 위에 서 있을 때 드러나는 투명 발판의 반투명 실루엣 + 점선 테두리 */
+  function drawGhostPlatform(ctx, p, sxp, syp, t) {
+    const x = Math.round(sxp), y = Math.round(syp), w = Math.round(p.w);
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    drawPlatform(ctx, p, sxp, syp, t);
+    ctx.restore();
+    const col = (Math.floor((t || 0) * 3) % 2 === 0) ? '#bff4ff' : '#7fd8ff';
+    ctx.fillStyle = col;
+    for (let i = 0; i < w; i += 4) {
+      ctx.fillRect(x + i, y, Math.min(2, w - i), 1);
+      ctx.fillRect(x + i, y + 12, Math.min(2, w - i), 1);
+    }
+    for (let j = 0; j < 12; j += 4) {
+      ctx.fillRect(x, y + j, 1, Math.min(2, 12 - j));
+      ctx.fillRect(x + w - 1, y + j, 1, Math.min(2, 12 - j));
+    }
+    /* tiny sparkle so the hidden block reads as a discoverable silhouette */
+    ctx.fillStyle = '#eafcff';
+    ctx.fillRect(x + Math.floor(w / 2), y - 3, 1, 1);
+    ctx.fillRect(x + Math.floor(w / 2) - 3, y - 1, 1, 1);
+    ctx.fillRect(x + Math.floor(w / 2) + 3, y - 1, 1, 1);
+  }
+
+  /* 투명 모드: 불투명한 기준 블록 상단의 은은한 금빛 표시 (다른 발판과 확실히 구분) */
+  function drawAnchorMark(ctx, sxp, syp, w, t, id) {
+    const x = Math.round(sxp), y = Math.round(syp), ww = Math.round(w);
+    const pulse = 0.55 + 0.35 * Math.sin((t || 0) * 4 + (id || 0));
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.25, Math.min(0.95, pulse));
+    ctx.fillStyle = '#ffe98a';
+    ctx.fillRect(x, y - 2, ww, 1);
+    ctx.fillRect(x, y - 2, 1, 3);
+    ctx.fillRect(x + ww - 1, y - 2, 1, 3);
+    ctx.fillRect(x + (ww >> 1) - 1, y - 4, 3, 1);
+    ctx.restore();
+  }
+
+  /* 쓰나미 모드: 아래에서부터 차오르는 픽셀 아트 파도 (surfaceY = 물 표면의 화면 y)
+     반투명 물이라 잠긴 발판·플레이어가 비쳐 보인다. 파도의 마루와 거품은 t 에 따라 일렁인다. */
+  function drawTsunami(ctx, surfaceY, t, vw, vh) {
+    const W = vw || VW, H = vh || VH;
+    const surf = Math.round(surfaceY);
+    if (surf >= H) return;                      /* 화면 아래에 있으면 그리지 않는다 */
+    const top = Math.max(-24, surf);
+    ctx.save();
+    /* 물 몸통: 반투명 레이어 (깊을수록 진한 남색) */
+    ctx.fillStyle = 'rgba(26, 98, 214, 0.60)';
+    ctx.fillRect(0, Math.max(0, top), W, H - Math.max(0, top));
+    ctx.fillStyle = 'rgba(12, 58, 164, 0.38)';
+    ctx.fillRect(0, Math.max(0, Math.min(H, top + 28)), W, H - Math.max(0, Math.min(H, top + 28)));
+    ctx.fillStyle = 'rgba(6, 30, 104, 0.40)';
+    ctx.fillRect(0, Math.max(0, Math.min(H, top + 64)), W, H - Math.max(0, Math.min(H, top + 64)));
+    /* 일렁이는 물살 줄무늬 */
+    ctx.fillStyle = 'rgba(180, 236, 255, 0.26)';
+    for (let i = 0; i < 10; i++) {
+      const span = W + 80;
+      const bx = (((i * 71 + (t * 34 * (i % 2 ? 1 : -1))) % span) + span) % span - 30;
+      const by = top + 16 + i * 15 + Math.round(Math.sin(t * 3 + i * 1.3) * 2);
+      if (by > top + 4 && by < H - 2) ctx.fillRect(Math.round(bx), by, 12 + (i % 3) * 7, 2);
+    }
+    /* 픽셀 파도 마루 + 흰 거품 (계단식 사인 곡선) */
+    for (let x = 0; x < W; x += 2) {
+      const wv = Math.sin(x * 0.075 + t * 5.2) * 2.4 + Math.sin(x * 0.031 - t * 2.7) * 1.6;
+      const y = top + Math.round(wv);
+      if (y >= H) continue;
+      const yy = Math.max(0, y);
+      ctx.fillStyle = '#3a9cff';
+      ctx.fillRect(x, yy, 2, 3);
+      const foam = Math.sin(x * 0.19 + t * 7.0) > 0.3;
+      ctx.fillStyle = foam ? '#eafcff' : '#9be4ff';
+      ctx.fillRect(x, yy - 1, 2, 2);
+      if (foam && ((x >> 1) % 5) === 0 && yy >= 3) ctx.fillRect(x, yy - 3, 2, 2);
+    }
+    ctx.restore();
   }
 
   /* =========================================================
@@ -3480,6 +3603,7 @@
     getFrame: getFrame, drawClimber: drawClimber, drawClimberPreview: drawClimberPreview, drawItemPreview: drawItemPreview, drawItemOverlay: drawItemOverlay, drawFusionAura: drawFusionAura, resolvePalette: resolvePalette, ITEM_SLOT: ITEM_SLOT,
     drawPolice: drawPolice,
     drawPlatform: drawPlatform, drawCheckpoint: drawCheckpoint, drawGoal: drawGoal,
+    drawGhostPlatform: drawGhostPlatform, drawAnchorMark: drawAnchorMark, drawTsunami: drawTsunami,
     drawCoin: drawCoin, drawBolt: drawBolt, drawBackdrop: drawBackdrop,
     drawSpike: drawSpike, drawCustomThumb: drawCustomThumb,
     drawTitleScene: drawTitleScene, drawMiniTower: drawMiniTower, drawStageThumb: drawStageThumb

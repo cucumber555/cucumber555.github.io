@@ -1061,8 +1061,45 @@
     { id: 'thief', name: '도둑모드', en: 'THIEF MODE', badge: '도둑', icon: '🎒', color: '#ffd23e',
       desc: '장착 스킨과 상관없이 도둑 스킨으로 플레이! 모든 스테이지에 순찰 경찰이 배치되며, 부르즈 할리파를 완주하면 도둑 스킨을 영구 선물로 받습니다.',
       rules: ['전용 도둑 스킨으로 플레이 (장착 스킨은 그대로 유지)', '순찰 경찰 — 접촉 시 피격 · 넉백 · 무적', '부르즈 할리파 완주 시 도둑 스킨 영구 지급'],
-      forcedSkin: 'thief', police: true, rewardSkin: 'thief' }
+      forcedSkin: 'thief', police: true, rewardSkin: 'thief' },
+    { id: 'tsunami', name: '쓰나미 모드', en: 'TSUNAMI MODE', badge: '쓰나미', icon: '🌊', color: '#3aa8ff',
+      desc: '아래에서부터 거대한 쓰나미가 서서히 차올라요! 물이 발에 닿으면 익사해 하트를 잃고 직전 체크포인트로 돌아가며, 파도도 그 아래로 잠시 물러났다가 다시 밀려옵니다. 하드모드와 함께 켜면 물에 닿는 순간 바로 실패! 부르즈 할리파를 완주하면 물 등반가 스킨을 영구 선물로 받습니다.',
+      rules: ['시작 후 잠시 유예 뒤 아래에서부터 물이 차오름', '물이 발에 닿으면 하트 1 감소 · 체크포인트로 복귀 (파도가 그 아래로 물러남)', '하드모드와 함께 켜면 익사 즉시 실패', '부르즈 할리파 완주 시 물 등반가 스킨 영구 지급'],
+      tsunami: true, rewardSkin: 'water' },
+    { id: 'invisible', name: '투명 모드', en: 'INVISIBLE MODE', badge: '투명', icon: '👻', color: '#c8d8ff',
+      desc: '간혹 가다 보이는 불투명한 기준 블록을 제외한 모든 발판이 눈에 보이지 않아요! 불투명한 기준 블록 위에 서 있을 때만 나머지 발판이 반투명 실루엣으로 드러나니, 길을 확인하고 외운 뒤 점프해 올라가세요. 부르즈 할리파를 완주하면 반투명 유령 등반가 스킨(둥둥 활공 능력)을 영구 선물로 받습니다.',
+      rules: ['불투명한 기준 블록을 제외한 모든 발판이 투명', '불투명한 기준 블록 위에 서 있을 때만 나머지 발판 실루엣이 보임', '공중이거나 투명 발판 위에 있을 때는 다시 보이지 않음 (충돌·물리 판정은 동일)', '부르즈 할리파 완주 시 유령 등반가 스킨 영구 지급 (반투명 · 활공 능력)'],
+      invisible: true, rewardSkin: 'phantom' }
   ];
+  /* =========================================================
+     v1.3.0 신규 모드 상수
+     =========================================================
+     — 쓰나미 모드: heightPx / (parTime × floodParFactor) px/s 로 차오른다.
+       시작 유예 graceSec 초 동안은 물이 가장 아래(altitude = minWaterY)에 머무른다.
+       물이 발에 닿아 하트를 잃으면 직전 체크포인트보다 respawnResetBelow px 아래로
+       파도가 물러났다가 다시 차오른다 (연속 익사 방지).
+     — 투명 모드: 발판을 아래에서 위로 훑으며 '기준 블록에서 anchorBandPx 이상 높이'가
+       되는 첫 발판(그리고 체크포인트 · 정상 발판)을 불투명한 기준 블록(anchor)으로 고른다.
+       인덱스/좌표만으로 결정론적으로 정해져서 플레이할 때마다 바뀌지 않는다.
+       Hidden(투명) 발판은 항상 기준 블록보다 anchorBandPx 보다 조금 낮게 있어서
+       기준 블록 위에서 보이는 화면(±160px) 안에 들어온다. */
+  var TSUNAMI_CONFIG = { graceSec: 4, floodParFactor: 1.35, respawnResetBelow: 100, minWaterY: -40, hurtMarginPx: 3 };
+  var INVISIBLE_CONFIG = { anchorBandPx: 120 };
+  function tsunamiSpeedForStage(stage) {
+    if (!stage || !(stage.heightPx > 0) || !(stage.parTime > 0)) return 0;
+    return stage.heightPx / (stage.parTime * TSUNAMI_CONFIG.floodParFactor);
+  }
+  function invisibleAnchors(stage) {
+    var out = [];
+    var lastY = 0;
+    var list = (stage && stage.platforms) ? stage.platforms : [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      var isAnchor = !!(p && p.cp) || (p && p.kind === 'summit') || (p.y - lastY >= INVISIBLE_CONFIG.anchorBandPx);
+      if (isAnchor) { out.push(i + 1); lastY = p.y; }
+    }
+    return out;
+  }
   function getGameMode(id) {
     for (var i = 0; i < GAME_MODES.length; i++) if (GAME_MODES[i].id === id) return GAME_MODES[i];
     return null;
@@ -1247,7 +1284,15 @@
       desc: '검은 비니와 복면, 줄무늬 도둑 상의, 등에 멘 작은 보따리 — 도둑모드 완주 선물 (상점 미판매)', colors: ['#181a26', '#e8e8f0', '#b08040'] },
     /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 하드모드로 부르즈 할리파를 완주하면 영구 지급 ---- */
     { id: 'star', name: '별 머리 등반가', en: 'STARHEAD CLIMBER', price: 0, reward: true, rewardMode: 'hard', giftName: '별 머리 스킨',
-      desc: '반짝이는 황금빛 별 머리와 밤하늘빛 재킷, 혜성 목도리 — 하드모드 완주 선물 (상점 미판매)', colors: ['#ffd93e', '#5a48c8', '#4ad8ff'] }
+      desc: '반짝이는 황금빛 별 머리와 밤하늘빛 재킷, 혜성 목도리 — 하드모드 완주 선물 (상점 미판매)', colors: ['#ffd93e', '#5a48c8', '#4ad8ff'] },
+    /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 쓰나미모드로 부르즈 할리파를 완주하면 영구 지급 ---- */
+    { id: 'water', name: '물 등반가', en: 'WATER CLIMBER', price: 0, reward: true, rewardMode: 'tsunami', giftName: '물 등반가 스킨',
+      desc: '파도 왕관과 물방울 머리의 반짝이는 물 등반가, 물결 망토와 거품 목걸이 — 쓰나미모드 완주 선물 (상점 미판매)', colors: ['#4ad8ff', '#1c6ad8', '#eafcff'] },
+    /* ---- 보상 전용 스킨 — 상점에서 판매하지 않으며, 투명모드로 부르즈 할리파를 완주하면 영구 지급 ----
+       특수 능력: glide (낙하 중력 45% 감소 · 최대 낙하 속도 완화) — 둥둥 떠내려오는 활공 */
+    { id: 'phantom', name: '유령 등반가', en: 'PHANTOM CLIMBER', price: 0, reward: true, rewardMode: 'invisible', giftName: '유령 등반가 스킨',
+      desc: '반투명한 푸른 유령 몸과 도깨비불, 낙하할 때 천천히 둥둥 떠내려오는 활공 능력(낙하 중력 45% 감소 · 최대 낙하 속도 완화) — 투명모드 완주 선물 (상점 미판매)',
+      colors: ['#c8e8ff', '#7a5aff', '#8affea'], ability: { glide: 0.55 } }
   ];
 
   var SKIN_BY_ID_INTERNAL = {};
@@ -1271,7 +1316,10 @@
       invulnMul: clamp((base.invulnMul || 1) + pl.invulnMul * d, 1, caps.invulnMul),
       iceGrip: clamp((base.iceGrip || 0) + pl.iceGrip * d, 0, caps.iceGrip),
       bonusHearts: clamp((base.bonusHearts || 0) + Math.floor(d / pl.heartEvery), 0, caps.bonusHearts),
-      coinBonus: clamp((base.coinBonus || 0) + Math.floor(d / pl.coinEvery), 0, caps.coinBonus)
+      coinBonus: clamp((base.coinBonus || 0) + Math.floor(d / pl.coinEvery), 0, caps.coinBonus),
+      /* v1.3.0 — 활공(glide): 낙하(vy<0) 중 중력 배율. 1 = 일반, 0.55 = 낙하 중력 45% 감소.
+         기본 스킨은 모두 1(일반 물리)이라 도달성 검증에 영향이 없다. */
+      glide: clamp((base.glide !== undefined && base.glide !== null) ? Number(base.glide) || 1 : 1, 0.3, 1)
     };
   }
 
@@ -1622,6 +1670,14 @@
      · INBOX_CONFIG: 서버 server.py 의 MESSAGE_* 상수와 같은 값 */
   var UPDATE_NOTICES = [
     {
+      version: '1.3.0', date: '2026-12-28',
+      title: '🚀 v1.3.0 · 대형 업데이트 — 쪽지 코인 선물 · 맞춤설정 · 쓰나미/투명 모드!',
+      body: '📨 쪽지로 코인 선물 — 쪽지 쓰기 화면에서 선물할 코인(0~99999)을 넣어 함께 보낼 수 있어요! (보내는 쪽: 발송 수수료 ★5 + 선물 코인 차감 · 받는 쪽: 쪽지함의 「코인 받기」 버튼으로 1회 수령)\n'
+        + '⚙ 맞춤설정 — 계정 연동 후 「연결 해제」 아래에 생겼어요. · 버튼 크기 설정 (모바일용, -5~+5 · 기본 크기로 되돌리기 · 실시간 미리보기) · 비밀번호 재설정 (현재 비밀번호 확인 후 새 비밀번호 2번 입력)\n'
+        + '🌊 쓰나미 모드 — 아래에서부터 물이 차오르는 모드! 물에 닿으면 하트를 잃고 직전 체크포인트로 돌아가요. 부르즈 할리파를 완주하면 「물 등반가」 스킨을 영구 선물로 받아요!\n'
+        + '👻 투명 모드 — 간혹 보이는 불투명한 기준 블록을 제외한 모든 발판이 투명해져요. 불투명한 기준 블록 위에 서 있을 때만 나머지 발판의 실루엣이 보여요! 부르즈 할리파를 완주하면 반투명하고 둥둥 활공하는 「유령 등반가」 스킨을 받아요!'
+    },
+    {
       version: '1.2.0', date: '2026-12-27',
       title: '🔔 v1.2.0 · 알림통(쪽지함 & 미니 스테이지) 오픈!',
       body: '타이틀과 타워 선택 화면 우측 상단에 종 모양 「알림통」이 생겼어요!\n'
@@ -1680,6 +1736,8 @@
     PAINTS: PAINTS, PAINT_PARTS: PAINT_PARTS, ITEMS: ITEMS, ITEM_SLOTS: ITEM_SLOTS, ADDONS: ADDONS,
     GAME_MODES: GAME_MODES, GAME_MODE_MAX: GAME_MODE_MAX, getGameMode: getGameMode, modeKey: modeKey,
     HARD_FALL_LETHAL_PX: HARD_FALL_LETHAL_PX,
+    TSUNAMI_CONFIG: TSUNAMI_CONFIG, INVISIBLE_CONFIG: INVISIBLE_CONFIG,
+    tsunamiSpeedForStage: tsunamiSpeedForStage, invisibleAnchors: invisibleAnchors,
     policeForStage: policeForStage, POLICE_H: POLICE_H,
     addon: ADDONS,
     CUSTOM_STAGE_CONFIG: CUSTOM_STAGE_CONFIG,

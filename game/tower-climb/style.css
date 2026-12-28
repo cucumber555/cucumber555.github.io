@@ -2567,3 +2567,92 @@ body.touch-mode .title-inbox-toggle {
 .vault-share-badge.pending { color: #ffcf7a; border-color: rgba(255, 146, 60, .7); background: rgba(120, 60, 14, .5); }
 .vault-share-badge.approved { color: #b6ffd8; border-color: rgba(40, 200, 120, .65); background: rgba(20, 92, 62, .6); }
 .vault-share-badge.rejected { color: #ffd2c8; border-color: rgba(255, 106, 90, .7); background: rgba(110, 40, 36, .55); }
+
+/* =========================================================
+   v1.3.0 — 모바일 버튼 크기(--touch-scale) · 맞춤설정 · 선물 코인 · 쪽지 신고 · 신규 모드
+   ========================================================= */
+/* 게임 중 모바일 조작 버튼에 선택한 배율 적용 (기본 1.0 · -5 = 0.65 · +5 = 1.35) */
+body.touch-mode .touch-left { transform-origin: left bottom; transform: scale(var(--touch-scale, 1)); transition: transform .12s ease; }
+body.touch-mode .touch-right { transform-origin: right bottom; transform: scale(var(--touch-scale, 1)); transition: transform .12s ease; }
+
+/* 맞춤설정 화면 */
+.cust-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.cust-head h3 { margin: 0; font-size: clamp(14px, 2.2vmin, 17px); color: #fff6cf; }
+.cust-menu { margin-bottom: 10px; }
+.cust-menu-btn { text-align: center; }
+.cust-menu-btn.active { border-color: var(--gold); color: var(--gold); }
+.cust-panel { margin-top: 10px; padding: 10px; background: rgba(4, 8, 28, .45); border: 2px solid #2c4a9a; border-radius: 6px; display: flex; flex-direction: column; gap: 8px; }
+.cust-panel[hidden] { display: none; }
+.cust-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cust-panel-head h4 { margin: 0; font-size: clamp(12.5px, 1.9vmin, 14.5px); color: #fff6cf; }
+.cust-value { font-weight: 800; color: var(--gold); font-size: clamp(12px, 1.8vmin, 14px); }
+.btnscale-row { display: flex; align-items: center; gap: 8px; }
+.btnscale-range { flex: 1; min-width: 0; accent-color: var(--gold); height: 30px; }
+.btnscale-step { width: 44px; min-width: 44px; min-height: 44px; font-size: 18px; padding: 0; }
+.btnscale-reset-btn { align-self: flex-start; min-height: 40px; }
+.acc-hint.ok { padding: 7px 9px; border-radius: 5px; color: #b6ffd8; background: rgba(20, 92, 62, .6); border: 1px solid #28c878; }
+.acc-hint[hidden] { display: none; }
+
+/* 버튼 크기 실시간 미리보기 (실제 모바일 조작 버튼과 같은 모양 · 같은 배율) */
+.touch-preview { margin-top: 4px; background: #081334; border: 2px solid #2c4a9a; border-radius: 6px; padding: 8px 10px 10px; }
+.touch-preview-label { display: block; font-size: 11px; color: #9db0de; font-weight: 700; margin-bottom: 4px; }
+.touch-preview-stage { position: relative; min-height: 116px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; border-radius: 4px; background: linear-gradient(#182a66, #0c1940); padding: 8px; overflow: hidden; }
+.touch-preview-group { display: flex; gap: 6px; align-items: flex-end; transform: scale(var(--touch-scale, 1)); transition: transform .12s ease; }
+.touch-preview-left { transform-origin: left bottom; }
+.touch-preview-right { transform-origin: right bottom; }
+.touch-preview .tbtn { pointer-events: none; font-family: var(--kr); font-weight: 800; color: #fff6cf; background: rgba(14, 30, 84, .72); border: 2px solid rgba(120, 160, 255, .75); border-bottom-width: 3px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; text-shadow: 0 1px 0 #040818; touch-action: auto; user-select: none; }
+.touch-preview .tbtn.dir.touch-preview-btn { width: 42px; height: 42px; font-size: 16px; }
+.touch-preview .tbtn.dash.touch-preview-btn-dash { width: 40px; height: 40px; border-radius: 50%; font-size: 10px; background: rgba(44, 160, 220, .8); border-color: #bfeeff; }
+.touch-preview .tbtn.jump.touch-preview-btn-jump { width: 50px; height: 50px; border-radius: 50%; font-size: 12px; background: rgba(240, 168, 42, .82); border-color: #fff1b8; color: #2a1904; text-shadow: none; }
+
+/* 쪽지 선물 코인 입력 */
+.inbox-gift-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inbox-gift-input { width: 96px; flex: none; text-align: right; font-weight: 800; }
+.inbox-gift-quick { display: flex; gap: 5px; flex-wrap: wrap; }
+.inbox-gift-quick .gift-quick { min-height: 36px; padding: 4px 9px; font-size: 12px; }
+.inbox-cost-detail { color: #ffe9a6; font-weight: 700; }
+.inbox-cost-warn { margin-top: -2px; }
+
+/* 받은/보낸 쪽지의 선물 배지 · 코인 받기 버튼 · 신고 버튼 */
+.inbox-mail-item { cursor: context-menu; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.inbox-mail-item .inbox-report-btn { margin-left: auto; min-width: 32px; min-height: 30px; padding: 2px 7px; font-size: 12px; border-radius: 5px; border: 2px solid #3a5cba; background: rgba(8, 19, 52, .8); color: #ffd2c8; cursor: pointer; touch-action: manipulation; }
+.inbox-mail-item .inbox-report-btn:hover { border-color: #ff8a7a; }
+.inbox-mail-gift { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 7px; }
+.inbox-gift-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; color: #2a1904; background: linear-gradient(#fff2a8, #ffd23e); border: 1px solid #fff6cf; }
+.inbox-gift-status { font-size: 11.5px; font-weight: 700; color: #9db0de; padding: 3px 8px; border-radius: 999px; border: 1px dashed #4a62b0; }
+.inbox-gift-status.claimed { color: #8affc0; border-color: #28c878; border-style: solid; }
+.inbox-claim-btn { min-height: 34px; padding: 4px 12px; font-size: 12px; }
+.inbox-admin-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; color: #0a1a3a; background: linear-gradient(#bfe4ff, #7fc0ff); border: 1px solid #eaf6ff; vertical-align: middle; }
+.inbox-reported-badge { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(255, 90, 60, .25); color: #ffd0c8; border: 1px solid rgba(255, 120, 100, .6); }
+
+/* 쪽지 신고 메뉴 · 사유 작성 모달 */
+.report-menu { position: fixed; z-index: 78; min-width: 170px; max-width: 230px; background: linear-gradient(#182f78, #0c1a48); border: 2px solid var(--gold); border-radius: 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, .55); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.report-menu[hidden] { display: none; }
+.report-menu-title { margin: 0; font-size: 11px; color: #9db0de; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.report-menu-btn { width: 100%; min-height: 38px; border-color: #ff8a7a; color: #ffd2c8; background: rgba(90, 24, 32, .75); }
+.report-overlay { z-index: 72; padding: clamp(8px, 2vmin, 20px); }
+.report-card { width: min(400px, 96vw); max-height: 92vh; display: flex; flex-direction: column; background: linear-gradient(#14286a, #0a1744); border: 2px solid var(--gold); border-radius: 8px; box-shadow: 0 8px 0 #020612, inset 0 1px 0 rgba(255, 255, 255, .1); overflow: hidden; text-align: left; }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: rgba(4, 8, 28, .55); border-bottom: 2px solid #2c4a9a; }
+.report-head h2 { margin: 2px 0 0; font-size: clamp(16px, 2.6vmin, 20px); color: #fff6cf; }
+#btn-report-close { flex: none; width: 44px; height: 44px; }
+.report-body { padding: clamp(12px, 2vmin, 18px); display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.report-target { margin: 0; font-size: 12.5px; font-weight: 800; color: #fff6cf; }
+.report-quote { margin: 0; padding: 9px 10px; background: #081334; border-left: 3px solid #5aa8ff; border-radius: 4px; color: #dfe8ff; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 130px; overflow: auto; }
+.report-actions { display: flex; gap: 8px; padding: 0 clamp(12px, 2vmin, 18px) clamp(12px, 2vmin, 18px); flex-wrap: wrap; }
+.report-actions .btn { flex: 1; min-height: 44px; }
+
+/* 신규 게임모드 배지 · 카드 색상 */
+.mode-badge.mode-tsunami { color: #05223a; background: linear-gradient(#9fe4ff, #3aa8ff); border-color: #d8f4ff; text-shadow: none; }
+.mode-badge.mode-invisible { color: #1a1a3a; background: linear-gradient(#f0f4ff, #b8c8f0); border-color: #ffffff; text-shadow: none; }
+.mode-card.mode-tsunami { border-color: #2c6ab8; }
+.mode-card.mode-invisible { border-color: #6a7ab8; }
+.mode-card.on.mode-tsunami { border-color: #4ab8ff; box-shadow: 0 4px 0 #020612, 0 0 0 2px rgba(58, 168, 255, .25), 0 0 18px rgba(58, 168, 255, .2); }
+.mode-card.on.mode-invisible { border-color: #c8d8ff; box-shadow: 0 4px 0 #020612, 0 0 0 2px rgba(200, 216, 255, .22), 0 0 18px rgba(200, 216, 255, .2); }
+
+/* HUD: 쓰나미 물 높이 · 투명 모드 기준 블록 힌트 */
+.hud-mode-extra { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.hud-mode-extra[hidden] { display: none; }
+.hud-extra-chip { font-family: var(--kr); font-weight: 800; font-size: clamp(9px, 1.35vmin, 11px); line-height: 1.25; padding: 0.16em 0.5em; border-radius: 3px; background: rgba(6, 12, 40, .82); border: 1px solid #3a5cba; color: #cfe0ff; text-shadow: 1px 1px 0 #040818; white-space: nowrap; }
+.hud-extra-chip.tsunami { color: #bfeeff; border-color: #3aa8ff; }
+.hud-extra-chip.invisible { color: #dfe8ff; border-color: #8a9ad8; }
+.hud-extra-chip.invisible.reveal { color: #0a1a3a; background: linear-gradient(#f0f4ff, #b8c8f0); border-color: #ffffff; text-shadow: none; }

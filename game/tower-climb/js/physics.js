@@ -74,6 +74,9 @@
     var jumpMul = (mods && mods.jumpMul > 0) ? mods.jumpMul : 1;
     var windResist = (mods && mods.windResist > 0) ? Math.min(0.9, mods.windResist) : 0;
     var iceGrip = (mods && mods.iceGrip > 0) ? Math.min(0.95, mods.iceGrip) : 0;
+    /* 활공(glide): 낙하 중(vy < 0)에만 적용되는 중력 배율 (1 = 일반). 높이 오를 때는 그대로라
+       점프 높이·도달성은 변하지 않고, 떨어질 때만 천천히 둥둥 내려온다. */
+    var glide = (mods && mods.glide > 0 && mods.glide < 1) ? mods.glide : 1;
 
     /* ---- timers ---- */
     if (s.dashCd > 0) s.dashCd -= dt;
@@ -145,8 +148,10 @@
     if (s.dashT > 0) {
       s.vy = s.onGround ? 0 : s.dashVY;
     } else {
-      s.vy -= C.GRAVITY * dt;
-      if (s.vy < -C.MAX_FALL) s.vy = -C.MAX_FALL;
+      var falling = s.vy < 0;
+      s.vy -= C.GRAVITY * ((falling && glide < 1) ? glide : 1) * dt;
+      var maxFall = (glide < 1) ? C.MAX_FALL * (0.5 + 0.5 * glide) : C.MAX_FALL;
+      if (s.vy < -maxFall) s.vy = -maxFall;
     }
 
     /* ---- integrate ---- */

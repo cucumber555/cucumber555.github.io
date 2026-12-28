@@ -80,7 +80,7 @@
             <li><b>물감 &amp; 장착 아이템</b> — 물감(10색)은 인벤토리의 <b>🎨 물감으로 꾸미기</b>에서 모자·재킷·목도리 부위별로 칠할 수 있고, 캡 모자·베레모·헬멧·왕관(머리)과 망토·날개·제트팩(등)은 슬롯별로 1개씩 착용합니다. 둘 다 꾸미기 전용이라 능력치에는 영향이 없어요.</li>
             <li><b>부가 기능</b> — 상점의 <b>🧩 부가 기능</b> 탭에서 코인으로 영구 설치합니다. 첫 번째 부가 기능 <b>🏆 스피드 랭킹</b>을 설치하면 타워 선택 화면의 <b>모든 모드 × 모든 타워 카드</b>에 🏆 아이콘이 생기고, 누르면 그 모드·타워의 최단 클리어 시간 순위표(기기 상위 10개 + 서버 연결 시 전체 유저 상위 20명)가 열립니다. 두 번째 부가 기능 <b>🛠️ 나만의 스테이지 만들기</b>(★200, <b>계정 연동 필요</b>)를 설치하면 <b>ON/OFF</b>로 켜고 끌 수 있으며, 켜면 <b>12번 부르즈 할리파 바로 다음</b>에 <b>「나만의 스테이지 보관소」</b> 카드가 생깁니다. 보관소에는 내 스테이지를 최대 <b>3개</b>까지 저장하고, 8종 블록(일반 · 이동 · 수직 이동 · 스프링 · 부서지는 발판 · 가시 · 체크포인트 · 정상)과 타워 이름 · 디자인 8종 · 배경 6종으로 꾸미고 <b>우측 상단 공유 버튼</b>으로 링크를 복사할 수 있어요. 공유 링크(<code>#/아이디/슬롯번호</code>)는 계정 연동 없이도 누구나 열어 바로 플레이할 수 있습니다.</li>
             <li><b>스킨 능력 &amp; 합성</b> — 스킨마다 고유 패시브 능력(이동/점프 속도 · 바람 저항 · 하트/코인 보너스 · 피격 무적 · 유리 미끄럼 완화)이 있고 비쌀수록 더 강합니다(기본 등반가는 기본 능력치). 상점에서 <b>같은 스킨을 한 번 더 구매</b>하면 사본이 쌓이고, 인벤토리의 <b>합성하기</b>로 사본 1개를 소모해 <b>Lv.1 → Lv.5</b>까지 강화할 수 있습니다!</li>
-            <li><b>게임모드</b> — <kbd>G</kbd> 키(모바일은 상점/인벤토리 아이콘 → 🎮 게임모드 탭)로 열 수 있어요. <b>하드모드</b>(목숨 1개 · 체크포인트 없음, 부르즈 할리파 완주 시 별 머리 스킨 영구 지급)와 <b>도둑모드</b>(도둑 스킨 + 순찰 경찰, 부르즈 할리파 완주 시 도둑 스킨 영구 지급)를 한 번에 <b>최대 2개</b>까지 켤 수 있고, 모드 조합마다 별·해금·최고기록이 따로 저장됩니다.</li>
+            <li><b>게임모드</b> — <kbd>G</kbd> 키(모바일은 상점/인벤토리 아이콘 → 🎮 게임모드 탭)로 열 수 있어요. <b>하드모드</b>(목숨 1개 · 체크포인트 없음 · 높은 곳 추락 낙사, 부르즈 할리파 완주 시 별 머리 스킨 영구 지급) · <b>도둑모드</b>(도둑 스킨 + 순찰 경찰, 완주 시 도둑 스킨 영구 지급) · <b>쓰나미 모드</b>(아래에서부터 차오르는 파도에 발이 닿으면 익사! 완주 시 물 등반가 스킨 영구 지급) · <b>투명 모드</b>(불투명한 기준 블록을 제외한 모든 발판이 투명 — 기준 블록 위에 서 있을 때만 실루엣이 보여요! 완주 시 반투명 활공 스킨 유령 등반가 영구 지급)를 한 번에 <b>최대 2개</b>까지 켤 수 있고, 모드 조합마다 별·해금·최고기록이 따로 저장됩니다.</li>
             <li>최고 기록·별·해금·코인 지갑·보유 스킨·게임모드 진행은 브라우저(<code>localStorage</code>)에 자동 저장됩니다.</li>
           </ul>
         </section>
@@ -235,6 +235,7 @@
             <div class="prog-player" id="prog-player"></div>
           </div>
           <div class="mode-badges" id="hud-modes" hidden></div>
+          <div class="hud-mode-extra" id="hud-mode-extra" hidden></div>
         </div>
         <div class="hud-topcenter">
           <div class="timer" id="hud-time">00:00.00</div>
@@ -255,7 +256,6 @@
         <div id="tip" class="tip" hidden></div>
       </div>
     </div>
-
     <div id="paused" class="overlay" hidden>
       <div class="card small-card">
         <p class="card-kicker">PAUSED</p>
@@ -401,7 +401,7 @@
           </div>
           <div class="mode-status-bar"><span class="mode-count" id="mode-count">선택 0 / 2</span><span class="mode-status-hint">모드별 진행도·보상</span></div>
           <div class="mode-grid" id="mode-grid"></div>
-          <p class="mode-reward-note" id="mode-reward-note">🎁 <b>도둑 스킨</b>은 도둑모드, <b>별 머리 스킨</b>은 하드모드로 부르즈 할리파(12스테이지)를 클리어하면 영구 지급되는 상점 미판매 보상 전용 스킨이에요. 하드+도둑 동시 ON으로 완주하면 두 스킨을 함께 받아요!</p>
+          <p class="mode-reward-note" id="mode-reward-note">🎁 <b>별 머리 스킨</b>은 하드모드 · <b>도둑 스킨</b>은 도둑모드 · <b>물 등반가 스킨</b>은 쓰나미 모드 · <b>유령 등반가 스킨</b>(반투명 · 활공 능력)은 투명 모드로 부르즈 할리파(12스테이지)를 클리어하면 영구 지급되는 상점 미판매 보상 전용 스킨이에요. 모드를 2개 동시에 켜고 완주하면 해당 스킨들을 함께 받아요!</p>
         </section>
       </div>
       <footer class="shop-foot">
@@ -488,8 +488,57 @@
           <div class="acc-actions">
             <button class="btn primary acc-main-btn" id="btn-sync-now" type="button">지금 동기화</button>
             <button class="btn acc-main-btn" id="btn-logout" type="button">연결 해제</button>
+            <button class="btn acc-main-btn" id="btn-customize" type="button">⚙ 맞춤설정</button>
           </div>
           <p class="acc-note" id="acc-session-status">게임 진행이 바뀌면 자동으로 동기화됩니다. 다른 기기에서 바꾼 내용은 새로고침하거나 「지금 동기화」로 받아옵니다.</p>
+        </section>
+
+        <!-- 연동 후: 맞춤설정 (버튼 크기 설정 · 비밀번호 재설정) -->
+        <section class="acc-view" id="acc-view-customize" hidden>
+          <div class="cust-head">
+            <button class="btn small" id="btn-customize-back" type="button">← 계정 설정</button>
+            <h3>⚙ 맞춤설정</h3>
+          </div>
+          <div class="acc-actions cust-menu">
+            <button class="btn acc-main-btn cust-menu-btn" id="btn-customize-size" type="button" aria-expanded="false">📱 버튼 크기 설정 (모바일용)</button>
+            <button class="btn acc-main-btn cust-menu-btn" id="btn-customize-password" type="button" aria-expanded="false">🔑 비밀번호 재설정</button>
+          </div>
+
+          <section class="cust-panel" id="customize-panel-size" hidden aria-label="버튼 크기 설정">
+            <div class="cust-panel-head"><h4>📱 버튼 크기 설정 (모바일용)</h4><span class="cust-value" id="btnscale-value">0 (기본)</span></div>
+            <p class="acc-hint">모바일 조작 버튼(이동 · 대시 · 점프)의 크기를 <b>-5 ~ +5</b> 단계로 조절해요. 기본 크기는 <b>0</b>입니다.</p>
+            <div class="btnscale-row">
+              <button class="btn small btnscale-step" id="btnscale-minus" type="button" aria-label="버튼 크기 줄이기">−</button>
+              <input class="btnscale-range" id="btnscale-range" type="range" min="-5" max="5" step="1" value="0" aria-label="버튼 크기 조절">
+              <button class="btn small btnscale-step" id="btnscale-plus" type="button" aria-label="버튼 크기 키우기">+</button>
+            </div>
+            <button class="btn small btnscale-reset-btn" id="btnscale-reset" type="button">↺ 기본 크기로 되돌리기</button>
+            <div class="touch-preview" id="touch-preview" aria-label="모바일 버튼 크기 미리보기">
+              <span class="touch-preview-label">미리보기</span>
+              <div class="touch-preview-stage">
+                <div class="touch-preview-group touch-preview-left">
+                  <span class="tbtn dir touch-preview-btn" aria-hidden="true">◀</span>
+                  <span class="tbtn dir touch-preview-btn" aria-hidden="true">▶</span>
+                </div>
+                <div class="touch-preview-group touch-preview-right">
+                  <span class="tbtn dash touch-preview-btn touch-preview-btn-dash" aria-hidden="true">대시</span>
+                  <span class="tbtn jump touch-preview-btn touch-preview-btn-jump" aria-hidden="true">점프</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="cust-panel" id="customize-panel-password" hidden aria-label="비밀번호 재설정">
+            <div class="cust-panel-head"><h4>🔑 비밀번호 재설정</h4></div>
+            <form class="acc-form" id="password-reset-form" novalidate autocomplete="off">
+              <label class="acc-field"><span class="acc-label">현재 비밀번호</span><input class="acc-input" id="pw-current" type="password" maxlength="64" autocomplete="current-password" placeholder="기존 비밀번호"></label>
+              <label class="acc-field"><span class="acc-label">새 비밀번호</span><input class="acc-input" id="pw-new" type="password" maxlength="64" autocomplete="new-password" placeholder="4~64자"></label>
+              <label class="acc-field"><span class="acc-label">새 비밀번호 확인</span><input class="acc-input" id="pw-confirm" type="password" maxlength="64" autocomplete="new-password" placeholder="새 비밀번호를 한 번 더 입력"></label>
+              <p class="acc-hint">새 비밀번호는 <b>총 2번</b> 입력해 확인합니다. 기존 비밀번호를 맞게 입력해야 변경할 수 있어요.</p>
+              <p class="acc-hint warn" id="pw-reset-note" role="status" hidden></p>
+              <button class="btn primary acc-submit" id="btn-pw-change" type="submit">비밀번호 변경</button>
+            </form>
+          </section>
         </section>
       </div>
     </div>
@@ -577,7 +626,19 @@
           <form class="inbox-compose-form" id="inbox-compose-form" novalidate autocomplete="off" hidden>
             <label class="inbox-field"><span class="inbox-label">받는 사람 아이디</span><input id="compose-to" class="inbox-input" type="text" maxlength="20" placeholder="상대방 아이디 (@ 없이)" autocapitalize="none" spellcheck="false"></label>
             <label class="inbox-field"><span class="inbox-label">내용 <small class="inbox-compose-count" id="compose-count">0 / 300</small></span><textarea id="compose-body" class="inbox-textarea" rows="4" maxlength="300" placeholder="최대 300자까지 쓸 수 있어요"></textarea></label>
-            <p class="inbox-cost"><span class="inbox-cost-label">전송 비용:</span> <b class="star-ico">★</b><b>5 코인</b> <span class="inbox-cost-wallet">(보유 ★ <b id="compose-wallet">0</b>)</span></p>
+            <label class="inbox-field"><span class="inbox-label">🎁 선물할 코인 (선택 · 0 ~ 99999 정수)</span>
+              <div class="inbox-gift-row">
+                <input id="compose-gift" class="inbox-input inbox-gift-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" value="0" placeholder="0" aria-label="선물할 코인 수량">
+                <div class="inbox-gift-quick">
+                  <button class="btn small gift-quick" type="button" data-gift="10">+10</button>
+                  <button class="btn small gift-quick" type="button" data-gift="50">+50</button>
+                  <button class="btn small gift-quick" type="button" data-gift="100">+100</button>
+                  <button class="btn small gift-quick" type="button" data-gift="0">초기화</button>
+                </div>
+              </div>
+            </label>
+            <p class="inbox-cost" id="compose-cost-line"><span class="inbox-cost-label">전송 비용:</span> <b class="star-ico">★</b><b>5 코인</b> <span class="inbox-cost-detail">+ 선물 <b class="star-ico">★</b><b id="compose-gift-show">0</b> = 총 <b class="star-ico">★</b><b id="compose-total">5</b> 코인</span> <span class="inbox-cost-wallet">(보유 ★ <b id="compose-wallet">0</b>)</span></p>
+            <p class="inbox-compose-note inbox-cost-warn" id="compose-cost-warn" role="status" hidden></p>
             <p class="inbox-compose-note" id="compose-note" role="status" hidden></p>
             <div class="inbox-compose-actions">
               <button class="btn primary" id="btn-compose-send" type="submit">보내기 (★5)</button>
@@ -587,6 +648,34 @@
         </section>
       </div>
       <footer class="inbox-foot"><span class="only-pc"><kbd>Esc</kbd> 닫기</span><span class="only-touch">탭을 눌러 쪽지함 · 미니 스테이지를 오가세요</span></footer>
+    </div>
+  </div>
+
+  <!-- ============ MESSAGE REPORT CONTEXT MENU (우클릭 · 길게 누르기) ============ -->
+  <div id="report-menu" class="report-menu" role="menu" hidden>
+    <p class="report-menu-title" id="report-menu-title">쪽지 신고</p>
+    <button class="btn small report-menu-btn" id="btn-report-open" type="button" role="menuitem">🚨 신고하기</button>
+  </div>
+
+  <!-- ============ MESSAGE REPORT MODAL (사유 작성) ============ -->
+  <div id="report-modal" class="overlay report-overlay" hidden>
+    <div class="report-card" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <header class="report-head">
+        <div><p class="card-kicker">REPORT MESSAGE</p><h2 id="report-title">🚨 쪽지 신고하기</h2></div>
+        <button class="iconbtn" id="btn-report-close" type="button" aria-label="신고 창 닫기">✕</button>
+      </header>
+      <div class="report-body">
+        <p class="report-target" id="report-target"></p>
+        <blockquote class="report-quote" id="report-quote"></blockquote>
+        <label class="inbox-field"><span class="inbox-label">신고 사유 <small class="inbox-compose-count" id="report-count">0 / 300</small></span>
+          <textarea id="report-reason" class="inbox-textarea" rows="3" maxlength="300" placeholder="예: 욕설·비방이 포함되어 있어요 (최대 300자)"></textarea>
+        </label>
+        <p class="inbox-compose-note" id="report-note" role="status" hidden></p>
+      </div>
+      <div class="report-actions">
+        <button class="btn primary" id="btn-report-submit" type="button">🚨 신고 제출</button>
+        <button class="btn" id="btn-report-cancel" type="button">취소</button>
+      </div>
     </div>
   </div>
 

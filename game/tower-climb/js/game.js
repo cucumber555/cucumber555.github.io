@@ -19,6 +19,8 @@
   /* 하드모드 낙사 기준(px): 공중 최고점과 착지 지점의 차이가 이 값 이상이면 즉시 낙사.
      data.js의 GAME_MODES 설명 문구와 같은 값을 쓴다. */
   const HARD_FALL_LETHAL_PX = (DATA && DATA.HARD_FALL_LETHAL_PX) || 120;
+  /* v1.3.0 신규 모드 설정 (data.js 와 같은 값) */
+  const TSUNAMI = (DATA && DATA.TSUNAMI_CONFIG) || { graceSec: 4, floodParFactor: 1.35, respawnResetBelow: 100, minWaterY: -40, hurtMarginPx: 3 };
 
   let hooks = {};
   let ctx = null, canvas = null;
@@ -39,6 +41,8 @@
     skin: 'classic', skinLevel: 1, ability: null,
     paint: null, items: { hat: null, back: null },
     modes: [], modeKey: 'normal', hard: false, thief: false, playSkin: 'classic', police: [],
+    tsunami: false, invisible: false, waterY: -40, waterT: 0, waterSpeed: 0,
+    anchorIds: [], anchors: {}, anchored: false, revealHidden: false,
     isCustom: false, customMeta: null, hazards: [],
     failCause: null
   };
@@ -61,10 +65,13 @@
     });
     G.t = 0; G.clearT = 0; G.clearTime = 0; G.clearReported = false;
     G.cleared = false; G.over = false; G.paused = false; G.failCause = null;
-    /* ---- active game modes (hard · thief) ---- */
+    /* ---- active game modes (hard · thief · tsunami · invisible) ---- */
     const modeIds = Array.isArray(G.modes) ? G.modes : [];
     G.hard = modeIds.indexOf('hard') !== -1;
     G.thief = modeIds.indexOf('thief') !== -1;
+    /* 쓰나미 · 투명 모드는 공식 12개 타워 전용 (나만의 스테이지/공유 스테이지는 적용하지 않는다) */
+    G.tsunami = modeIds.indexOf('tsunami') !== -1 && !customStage;
+    G.invisible = modeIds.indexOf('invisible') !== -1 && !customStage;
     G.modeKey = DATA.modeKey ? DATA.modeKey(modeIds) : 'normal';
     G.playSkin = G.thief ? 'thief' : G.skin;
     G.ability = DATA.resolveAbility(G.playSkin, G.playSkin === 'thief' ? 1 : (G.skinLevel || 1));
@@ -100,6 +107,19 @@
     G.platforms = plats;
 
     G.coins = stage.coins.map(function (c) { return { x: c.x, y: c.y, got: false }; });
+    /* ---- 쓰나미 모드: 파도 높이 초기화 ---- */
+    G.waterSpeed = G.tsunami && DATA.tsunamiSpeedForStage ? DATA.tsunamiSpeedForStage(stage) : 0;
+    G.waterY = G.tsunami ? TSUNAMI.minWaterY : -9999;
+    G.waterT = 0;
+    /* ---- 투명 모드: 불투명한 기준 블록(anchor) 결정 — 인덱스/좌표 기반 고정 규칙 ---- */
+    G.anchorIds = G.invisible && DATA.invisibleAnchors ? DATA.invisibleAnchors(stage) : [];
+    G.anchors = {};
+    if (G.invisible) {
+      G.anchors[0] = true;   /* 지면도 불투명한 기준 블록 */
+      G.anchorIds.forEach(function (id) { G.anchors[id] = true; });
+    }
+    G.anchored = G.invisible;
+    G.revealHidden = G.invisible;
     G.cps = [];
     plats.forEach(function (p) {
       if (!p.cp) return;
@@ -250,10 +270,22 @@
     p.usedDouble = false; p.dashT = 0; p.dashCd = 0; p.airDash = true; p.windV = 0; p.slippery = false;
     p.lastLandId = -1; p.airPeakY = p.y; p.lastFallDist = 0;
     G.invuln = 1.6 * ((G.ability && G.ability.invulnMul) || 1); G.hurtT = 0.35;
+    /* 쓰나미 모드: 부활한 체크포인트(또는 시작점) 아래로 파도를 물러나게 해 연속 익사를 막는다 */
+    if (G.tsunami) {
+      G.waterY = Math.max(TSUNAMI.minWaterY, Math.min(G.waterY, G.respawn.y - TSUNAMI.respawnResetBelow));
+    }
     resetCrumble();
     G.camBottom = camTarget();
     ringBurst(p.x, p.y + 8, '#8affc0');
     burst(p.x, p.y + 8, 12, ['#8affc0', '#ffffff', '#ffd23e'], { speed: 100, grav: 120 });
+  }
+
+  /* 투명 모드: 플레이어가 불투명한 기준 블록 위에 서 있을 때만 나머지 발판이 보인다. */
+  function updateInvisibleState() {
+    if (!G.invisible || !G.player) { G.anchored = false; G.revealHidden = false; return; }
+    const p = G.player;
+    G.anchored = !!(p.onGround && G.anchors && G.anchors[p.platformId]);
+    G.revealHidden = G.anchored;
   }
 
   function loseHeart(cause, opts) {
@@ -314,6 +346,7 @@
       falls: G.stats.falls, hits: G.stats.hits, heightM: st.heightM,
       custom: !!G.isCustom, customMeta: G.customMeta, author: st.author || '',
       modes: G.modes.slice(), modeKey: G.modeKey, hard: G.hard, thief: G.thief, playSkin: G.playSkin,
+      tsunami: !!G.tsunami, invisible: !!G.invisible,
       maxAltM: Math.round(Math.min(st.heightPx, G.player.maxY) / st.heightPx * st.heightM)
     };
   }
@@ -338,6 +371,13 @@
       }
     } else if (!G.over) {
       G.t += dt;
+      /* ---- 쓰나미 모드: 유예 뒤부터 파도가 일정 속도로 차오른다 ---- */
+      if (G.tsunami) {
+        G.waterT += dt;
+        if (G.waterT > TSUNAMI.graceSec) {
+          G.waterY = Math.min(G.stage.heightPx + 90, G.waterY + G.waterSpeed * dt);
+        }
+      }
     }
 
     if (G.over) { updateParticles(dt); return; }
@@ -405,6 +445,14 @@
     const prevVy = p.vy;
     const wasAir = !p.onGround;
     const ev = PHYS.step(p, inp, G.platforms, dt, VW);
+    updateInvisibleState();
+
+    /* ---- 쓰나미 모드: 물이 발에 닿으면 익사 (체크포인트로 복귀 · 파도 후퇴) ----
+       hard 모드(하트 1개)와 함께면 즉시 실패한다. */
+    if (G.tsunami && !G.cleared && !G.over && p.y <= G.waterY + TSUNAMI.hurtMarginPx) {
+      loseHeart('water');
+      if (G.over) return;
+    }
 
     /* ---- hard-mode fall tracking: airPeakY = highest altitude while airborne ----
        Reset while grounded; on a landing step (wasAir && onGround) the drop
@@ -661,6 +709,21 @@
       if (pl.id === 0 || pl.dead) continue;
       const sy = SY(pl.y);
       if (sy < -26 || sy > VH + 26) continue;
+      if (G.invisible) {
+        const isAnchor = !!G.anchors[pl.id];
+        if (isAnchor) {
+          TArt.drawPlatform(ctx, pl, pl.x, sy, G.t);
+          TArt.drawAnchorMark(ctx, pl.x, sy, pl.w, G.t, pl.id);
+        } else if (G.revealHidden) {
+          if (TArt.drawGhostPlatform) TArt.drawGhostPlatform(ctx, pl, pl.x, sy, G.t);
+          else {
+            ctx.save(); ctx.globalAlpha = 0.32;
+            TArt.drawPlatform(ctx, pl, pl.x, sy, G.t);
+            ctx.restore();
+          }
+        }
+        continue;
+      }
       TArt.drawPlatform(ctx, pl, pl.x, sy, G.t);
     }
 
@@ -749,6 +812,10 @@
     TArt.drawClimber(ctx, p.x, psy, p.face >= 0 ? 1 : -1, state, animT, {
       blink: blink, blinkT: G.t, skin: drawSkin, paint: G.paint, items: G.items
     });
+    /* 쓰나미 모드: 물을 플레이어 위에 반투명하게 덮어 잠긴 부분까지 보이게 한다 */
+    if (G.tsunami && TArt.drawTsunami) {
+      TArt.drawTsunami(ctx, SY(G.waterY), G.t, VW, VH, G);
+    }
     ctx.restore();
     /* fusion (합성) aura around the climber — stronger with each level */
     TArt.drawFusionAura(ctx, p.x, psy, (G.ability && G.ability.level) || 1, G.cleared ? G.t + G.clearT : G.t);
@@ -782,8 +849,21 @@
       items: { hat: (G.items && G.items.hat) || null, back: (G.items && G.items.back) || null },
       playSkin: G.playSkin || G.skin, modes: G.modes.slice(), modeKey: G.modeKey, hard: !!G.hard, thief: !!G.thief,
       checkpointsDisabled: !!G.hard,
+      tsunamiActive: !!G.tsunami, invisibleActive: !!G.invisible,
+      tsunami: G.tsunami ? {
+        active: true, waterY: +G.waterY.toFixed(1),
+        waterM: Math.max(0, Math.round(Math.max(0, G.waterY) / st.heightPx * st.heightM)),
+        speed: +G.waterSpeed.toFixed(3), graceSec: TSUNAMI.graceSec,
+        graceLeft: +Math.max(0, TSUNAMI.graceSec - G.waterT).toFixed(2),
+        hurtMarginPx: TSUNAMI.hurtMarginPx, floodParFactor: TSUNAMI.floodParFactor
+      } : { active: false, waterY: -9999 },
+      invisible: G.invisible ? {
+        active: true, reveal: !!G.revealHidden, anchored: !!G.anchored,
+        anchors: G.anchorIds.slice(), anchorCount: G.anchorIds.length,
+        playerPlatformId: p.platformId, onGround: p.onGround
+      } : { active: false, reveal: false, anchored: false, anchors: [], anchorCount: 0 },
       police: G.police.map(function (c) { return { x: +c.x.toFixed(1), y: c.y, x1: c.x1, x2: c.x2, dir: c.dir, alert: !!c.alert, platId: c.platId }; }),
-      ability: G.ability ? { id: G.ability.id, name: G.ability.name, level: G.ability.level, speedMul: +G.ability.speedMul.toFixed(3), jumpMul: +G.ability.jumpMul.toFixed(3), windResist: +G.ability.windResist.toFixed(3), invulnMul: +G.ability.invulnMul.toFixed(3), iceGrip: +G.ability.iceGrip.toFixed(3), bonusHearts: G.ability.bonusHearts, coinBonus: G.ability.coinBonus } : null,
+      ability: G.ability ? { id: G.ability.id, name: G.ability.name, level: G.ability.level, speedMul: +G.ability.speedMul.toFixed(3), jumpMul: +G.ability.jumpMul.toFixed(3), windResist: +G.ability.windResist.toFixed(3), invulnMul: +G.ability.invulnMul.toFixed(3), iceGrip: +G.ability.iceGrip.toFixed(3), bonusHearts: G.ability.bonusHearts, coinBonus: G.ability.coinBonus, glide: +((G.ability.glide !== undefined ? G.ability.glide : 1)).toFixed(3) } : null,
       stageIdx: G.stageIdx, stageId: st.id, stageNo: st.no, stageName: st.name, stageCity: st.city,
       custom: !!G.isCustom, customMeta: G.customMeta, hazards: G.hazards.length,
       heightM: st.heightM, heightPx: st.heightPx,
@@ -918,6 +998,7 @@
     },
     setHearts: function (n) { G.hearts = Math.max(0, Math.min(G.maxHearts || MAX_HEARTS, n)); },
     setTime: function (t) { G.t = t; },
+    setWaterY: function (y) { if (G.tsunami) G.waterY = Number(y); },
     setInvuln: function (t) { G.invuln = t; },
     hurt: function (cause) { G.invuln = 0; loseHeart(cause || 'bolt'); },
     hurtByPolice: function () { G.invuln = 0; const cop = G.police[0] || null; loseHeart('police', { cop: cop }); },

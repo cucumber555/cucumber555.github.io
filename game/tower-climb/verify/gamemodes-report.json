@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T09:46:30.418Z",
+  "generatedAt": "2026-12-28T09:28:40.959Z",
   "allPass": true,
   "gameModes": [
     {
@@ -11,6 +11,16 @@
       "id": "thief",
       "name": "도둑모드",
       "badge": "도둑"
+    },
+    {
+      "id": "tsunami",
+      "name": "쓰나미 모드",
+      "badge": "쓰나미"
+    },
+    {
+      "id": "invisible",
+      "name": "투명 모드",
+      "badge": "투명"
     }
   ],
   "maxActive": 2,
@@ -18,7 +28,14 @@
     "none": "normal",
     "hard": "hard",
     "thief": "thief",
-    "both": "hard+thief"
+    "both": "hard+thief",
+    "tsunami": "tsunami",
+    "invisible": "invisible",
+    "hardTsunami": "hard+tsunami",
+    "hardInvisible": "hard+invisible",
+    "thiefTsunami": "thief+tsunami",
+    "thiefInvisible": "invisible+thief",
+    "tsunamiInvisible": "invisible+tsunami"
   },
   "thiefSkin": {
     "id": "thief",
@@ -33,13 +50,252 @@
     "rewardMode": "hard",
     "price": 0
   },
+  "waterSkin": {
+    "id": "water",
+    "name": "물 등반가",
+    "reward": true,
+    "rewardMode": "tsunami",
+    "price": 0
+  },
+  "phantomSkin": {
+    "id": "phantom",
+    "name": "유령 등반가",
+    "reward": true,
+    "rewardMode": "invisible",
+    "price": 0,
+    "ability": {
+      "id": "phantom",
+      "name": "유령 등반가",
+      "level": 1,
+      "speedMul": 1,
+      "jumpMul": 1,
+      "windResist": 0,
+      "invulnMul": 1,
+      "iceGrip": 0,
+      "bonusHearts": 0,
+      "coinBonus": 0,
+      "glide": 0.55
+    }
+  },
+  "tsunami": {
+    "config": {
+      "graceSec": 4,
+      "floodParFactor": 1.35,
+      "respawnResetBelow": 100,
+      "minWaterY": -40,
+      "hurtMarginPx": 3
+    },
+    "stages": [
+      {
+        "no": 1,
+        "id": "namsan",
+        "speed": 8.25,
+        "floodAt": 89.9,
+        "parTime": 60
+      },
+      {
+        "no": 2,
+        "id": "eiffel",
+        "speed": 8.07,
+        "floodAt": 130.5,
+        "parTime": 90
+      },
+      {
+        "no": 3,
+        "id": "tokyo",
+        "speed": 7.68,
+        "floodAt": 137.5,
+        "parTime": 95
+      },
+      {
+        "no": 4,
+        "id": "taipei",
+        "speed": 7.62,
+        "floodAt": 198.3,
+        "parTime": 140
+      },
+      {
+        "no": 5,
+        "id": "guangzhou",
+        "speed": 8.12,
+        "floodAt": 218.2,
+        "parTime": 155
+      },
+      {
+        "no": 6,
+        "id": "onewtc",
+        "speed": 7.9,
+        "floodAt": 231.8,
+        "parTime": 165
+      },
+      {
+        "no": 7,
+        "id": "lotte",
+        "speed": 8.99,
+        "floodAt": 211,
+        "parTime": 150
+      },
+      {
+        "no": 8,
+        "id": "pingan",
+        "speed": 7.62,
+        "floodAt": 245.5,
+        "parTime": 175
+      },
+      {
+        "no": 9,
+        "id": "makkah",
+        "speed": 7.41,
+        "floodAt": 238.9,
+        "parTime": 170
+      },
+      {
+        "no": 10,
+        "id": "shanghai",
+        "speed": 7.57,
+        "floodAt": 252.3,
+        "parTime": 180
+      },
+      {
+        "no": 11,
+        "id": "merdeka",
+        "speed": 7.48,
+        "floodAt": 279.3,
+        "parTime": 200
+      },
+      {
+        "no": 12,
+        "id": "burj",
+        "speed": 8.35,
+        "floodAt": 305.8,
+        "parTime": 220
+      }
+    ]
+  },
+  "invisible": {
+    "config": {
+      "anchorBandPx": 120
+    },
+    "stages": [
+      {
+        "no": 1,
+        "id": "namsan",
+        "total": 19,
+        "anchors": 6,
+        "maxRun": 4,
+        "worstHiddenAboveAnchor": 114,
+        "summitAnchor": true
+      },
+      {
+        "no": 2,
+        "id": "eiffel",
+        "total": 25,
+        "anchors": 8,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 110,
+        "summitAnchor": true
+      },
+      {
+        "no": 3,
+        "id": "tokyo",
+        "total": 26,
+        "anchors": 8,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 116,
+        "summitAnchor": true
+      },
+      {
+        "no": 4,
+        "id": "taipei",
+        "total": 34,
+        "anchors": 11,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 5,
+        "id": "guangzhou",
+        "total": 37,
+        "anchors": 14,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 6,
+        "id": "onewtc",
+        "total": 41,
+        "anchors": 14,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 7,
+        "id": "lotte",
+        "total": 46,
+        "anchors": 13,
+        "maxRun": 4,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 8,
+        "id": "pingan",
+        "total": 42,
+        "anchors": 14,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 110,
+        "summitAnchor": true
+      },
+      {
+        "no": 9,
+        "id": "makkah",
+        "total": 42,
+        "anchors": 13,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 10,
+        "id": "shanghai",
+        "total": 45,
+        "anchors": 12,
+        "maxRun": 4,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 11,
+        "id": "merdeka",
+        "total": 44,
+        "anchors": 16,
+        "maxRun": 3,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      },
+      {
+        "no": 12,
+        "id": "burj",
+        "total": 57,
+        "anchors": 16,
+        "maxRun": 4,
+        "worstHiddenAboveAnchor": 106,
+        "summitAnchor": true
+      }
+    ]
+  },
   "checks": [
     {
       "name": "GAME_MODES has hard & thief",
       "pass": true,
       "detail": [
         "hard",
-        "thief"
+        "thief",
+        "tsunami",
+        "invisible"
       ]
     },
     {
@@ -76,6 +332,97 @@
       "name": "modeKey ignores unknown ids",
       "pass": true,
       "detail": ""
+    },
+    {
+      "name": "v1.3.0: GAME_MODES has tsunami & invisible",
+      "pass": true,
+      "detail": [
+        "hard",
+        "thief",
+        "tsunami",
+        "invisible"
+      ]
+    },
+    {
+      "name": "GAME_MODES has exactly 4 modes (hard · thief · tsunami · invisible)",
+      "pass": true,
+      "detail": [
+        "hard",
+        "thief",
+        "tsunami",
+        "invisible"
+      ]
+    },
+    {
+      "name": "modeKey [\"tsunami\"] === tsunami",
+      "pass": true,
+      "detail": "tsunami"
+    },
+    {
+      "name": "modeKey [\"invisible\"] === invisible",
+      "pass": true,
+      "detail": "invisible"
+    },
+    {
+      "name": "modeKey [\"hard\",\"tsunami\"] === hard+tsunami",
+      "pass": true,
+      "detail": "hard+tsunami"
+    },
+    {
+      "name": "modeKey [\"tsunami\",\"hard\"] === hard+tsunami",
+      "pass": true,
+      "detail": "hard+tsunami"
+    },
+    {
+      "name": "modeKey [\"hard\",\"invisible\"] === hard+invisible",
+      "pass": true,
+      "detail": "hard+invisible"
+    },
+    {
+      "name": "modeKey [\"thief\",\"tsunami\"] === thief+tsunami",
+      "pass": true,
+      "detail": "thief+tsunami"
+    },
+    {
+      "name": "modeKey [\"thief\",\"invisible\"] === invisible+thief",
+      "pass": true,
+      "detail": "invisible+thief"
+    },
+    {
+      "name": "modeKey [\"tsunami\",\"invisible\"] === invisible+tsunami",
+      "pass": true,
+      "detail": "invisible+tsunami"
+    },
+    {
+      "name": "modeKey [\"invisible\",\"tsunami\"] === invisible+tsunami",
+      "pass": true,
+      "detail": "invisible+tsunami"
+    },
+    {
+      "name": "modeKey [\"hard\",\"thief\"] === hard+thief",
+      "pass": true,
+      "detail": "hard+thief"
+    },
+    {
+      "name": "modeKey [\"thief\",\"hard\",\"tsunami\"] === hard+thief+tsunami",
+      "pass": true,
+      "detail": "hard+thief+tsunami"
+    },
+    {
+      "name": "all 4 singles + 6 pairs produce 10 distinct mode keys",
+      "pass": true,
+      "detail": [
+        "hard",
+        "hard+invisible",
+        "hard+thief",
+        "hard+tsunami",
+        "invisible",
+        "invisible+thief",
+        "invisible+tsunami",
+        "thief",
+        "thief+tsunami",
+        "tsunami"
+      ]
     },
     {
       "name": "thief skin exists in SKINS",
@@ -144,6 +491,22 @@
       }
     },
     {
+      "name": "mode tsunami rewardSkin (water) is a reward-only skin for that mode",
+      "pass": true,
+      "detail": {
+        "reward": true,
+        "rewardMode": "tsunami"
+      }
+    },
+    {
+      "name": "mode invisible rewardSkin (phantom) is a reward-only skin for that mode",
+      "pass": true,
+      "detail": {
+        "reward": true,
+        "rewardMode": "invisible"
+      }
+    },
+    {
       "name": "hard mode entry carries rewardSkin = star",
       "pass": true,
       "detail": "star"
@@ -207,6 +570,166 @@
         "limit": 120,
         "springPeak": 135.2
       }
+    },
+    {
+      "name": "tsunami mode entry carries tsunami:true · rewardSkin water",
+      "pass": true,
+      "detail": "water"
+    },
+    {
+      "name": "invisible mode entry carries invisible:true · rewardSkin phantom",
+      "pass": true,
+      "detail": "phantom"
+    },
+    {
+      "name": "tsunami mode card explains the water skin reward",
+      "pass": true,
+      "detail": [
+        "시작 후 잠시 유예 뒤 아래에서부터 물이 차오름",
+        "물이 발에 닿으면 하트 1 감소 · 체크포인트로 복귀 (파도가 그 아래로 물러남)",
+        "하드모드와 함께 켜면 익사 즉시 실패",
+        "부르즈 할리파 완주 시 물 등반가 스킨 영구 지급"
+      ]
+    },
+    {
+      "name": "invisible mode card explains the phantom skin reward",
+      "pass": true,
+      "detail": [
+        "불투명한 기준 블록을 제외한 모든 발판이 투명",
+        "불투명한 기준 블록 위에 서 있을 때만 나머지 발판 실루엣이 보임",
+        "공중이거나 투명 발판 위에 있을 때는 다시 보이지 않음 (충돌·물리 판정은 동일)",
+        "부르즈 할리파 완주 시 유령 등반가 스킨 영구 지급 (반투명 · 활공 능력)"
+      ]
+    },
+    {
+      "name": "water skin exists in SKINS",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "water skin is reward-only for tsunami (not sold, rewardMode tsunami)",
+      "pass": true,
+      "detail": {
+        "reward": true,
+        "rewardMode": "tsunami",
+        "price": 0
+      }
+    },
+    {
+      "name": "water skin named 물 등반가 with a giftName",
+      "pass": true,
+      "detail": "물 등반가"
+    },
+    {
+      "name": "water skin ability is neutral (= classic physics incl. glide 1)",
+      "pass": true,
+      "detail": {
+        "id": "water",
+        "name": "물 등반가",
+        "level": 1,
+        "speedMul": 1,
+        "jumpMul": 1,
+        "windResist": 0,
+        "invulnMul": 1,
+        "iceGrip": 0,
+        "bonusHearts": 0,
+        "coinBonus": 0,
+        "glide": 1
+      }
+    },
+    {
+      "name": "phantom skin exists in SKINS",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "phantom skin is reward-only for invisible (not sold, rewardMode invisible)",
+      "pass": true,
+      "detail": {
+        "reward": true,
+        "rewardMode": "invisible",
+        "price": 0
+      }
+    },
+    {
+      "name": "phantom skin named 유령 등반가 with a giftName",
+      "pass": true,
+      "detail": "유령 등반가"
+    },
+    {
+      "name": "phantom skin has unique glide ability (glide 0.55 = 낙하 중력 45% 감소)",
+      "pass": true,
+      "detail": 0.55
+    },
+    {
+      "name": "phantom skin keeps every other stat neutral (only glide differs)",
+      "pass": true,
+      "detail": {
+        "id": "phantom",
+        "name": "유령 등반가",
+        "level": 1,
+        "speedMul": 1,
+        "jumpMul": 1,
+        "windResist": 0,
+        "invulnMul": 1,
+        "iceGrip": 0,
+        "bonusHearts": 0,
+        "coinBonus": 0,
+        "glide": 0.55
+      }
+    },
+    {
+      "name": "phantom skin description matches the code (활공 · 낙하 중력 45% 감소)",
+      "pass": true,
+      "detail": "반투명한 푸른 유령 몸과 도깨비불, 낙하할 때 천천히 둥둥 떠내려오는 활공 능력(낙하 중력 45% 감소 · 최대 낙하 속도 완화) — 투명모드 완주 선물 (상점 미판매)"
+    },
+    {
+      "name": "physics: phantom falls noticeably slower than classic (glide active while vy < 0)",
+      "pass": true,
+      "detail": {
+        "base": {
+          "dropped": 259.11111111111114,
+          "vy": -520
+        },
+        "phantom": {
+          "dropped": 163.33611111111105,
+          "vy": -403
+        }
+      }
+    },
+    {
+      "name": "physics: phantom jump height is unchanged (glide applies only while falling)",
+      "pass": true,
+      "detail": {
+        "base": 45.5,
+        "phantom": 45.5
+      }
+    },
+    {
+      "name": "phantom does not change run speed or jump power (reachability 12/12 stays valid)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "TSUNAMI_CONFIG: grace · minWaterY · respawnResetBelow exposed",
+      "pass": true,
+      "detail": {
+        "graceSec": 4,
+        "floodParFactor": 1.35,
+        "respawnResetBelow": 100,
+        "minWaterY": -40,
+        "hurtMarginPx": 3
+      }
+    },
+    {
+      "name": "tsunami balance 12/12: positive grace · speed below par pace · floods after par time (8~90s window)",
+      "pass": true,
+      "detail": "namsan:8.25px/s eiffel:8.07px/s tokyo:7.68px/s taipei:7.62px/s guangzhou:8.12px/s onewtc:7.9px/s lotte:8.99px/s pingan:7.62px/s makkah:7.41px/s shanghai:7.57px/s merdeka:7.48px/s burj:8.35px/s"
+    },
+    {
+      "name": "invisible anchors 12/12: deterministic · checkpoints & summit opaque · hidden blocks within reveal view · runs <= 4",
+      "pass": true,
+      "detail": "namsan:6/19 eiffel:8/25 tokyo:8/26 taipei:11/34 guangzhou:14/37 onewtc:14/41 lotte:13/46 pingan:14/42 makkah:13/42 shanghai:12/45 merdeka:16/44 burj:16/57"
     },
     {
       "name": "baseline reachability 12/12 (exact physics for hard & thief)",

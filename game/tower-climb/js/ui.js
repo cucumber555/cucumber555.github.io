@@ -53,6 +53,14 @@
   const INBOX = DATA.INBOX_CONFIG || { messageCost: 5, messageMaxLength: 300, pollIntervalMs: 12000, toastMs: 1500, toastBodyMax: 48, receivedLimit: 100, sentLimit: 50 };
   const UPDATE_NOTICES = Array.isArray(DATA.UPDATE_NOTICES) ? DATA.UPDATE_NOTICES : [];
   const INBOX_STATE_KEY = 'towerInboxState_v1';   /* 마지막으로 본 공지 id/버전 · 미니 스테이지 승인 시각 (기기별 읽음 상태) */
+  /* v1.3.0 — 모바일 버튼 크기 설정(-5 ~ +5, 기본 0) · 쪽지 선물/신고 · 접속 중 표시 */
+  const BUTTON_SCALE_MIN = -5, BUTTON_SCALE_MAX = 5, BUTTON_SCALE_STEP = 0.07;   /* -5 = 65% · 0 = 100% · +5 = 135% */
+  const CLIENT_ID_KEY = 'towerClimbClientId_v1';
+  const PRESENCE_INTERVAL = 60000;            /* 접속 중 표시 갱신 주기 (60초) */
+  const GIFT_MAX = 99999;
+  const REPORT_REASON_MAX = 300;
+  const PROTECTED_SENDERS = ['twr', 'towerclimb', 'cucumberon'];   /* 신고 불가 보호 계정 (서버의 403 protected_account 와 이중 보호) */
+  const LONGPRESS_MS = 550;                   /* 모바일 길게 누르기 (약 550ms) */
 
   let save = loadSave();
   let screen = 's-title';
@@ -128,13 +136,26 @@
   let composeSending = false;
   let editorShareStatus = 'none';    /* 에디터에서 연 슬롯의 미니 스테이지 공유·심사 상태 */
 
+  /* ---- v1.3.0 맞춤설정 / 선물 / 신고 / 접속 표시 상태 ---- */
+  let customizePanel = '';          /* '' | 'size' | 'password' */
+  let pwBusy = false;
+  let pwMsgTimer = 0;
+  const giftClaiming = {};           /* 쪽지 id 별 수령 요청 진행 중 */
+  let reportTarget = null;           /* 신고 대상 쪽지 객체 */
+  let reportSending = false;
+  let reportMsgTimer = 0;
+  let longPressTimer = 0;
+  let longPressStart = null;
+  let reportMenuOpener = null;
+  let presenceTimer = 0;
+
   /* =========================================================
      save data
      ========================================================= */
   /* `v` records which stage layout a save was written for (STAGES.length).
      The 8-tower build had no `v`, so an older save is recognised by prevV < 12
      and its `unlocked` count is remapped into the 12-tower height order below. */
-  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 }, activeModes: [], modeProgress: {}, modeRewards: {},
+  function defaultSave() { return { v: STAGES.length, unlocked: 1, muted: false, best: {}, wallet: 0, owned: ['classic'], equipped: 'classic', copies: { classic: 1 }, levels: { classic: 1 }, activeModes: [], modeProgress: {}, modeRewards: {}, buttonScale: 0,
     ownedPaints: [], paintColors: { cap: null, jacket: null, scarf: null },
     ownedItems: [], equippedItems: { hat: null, back: null },
     installedAddons: [], addonToggle: {}, localRankings: {}, rankName: '' }; }
@@ -319,6 +340,9 @@
           if (Object.keys(cleanBucket).length) s.localRankings[mk] = cleanBucket;
         });
         s.rankName = sanitizeRankName(parsed.rankName);
+        /* ---- v1.3.0 모바일 버튼 크기 (-5 ~ +5 정수 · 기본 0 · 구버전 저장에는 없음 → 0) ---- */
+        const bsRaw = parseInt(parsed.buttonScale, 10);
+        s.buttonScale = isFinite(bsRaw) ? Math.max(BUTTON_SCALE_MIN, Math.min(BUTTON_SCALE_MAX, bsRaw)) : 0;
       }
       return s;
   }
@@ -379,6 +403,46 @@
     if (Game.setPaint) Game.setPaint(resolvePaintPalette());
     if (Game.setItems) Game.setItems(activeItems());
   }
+
+  /* =========================================================
+     v1.3.0 맞춤설정 — 모바일 버튼 크기 (-5 ~ +5 · 기본 0 · localStorage + 계정 저장 동기화)
+     ========================================================= */
+  function clampButtonScale(v) {
+    const n = Math.round(Number(v));
+    if (!isFinite(n)) return 0;
+    return Math.max(BUTTON_SCALE_MIN, Math.min(BUTTON_SCALE_MAX, n));
+  }
+  function touchScaleFor(v) { return 1 + clampButtonScale(v) * BUTTON_SCALE_STEP; }
+  function buttonScaleValue() { return clampButtonScale(save && save.buttonScale); }
+  function applyButtonScale() {
+    const v = buttonScaleValue();
+    const sc = touchScaleFor(v);
+    try {
+      document.documentElement.style.setProperty('--touch-scale', String(Math.round(sc * 1000) / 1000));
+      document.documentElement.setAttribute('data-button-scale', String(v));
+    } catch (e) { /* ignore */ }
+    renderButtonScaleUI();
+  }
+  function renderButtonScaleUI() {
+    const v = buttonScaleValue();
+    const rng = $('btnscale-range');
+    if (rng) rng.value = String(v);
+    const minus = $('btnscale-minus'); const plus = $('btnscale-plus');
+    if (minus) minus.disabled = v <= BUTTON_SCALE_MIN;
+    if (plus) plus.disabled = v >= BUTTON_SCALE_MAX;
+    const val = $('btnscale-value');
+    if (val) val.textContent = v === 0 ? '0 (기본)' : ((v > 0 ? '+' : '') + v + ' · ' + Math.round(touchScaleFor(v) * 100) + '%');
+    const rst = $('btnscale-reset');
+    if (rst) rst.disabled = v === 0;
+  }
+  function setButtonScale(v, opts) {
+    const n = clampButtonScale(v);
+    save.buttonScale = n;
+    if (!(opts && opts.silent)) persist();
+    applyButtonScale();
+    return n;
+  }
+  function resetButtonScale() { return setButtonScale(0); }
   function clearedCount() {
     return STAGES.filter(function (st) { return save.best[st.id] && save.best[st.id].cleared; }).length;
   }
@@ -650,6 +714,19 @@
       const hm = $('hud-modes');
       if (hm) { hm.innerHTML = mh; hm.hidden = false; }
     }
+    /* v1.3.0 신규 모드 HUD — 쓰나미 물 높이 · 투명 모드 기준 블록 상태 */
+    let extra = '';
+    if (snap.tsunami && snap.tsunami.active) {
+      extra += '<span class="hud-extra-chip tsunami">🌊 물 높이 <b>' + fmtNum(snap.tsunami.waterM || 0) + 'm</b></span>';
+    }
+    if (snap.invisible && snap.invisible.active) {
+      extra += '<span class="hud-extra-chip invisible' + (snap.invisible.reveal ? ' reveal' : '') + '">' + (snap.invisible.reveal ? '👁 기준 블록 위 — 실루엣 표시 중' : '👻 기준 블록 위에서만 발판이 보여요') + '</span>';
+    }
+    if (hudCache.modeExtra !== extra) {
+      hudCache.modeExtra = extra;
+      const hx = $('hud-mode-extra');
+      if (hx) { hx.innerHTML = extra; hx.hidden = !extra; }
+    }
 
     const pct = Math.round(Math.max(0, Math.min(1, snap.progress)) * 1000) / 10;
     if (hudCache.prog !== pct) {
@@ -726,6 +803,7 @@
   function failCauseText(result) {
     const c = result && result.cause;
     if (c === 'fall') return (result && result.hard && !result.custom) ? '높은 곳에서 추락했습니다!' : '발판 아래로 추락했습니다!';
+    if (c === 'water') return '쓰나미에 휩쓸렸습니다!';
     if (c === 'police') return '순찰 경찰에게 붙잡혔습니다!';
     if (c === 'bolt') return '낙하 볼트에 맞았습니다!';
     if (c === 'spike') return '가시 블록에 부딪혔습니다!';
@@ -1024,6 +1102,7 @@
     if (a.invulnMul > 1.001) out.push('피격 무적 +' + Math.round((a.invulnMul - 1) * 100) + '%');
     if (a.bonusHearts > 0) out.push('하트 +' + a.bonusHearts);
     if (a.coinBonus > 0) out.push('코인 +' + a.coinBonus);
+    if (a.glide !== undefined && a.glide < 0.999) out.push('활공 (낙하 ' + Math.round((1 - a.glide) * 100) + '% 감소)');
     if (!out.length) out.push('기본 능력치 (보너스 없음)');
     return out;
   }
@@ -2681,6 +2760,7 @@
     Game.setModes(activeModes());
     Game.setSkin(save.equipped || 'classic', levelOf(save.equipped || 'classic'));
     applyLookToGame();
+    applyButtonScale();
     for (const k in hudCache) delete hudCache[k];
     updateWalletUI(false);
     refreshTitle();
@@ -2804,19 +2884,119 @@
   }
 
   function setAccountView(view) {
-    accountView = (view === 'link' || view === 'session') ? view : 'home';
+    accountView = (view === 'link' || view === 'session' || view === 'customize') ? view : 'home';
     $('acc-view-home').hidden = accountView !== 'home';
     $('acc-view-link').hidden = accountView !== 'link';
     $('acc-view-session').hidden = accountView !== 'session';
+    if ($('acc-view-customize')) $('acc-view-customize').hidden = accountView !== 'customize';
     if (accountView === 'link') setLinkMode(linkMode);
     if (accountView === 'session') {
       renderAccountUI();
       setSyncStatus('게임 진행이 바뀌면 자동으로 동기화됩니다. 다른 기기에서 바꾼 내용은 새로고침하거나 「지금 동기화」로 받아옵니다.');
+    } else if (accountView === 'customize') {
+      /* 맞춤설정: 버튼 크기 설정 · 비밀번호 재설정 */
+      if (customizePanel !== 'password') customizePanel = '';
+      setPwNote('');
+      renderCustomize();
     } else if (accountView === 'home') {
       /* 연동 전 홈에서는 버튼만 */
     }
     const body = document.querySelector('.account-body');
     if (body) body.scrollTop = 0;
+  }
+
+  /* ---- 맞춤설정 (버튼 크기 설정 · 비밀번호 재설정) ---- */
+  function renderCustomize() {
+    const isSize = customizePanel === 'size';
+    const isPw = customizePanel === 'password';
+    if ($('customize-panel-size')) $('customize-panel-size').hidden = !isSize;
+    if ($('customize-panel-password')) $('customize-panel-password').hidden = !isPw;
+    [['btn-customize-size', isSize], ['btn-customize-password', isPw]].forEach(function (pair) {
+      const b = $(pair[0]);
+      if (!b) return;
+      b.classList.toggle('active', pair[1]);
+      b.setAttribute('aria-expanded', pair[1] ? 'true' : 'false');
+    });
+    renderButtonScaleUI();
+  }
+  function openCustomize() {
+    if (!account) { setAccountView('home'); return false; }
+    showAccountMsg('');
+    customizePanel = '';
+    setAccountView('customize');
+    Audio.play('click');
+    return true;
+  }
+  function toggleCustomizePanel(panel) {
+    const want = (panel === 'size' || panel === 'password') ? panel : '';
+    customizePanel = (customizePanel === want && want !== '') ? '' : want;
+    setPwNote('');
+    renderCustomize();
+    Audio.play('click');
+    return customizePanel;
+  }
+  function setPwNote(text, kind) {
+    const el = $('pw-reset-note');
+    if (!el) return;
+    clearTimeout(pwMsgTimer);
+    if (!text) { el.hidden = true; el.textContent = ''; el.className = 'acc-hint warn'; return; }
+    el.textContent = text;
+    el.className = 'acc-hint ' + (kind === 'ok' ? 'ok pw-note' : (kind === 'wait' ? 'pw-note' : 'warn pw-note'));
+    el.hidden = false;
+  }
+  /* 비밀번호 재설정 — 현재 비밀번호 확인 → 새 비밀번호 2번 입력 일치 확인 → POST /auth/change-password */
+  function changePassword() {
+    if (pwBusy) return Promise.resolve(false);
+    if (!account) { setPwNote('계정 연동이 필요해요.'); return Promise.resolve(false); }
+    const cur = String(($('pw-current') && $('pw-current').value) || '');
+    const np = String(($('pw-new') && $('pw-new').value) || '');
+    const cf = String(($('pw-confirm') && $('pw-confirm').value) || '');
+    if (!cur) { setPwNote('현재 비밀번호를 입력해 주세요.'); Audio.play('hurt'); return Promise.resolve(false); }
+    if (!np) { setPwNote('새 비밀번호를 입력해 주세요.'); Audio.play('hurt'); return Promise.resolve(false); }
+    if (np.length < 4 || np.length > 64) { setPwNote('새 비밀번호는 4~64자로 입력해 주세요.'); Audio.play('hurt'); return Promise.resolve(false); }
+    if (!cf) { setPwNote('새 비밀번호 확인을 한 번 더 입력해 주세요.'); Audio.play('hurt'); return Promise.resolve(false); }
+    if (np !== cf) { setPwNote('새 비밀번호가 서로 일치하지 않아요. 다시 확인해 주세요.'); Audio.play('hurt'); return Promise.resolve(false); }
+    const apiBase = accountApiBase();
+    if (!apiBase) { setPwNote(ACCOUNT_NO_SERVER_MSG); Audio.play('hurt'); return Promise.resolve(false); }
+    pwBusy = true;
+    const btn = $('btn-pw-change');
+    if (btn) { btn.disabled = true; btn.textContent = '변경 중…'; }
+    setPwNote('비밀번호를 변경하는 중…', 'wait');
+    const token = account.token;
+    return fetch(apiBase + '/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ currentPassword: cur, newPassword: np })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+    }).then(function (out) {
+      pwBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '비밀번호 변경'; }
+      if (!account || account.token !== token) { setPwNote('세션이 변경되었어요. 다시 연결해 주세요.'); return false; }
+      if (out.res.ok && out.data && out.data.ok === true) {
+        $('pw-current').value = ''; $('pw-new').value = ''; $('pw-confirm').value = '';
+        setPwNote('✓ 비밀번호가 변경되었어요. 다음 연결부터 새 비밀번호를 사용하세요.', 'ok');
+        showAccountMsg('비밀번호가 변경되었습니다. 현재 기기는 로그인 상태가 그대로 유지됩니다.', 'ok', 5000);
+        Audio.unlock(); Audio.play('buy');
+        return true;
+      }
+      if (out.res.status === 401) {
+        const reason = (out.data && out.data.error) ? String(out.data.error) : '세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.';
+        invalidateSession(reason);
+        Audio.play('hurt');
+        return false;
+      }
+      const msg = (out.data && out.data.error) ? String(out.data.error) : ('비밀번호를 변경하지 못했어요. (HTTP ' + out.res.status + ')');
+      setPwNote(msg);
+      Audio.play('hurt');
+      return false;
+    }).catch(function () {
+      pwBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '비밀번호 변경'; }
+      setPwNote('서버에 연결할 수 없어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+      Audio.play('hurt');
+      return false;
+    });
   }
 
   function openAccount() {
@@ -2840,7 +3020,9 @@
     accountOpen = false;
     const modal = $('account');
     if (modal) modal.hidden = true;
+    customizePanel = '';
     showAccountMsg('');
+    setPwNote('');
     clearTimeout(accountMsgTimer);
     if (shopOpen) renderAddons();
     if (screen === 's-stages') renderStageList();
@@ -4278,6 +4460,8 @@
   function closeInbox() {
     if (!inboxOpen) return;
     if ($('account') && !$('account').hidden) closeAccount();
+    closeReportMenu();
+    closeReportModal();
     inboxOpen = false;
     inboxView = 'list';
     inboxMsg = { text: '', kind: '' };
@@ -4464,34 +4648,273 @@
     if (!items.length) {
       if (empty) {
         empty.hidden = false;
-        empty.textContent = isReceived ? '아직 받은 쪽지가 없어요. 친구가 보낸 쪽지를 기다려 보세요!' : '아직 보낸 쪽지가 없어요. ✉ 쪽지 쓰기로 ★5 코인을 내고 쪽지를 보내 보세요!';
+        empty.textContent = isReceived ? '아직 받은 쪽지가 없어요. 친구가 보낸 쪽지를 기다려 보세요!' : '아직 보낸 쪽지가 없어요. ✉ 쪽지 쓰기로 ★5 코인을 내고 쪽지를 보내 보세요! (🎁 선물 코인도 함께 보낼 수 있어요) ';
       }
       return;
     }
     if (empty) { empty.hidden = true; empty.textContent = ''; }
     items.forEach(function (m) {
+      const gift = Math.max(0, Math.floor(Number(m.coinGift) || 0));
       const el = document.createElement('article');
-      el.className = 'inbox-mail-item' + (isReceived && !m.isRead ? ' unread' : '');
+      el.className = 'inbox-mail-item' + (isReceived && !m.isRead ? ' unread' : '') + (isReceived ? ' reportable' : '');
       el.setAttribute('data-msg-id', String(m.id));
       el.setAttribute('data-read', m.isRead ? '1' : '0');
+      el.setAttribute('data-gift', String(gift));
+      el.setAttribute('data-gift-claimed', m.giftClaimed ? '1' : '0');
       const top = document.createElement('div'); top.className = 'inbox-mail-top';
       const who = document.createElement('span'); who.className = 'inbox-mail-who';
       if (isReceived) {
         who.textContent = (m.senderDisplay || m.senderUsername) + ' ';
         const small = document.createElement('small'); small.textContent = '@' + m.senderUsername; who.appendChild(small);
+        if (m.senderIsAdmin === true) {
+          const ab = document.createElement('span'); ab.className = 'inbox-admin-badge'; ab.textContent = '🛡 관리자'; ab.title = '공식 관리자 계정';
+          who.appendChild(document.createTextNode(' ')); who.appendChild(ab);
+        }
       } else {
         who.textContent = '→ ' + (m.recipientDisplay || m.recipientUsername) + ' ';
         const small = document.createElement('small'); small.textContent = '@' + m.recipientUsername; who.appendChild(small);
+        if (m.recipientIsAdmin === true) {
+          const ab = document.createElement('span'); ab.className = 'inbox-admin-badge'; ab.textContent = '🛡 관리자'; ab.title = '공식 관리자 계정';
+          who.appendChild(document.createTextNode(' ')); who.appendChild(ab);
+        }
       }
       top.appendChild(who);
       if (isReceived && !m.isRead) { const nb = document.createElement('span'); nb.className = 'inbox-notice-badge new'; nb.textContent = 'NEW'; top.appendChild(nb); }
       if (!isReceived) { const sb = document.createElement('span'); sb.className = 'inbox-notice-badge'; sb.textContent = m.isRead ? '읽음' : '안 읽음'; top.appendChild(sb); }
+      if (m.reported) { const rb0 = document.createElement('span'); rb0.className = 'inbox-reported-badge'; rb0.textContent = '🚨 신고 접수됨'; top.appendChild(rb0); }
       const when = document.createElement('span'); when.className = 'inbox-mail-when'; when.textContent = fmtSyncTime(m.createdAt).slice(5, 16); top.appendChild(when);
+      if (isReceived && account && !isProtectedSender(m)) {
+        const rb = document.createElement('button');
+        rb.type = 'button'; rb.className = 'inbox-report-btn'; rb.textContent = '🚨';
+        rb.title = '신고하기 (우클릭 · 길게 누르기)'; rb.setAttribute('aria-label', '이 쪽지 신고하기'); rb.setAttribute('data-report-btn', String(m.id));
+        rb.addEventListener('click', function (e) { e.stopPropagation(); Audio.unlock(); openReportMenuFor(m, rb, e); });
+        top.appendChild(rb);
+      }
       el.appendChild(top);
       const body = document.createElement('p'); body.className = 'inbox-mail-body'; body.textContent = m.body;
       el.appendChild(body);
+      /* v1.3.0 — 선물 코인 배지 · 코인 받기 버튼 · 수령 상태 */
+      if (gift > 0) {
+        const grow = document.createElement('div'); grow.className = 'inbox-mail-gift';
+        const gb = document.createElement('span'); gb.className = 'inbox-gift-badge'; gb.textContent = '🎁 ★' + fmtNum(gift); grow.appendChild(gb);
+        if (isReceived) {
+          if (m.giftClaimed) {
+            const st = document.createElement('span'); st.className = 'inbox-gift-status claimed'; st.textContent = '✓ 수령 완료'; grow.appendChild(st);
+          } else {
+            const cb = document.createElement('button');
+            cb.type = 'button'; cb.className = 'btn small primary inbox-claim-btn';
+            cb.setAttribute('data-claim-id', String(m.id));
+            cb.textContent = giftClaiming[m.id] ? '받는 중…' : '코인 받기';
+            cb.disabled = !!giftClaiming[m.id];
+            cb.addEventListener('click', function (e) { e.stopPropagation(); Audio.unlock(); Audio.play('buy'); claimGift(m.id); });
+            grow.appendChild(cb);
+          }
+        } else {
+          const st = document.createElement('span'); st.className = 'inbox-gift-status' + (m.giftClaimed ? ' claimed' : '');
+          st.textContent = m.giftClaimed ? '✓ 수령 완료' : '수령 전';
+          grow.appendChild(st);
+        }
+        el.appendChild(grow);
+      }
       list.appendChild(el);
+      if (isReceived && account) bindMailReportGestures(el, m);
     });
+  }
+
+  /* ---------- v1.3.0 선물 코인 받기 (POST /messages/claim · 1회만) ---------- */
+  function claimGift(id) {
+    if (!account) return Promise.resolve(false);
+    const msg = inboxMessages.received.filter(function (m) { return m.id === id; })[0];
+    if (!msg || !(Number(msg.coinGift) > 0)) return Promise.resolve(false);
+    if (msg.giftClaimed) { inboxMsg = { text: '이미 받은 선물이에요.', kind: 'warn' }; renderInboxMsg(); return Promise.resolve(false); }
+    if (giftClaiming[id]) return Promise.resolve(false);
+    giftClaiming[id] = true;
+    renderInboxMessagesPane();
+    return inboxRequest('/messages/claim', { method: 'POST', auth: true, body: { id: id } }).then(function (out) {
+      delete giftClaiming[id];
+      if (out.ok) {
+        const gift = Math.max(0, Math.floor(Number((out.data && out.data.coinGift) || msg.coinGift || 0)));
+        const serverWallet = (out.data && typeof out.data.wallet === 'number' && isFinite(out.data.wallet)) ? Math.max(0, Math.floor(out.data.wallet)) : null;
+        /* 로컬에 아직 동기화 전 코인이 있어도 잃지 않도록: 로컬+선물 vs 서버가 알려준 잔액 중 큰 값 */
+        save.wallet = Math.max(Math.max(0, Math.floor(save.wallet || 0)) + gift, serverWallet !== null ? serverWallet : 0);
+        msg.giftClaimed = true;
+        persist();
+        updateWalletUI(true);
+        clearTimeout(autoSyncTimer); autoSyncTimer = 0;
+        pushSaveToServer();                    /* 수령 즉시 서버 저장 동기화 */
+        inboxMsg = { text: '🎁 ★' + fmtNum(gift) + ' 코인을 받았어요! (보유 ★' + fmtNum(save.wallet) + ')', kind: 'ok' };
+        renderInboxMessagesPane();
+        renderInboxMsg();
+        return true;
+      }
+      if (out.status === 409 || out.error === 'already_claimed') {
+        msg.giftClaimed = true;
+        inboxMsg = { text: '이미 받은 선물이에요. (중복으로 지급되지 않았어요)', kind: 'warn' };
+        renderInboxMessagesPane();
+        renderInboxMsg();
+        loadInboxMessages(true);
+        return false;
+      }
+      if (out.status === 401) {
+        invalidateSession('세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.');
+        inboxMsg = { text: '계정 세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.', kind: 'warn' };
+        renderInboxMsg();
+        return false;
+      }
+      inboxMsg = { text: '코인을 받지 못했어요 — ' + inboxErrorText(out), kind: 'warn' };
+      renderInboxMessagesPane();
+      renderInboxMsg();
+      return false;
+    });
+  }
+
+  /* ---------- v1.3.0 쪽지 신고 (우클릭 · 길게 누르기 → 신고 메뉴 → 사유 작성 모달) ---------- */
+  function isProtectedSender(msg) {
+    if (!msg) return false;
+    if (msg.senderIsProtected === true) return true;
+    const u = String(msg.senderUsername || '').trim().toLowerCase().replace(/^@+/, '');
+    return PROTECTED_SENDERS.indexOf(u) !== -1;
+  }
+  function showProtectedReportNotice() {
+    inboxMsg = { text: '신고할 수 없는 보호 계정입니다.', kind: 'warn' };
+    renderInboxMsg();
+    Audio.play('hurt');
+  }
+  function closeReportMenu() {
+    const menu = $('report-menu');
+    if (menu) menu.hidden = true;
+    reportMenuOpener = null;
+  }
+  function openReportMenuFor(msg, anchorEl, ev) {
+    if (!account || !msg) return false;
+    const menu = $('report-menu');
+    if (!menu) return false;
+    reportTarget = msg;
+    reportMenuOpener = anchorEl || null;
+    if ($('report-menu-title')) $('report-menu-title').textContent = '쪽지 #' + msg.id + ' · ' + (msg.senderDisplay || msg.senderUsername || '');
+    menu.hidden = false;
+    let x = 12, y = 12;
+    if (ev && typeof ev.clientX === 'number' && (ev.clientX || ev.clientY)) { x = ev.clientX; y = ev.clientY; }
+    else if (anchorEl && anchorEl.getBoundingClientRect) { const r = anchorEl.getBoundingClientRect(); x = r.left; y = r.bottom + 4; }
+    const mw = menu.offsetWidth || 170, mh = menu.offsetHeight || 64;
+    const vw = window.innerWidth || 390, vh = window.innerHeight || 700;
+    x = Math.max(6, Math.min(vw - mw - 6, x));
+    y = Math.max(6, Math.min(vh - mh - 6, y));
+    menu.style.left = Math.round(x) + 'px';
+    menu.style.top = Math.round(y) + 'px';
+    return true;
+  }
+  function setReportNote(text, kind) {
+    const el = $('report-note');
+    if (!el) return;
+    clearTimeout(reportMsgTimer);
+    if (!text) { el.hidden = true; el.textContent = ''; el.className = 'inbox-compose-note'; return; }
+    el.hidden = false;
+    el.className = 'inbox-compose-note' + (kind === 'ok' ? ' ok' : '');
+    el.textContent = text;
+  }
+  function openReportModal() {
+    if (!reportTarget) return false;
+    const msg = reportTarget;
+    closeReportMenu();
+    const modal = $('report-modal');
+    if (!modal) return false;
+    modal.hidden = false;
+    if ($('report-target')) $('report-target').textContent = '보낸 사람: ' + (msg.senderDisplay || msg.senderUsername) + ' (@' + msg.senderUsername + ') · 쪽지 #' + msg.id;
+    if ($('report-quote')) $('report-quote').textContent = msg.body || '';
+    if ($('report-reason')) $('report-reason').value = '';
+    if ($('report-count')) $('report-count').textContent = '0 / ' + REPORT_REASON_MAX;
+    setReportNote('');
+    try { if ($('report-reason')) $('report-reason').focus(); } catch (e) {}
+    Audio.play('click');
+    return true;
+  }
+  function closeReportModal() {
+    const modal = $('report-modal');
+    if (modal) modal.hidden = true;
+    reportTarget = null;
+    reportSending = false;
+    setReportNote('');
+  }
+  function submitReport() {
+    if (reportSending) return Promise.resolve(false);
+    if (!reportTarget) return Promise.resolve(false);
+    if (!account) { setReportNote('계정 연동이 필요해요.'); return Promise.resolve(false); }
+    const reason = String(($('report-reason') && $('report-reason').value) || '').trim();
+    if (!reason) { setReportNote('신고 사유를 입력해 주세요.'); Audio.play('hurt'); return Promise.resolve(false); }
+    if (reason.length > REPORT_REASON_MAX) { setReportNote('신고 사유는 최대 ' + REPORT_REASON_MAX + '자까지 쓸 수 있어요.'); return Promise.resolve(false); }
+    reportSending = true;
+    const btn = $('btn-report-submit');
+    if (btn) { btn.disabled = true; btn.textContent = '신고하는 중…'; }
+    const targetObj = reportTarget;
+    return inboxRequest('/messages/report', { method: 'POST', auth: true, body: { messageId: targetObj.id, reason: reason } }).then(function (out) {
+      reportSending = false;
+      if (btn) { btn.disabled = false; btn.textContent = '🚨 신고 제출'; }
+      if (out.ok) {
+        targetObj.reported = true;
+        closeReportModal();
+        inboxMsg = { text: '🚨 신고를 접수했어요. 관리자가 확인 후 처리할게요.', kind: 'ok' };
+        renderInboxMsg();
+        renderInboxMessagesPane();
+        Audio.play('buy');
+        return true;
+      }
+      if (out.status === 401) {
+        invalidateSession('세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.');
+        setReportNote('계정 세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.');
+        return false;
+      }
+      let msg;
+      if (out.status === 409 || out.error === 'already_reported') { targetObj.reported = true; msg = '이미 신고한 쪽지예요.'; }
+      else if (out.error === 'protected_account' || out.error === 'admin_message_protected') msg = (out.data && out.data.message) || '관리자 및 보호된 계정의 쪽지는 신고할 수 없습니다.';
+      else if (out.error === 'not_your_message') msg = '본인이 받은 쪽지만 신고할 수 있어요.';
+      else if (out.error === 'message_not_found') msg = '쪽지를 찾을 수 없어요.';
+      else if (out.error === 'network') msg = '서버에 연결할 수 없어 신고하지 못했어요.';
+      else msg = '신고하지 못했어요: ' + (out.error || ('HTTP ' + out.status));
+      setReportNote(msg);
+      Audio.play('hurt');
+      return false;
+    });
+  }
+  function cancelLongPress() {
+    clearTimeout(longPressTimer);
+    longPressTimer = 0;
+    longPressStart = null;
+  }
+  function bindMailReportGestures(el, msg) {
+    /* PC: 우클릭 — 이 쪽지 위에서만 브라우저 메뉴를 막고 신고 메뉴를 띄운다 */
+    el.addEventListener('contextmenu', function (e) {
+      if (!account) return;
+      e.preventDefault();
+      if (isProtectedSender(msg)) { showProtectedReportNotice(); return; }   /* 보호 계정은 신고 메뉴 자체를 열지 않음 */
+      openReportMenuFor(msg, el, e);
+    });
+    /* 모바일: 약 550ms 길게 누르기 (스크롤·이동·취소 시 해제) — 보호 계정은 반응하지 않음 */
+    el.addEventListener('pointerdown', function (e) {
+      if (!account || isProtectedSender(msg)) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      closeReportMenu();
+      longPressStart = { x: e.clientX || 0, y: e.clientY || 0, id: e.pointerId };
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(function () {
+        longPressTimer = 0;
+        if (!longPressStart) return;
+        const ev = { clientX: longPressStart.x, clientY: longPressStart.y };
+        longPressStart = null;
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+        openReportMenuFor(msg, el, ev);
+      }, LONGPRESS_MS);
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (!longPressStart) return;
+      const dx = (e.clientX || 0) - longPressStart.x, dy = (e.clientY || 0) - longPressStart.y;
+      if (Math.sqrt(dx * dx + dy * dy) > 10) cancelLongPress();   /* 스크롤·드래그 이동이면 취소 */
+    });
+    el.addEventListener('pointerup', cancelLongPress);
+    el.addEventListener('pointercancel', cancelLongPress);
+    el.addEventListener('pointerleave', cancelLongPress);
+    el.addEventListener('scroll', cancelLongPress, true);
   }
 
   /* ---------- 쪽지 쓰기 ---------- */
@@ -4501,25 +4924,76 @@
     if (text) { el.hidden = false; el.className = 'inbox-compose-note' + (kind === 'ok' ? ' ok' : ''); el.textContent = text; }
     else { el.hidden = true; el.textContent = ''; el.className = 'inbox-compose-note'; }
   }
+  /* ---------- 쪽지 선물 코인 입력 도우미 (v1.3.0) ---------- */
+  function parseGiftInput() {
+    const el = $('compose-gift');
+    const raw = String(el ? el.value : '0').trim();
+    if (raw === '') return { ok: true, value: 0 };
+    if (!/^[0-9]+$/.test(raw)) return { ok: false, value: 0 };
+    const n = parseInt(raw, 10);
+    if (!isFinite(n) || n < 0 || n > GIFT_MAX) return { ok: false, value: 0 };
+    return { ok: true, value: n };
+  }
+  function setComposeCostWarn(text) {
+    const el = $('compose-cost-warn');
+    if (!el) return;
+    if (text) { el.hidden = false; el.textContent = text; } else { el.hidden = true; el.textContent = ''; }
+  }
+  function updateComposeCost() {
+    const cost = INBOX.messageCost || 5;
+    const wallet = Math.floor(save.wallet || 0);
+    const g = parseGiftInput();
+    const gift = g.ok ? g.value : 0;
+    const total = cost + gift;
+    if ($('compose-wallet')) $('compose-wallet').textContent = fmtNum(wallet);
+    if ($('compose-gift-show')) $('compose-gift-show').textContent = g.ok ? fmtNum(gift) : '?';
+    if ($('compose-total')) $('compose-total').textContent = g.ok ? fmtNum(total) : '?';
+    const btn = $('btn-compose-send');
+    if (btn && !composeSending) {
+      btn.textContent = g.ok ? (gift > 0 ? ('보내기 (총 ★' + fmtNum(total) + ')') : ('보내기 (★' + fmtNum(total) + ')')) : '보내기';
+    }
+    if (!g.ok) {
+      setComposeCostWarn('선물 코인은 0~' + GIFT_MAX + ' 사이의 정수만 입력할 수 있어요.');
+    } else if (wallet < total) {
+      setComposeCostWarn('코인이 부족해요! 쪽지 ★' + cost + ' + 선물 ★' + fmtNum(gift) + ' = 총 ★' + fmtNum(total) + ' 코인이 필요해요. (보유 ★' + fmtNum(wallet) + ')');
+    } else {
+      setComposeCostWarn('');
+    }
+    return { ok: g.ok, gift: gift, cost: cost, total: total, wallet: wallet };
+  }
+  function addComposeGift(amount) {
+    const el = $('compose-gift');
+    if (!el) return;
+    if (!amount) el.value = '0';
+    else {
+      const cur = parseGiftInput();
+      const base = cur.ok ? cur.value : 0;
+      el.value = String(Math.min(GIFT_MAX, base + amount));
+    }
+    updateComposeCost();
+    setComposeNote('');
+  }
+
   function renderComposeView() {
     const linked = !!account;
     if ($('compose-guest')) $('compose-guest').hidden = linked;
     if ($('inbox-compose-form')) $('inbox-compose-form').hidden = !linked;
-    if ($('compose-wallet')) $('compose-wallet').textContent = fmtNum(save.wallet);
-    const cost = INBOX.messageCost || 5;
-    if ($('btn-compose-send') && !composeSending) $('btn-compose-send').textContent = '보내기 (★' + cost + ')';
+    updateComposeCost();
   }
   function openCompose() {
     if (!inboxOpen) return;
     inboxView = 'compose';
     setComposeNote('');
+    if ($('compose-gift')) $('compose-gift').value = '0';
     renderInboxChrome();
     if ($('compose-count') && $('compose-body')) $('compose-count').textContent = String($('compose-body').value.length) + ' / ' + (INBOX.messageMaxLength || 300);
+    updateComposeCost();
     try { if (account && $('compose-to')) $('compose-to').focus(); } catch (e) {}
   }
   function closeCompose() {
     inboxView = 'list';
     setComposeNote('');
+    setComposeCostWarn('');
     renderInboxChrome();
   }
   function sendInboxMessage() {
@@ -4529,35 +5003,45 @@
     const maxLen = INBOX.messageMaxLength || 300;
     const toRaw = String(($('compose-to') && $('compose-to').value) || '').replace(/^@+/, '').trim().toLowerCase();
     const bodyText = String(($('compose-body') && $('compose-body').value) || '').trim();
+    const giftInfo = updateComposeCost();
     if (!toRaw) { setComposeNote('받는 사람 아이디를 입력해 주세요.'); return Promise.resolve(false); }
     if (toRaw === String(account.username || '').toLowerCase()) { setComposeNote('자기 자신에게는 쪽지를 보낼 수 없어요.'); return Promise.resolve(false); }
     if (!/^[a-z0-9_]{3,20}$/.test(toRaw)) { setComposeNote('받는 사람 아이디를 찾을 수 없어요. (영문 소문자·숫자·밑줄 3~20자 · 코인은 차감되지 않았어요)'); return Promise.resolve(false); }
     if (!bodyText) { setComposeNote('쪽지 내용을 입력해 주세요.'); return Promise.resolve(false); }
     if (bodyText.length > maxLen) { setComposeNote('쪽지는 최대 ' + maxLen + '자까지 쓸 수 있어요.'); return Promise.resolve(false); }
-    if (save.wallet < cost) { setComposeNote('코인이 부족해요! 쪽지 1통에 ★' + cost + ' 코인이 필요해요. (보유 ★' + fmtNum(save.wallet) + ')'); return Promise.resolve(false); }
+    if (!giftInfo.ok) { setComposeNote('선물 코인은 0~' + GIFT_MAX + ' 사이의 정수만 보낼 수 있어요. (코인은 차감되지 않았어요)'); return Promise.resolve(false); }
+    const gift = giftInfo.gift;
+    const total = giftInfo.total;
+    if (save.wallet < total) {
+      setComposeNote('코인이 부족해요! 쪽지 ★' + cost + ' + 선물 ★' + fmtNum(gift) + ' = 총 ★' + fmtNum(total) + ' 코인이 필요해요. (보유 ★' + fmtNum(save.wallet) + ')');
+      return Promise.resolve(false);
+    }
     composeSending = true;
     const btn = $('btn-compose-send');
     if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
-    return inboxRequest('/messages', { method: 'POST', auth: true, body: { toUsername: toRaw, body: bodyText } }).then(function (out) {
+    return inboxRequest('/messages', { method: 'POST', auth: true, body: { toUsername: toRaw, body: bodyText, coinGift: gift } }).then(function (out) {
       composeSending = false;
-      if (btn) { btn.disabled = false; btn.textContent = '보내기 (★' + cost + ')'; }
+      if (btn) { btn.disabled = false; updateComposeCost(); }
       if (out.ok) {
-        save.wallet = Math.max(0, save.wallet - cost);
+        save.wallet = Math.max(0, save.wallet - total);
         persist();
         updateWalletUI(true);
         clearTimeout(autoSyncTimer); autoSyncTimer = 0;
-        pushSaveToServer();                     /* 5코인 차감 즉시 서버에 저장 동기화 */
+        pushSaveToServer();                    /* 차감 즉시 서버에 저장 동기화 */
         if (out.data && out.data.message) inboxMessages.sent.unshift(out.data.message);
         if ($('compose-to')) $('compose-to').value = '';
         if ($('compose-body')) $('compose-body').value = '';
+        if ($('compose-gift')) $('compose-gift').value = '0';
         if ($('compose-count')) $('compose-count').textContent = '0 / ' + maxLen;
         setComposeNote('');
+        setComposeCostWarn('');
         inboxView = 'list';
         inboxTab = 'messages';
         mailTab = 'sent';
-        inboxMsg = { text: '쪽지를 보냈어요! ★' + cost + ' 코인을 사용했어요. (보유 ★' + fmtNum(save.wallet) + ')', kind: 'ok' };
+        inboxMsg = { text: '쪽지를 보냈어요! ★' + fmtNum(total) + ' 코인을 사용했어요.' + (gift > 0 ? (' (수수료 ★' + cost + ' + 선물 ★' + fmtNum(gift) + ')') : '') + ' (보유 ★' + fmtNum(save.wallet) + ')', kind: 'ok' };
         renderInboxChrome();
         renderInboxMsg();
+        updateComposeCost();
         loadInboxMessages(true);
         return true;
       }
@@ -4565,10 +5049,13 @@
       if (out.status === 401) {
         invalidateSession('세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요.');
         msg = '계정 세션이 만료되었어요. 계정 설정에서 다시 연결해 주세요. (코인은 차감되지 않았어요)';
+      } else if (out.status === 403 && out.error === 'message_banned') {
+        const banText = (out.data && out.data.message) ? String(out.data.message) : '쪽지 보내기가 제한된 계정이에요.';
+        msg = banText + ' (코인은 차감되지 않았어요)';
       } else if (out.error === 'recipient_not_found') {
         msg = '받는 사람 아이디를 찾을 수 없어요. (코인은 차감되지 않았어요)';
       } else if (out.error === 'insufficient_coins') {
-        msg = '코인이 부족해요! ★' + cost + ' 코인이 필요해요. (코인은 차감되지 않았어요)';
+        msg = '코인이 부족해요! 쪽지 ★' + cost + ' + 선물 ★' + fmtNum(gift) + ' = 총 ★' + fmtNum(total) + ' 코인이 필요해요. (코인은 차감되지 않았어요)';
       } else if (out.error === 'network') {
         msg = '서버에 연결할 수 없어 쪽지를 보내지 못했어요. (코인은 차감되지 않았어요)';
       } else if (out.error === 'no-server') {
@@ -4685,6 +5172,7 @@
 
   /* 로그인·로그아웃 직후 알림통 상태를 계정에 맞게 다시 불러온다. */
   function onInboxAccountChanged() {
+    sendPresence();   /* 로그인/로그아웃 즉시 접속 상태(로그인 ↔ 게스트) 갱신 */
     inboxBaselineMsgId = null;
     inboxMessages = { received: [], sent: [] };
     if (!account) {
@@ -4796,6 +5284,32 @@
     });
     if ($('compose-to')) $('compose-to').addEventListener('input', function () { setComposeNote(''); });
     if ($('msg-toast')) $('msg-toast').addEventListener('click', function () { Audio.unlock(); openInbox('messages'); });
+
+    /* ---- v1.3.0 쪽지 선물 코인 UI ---- */
+    if ($('compose-gift')) $('compose-gift').addEventListener('input', function () { setComposeNote(''); updateComposeCost(); });
+    document.querySelectorAll('.inbox-gift-quick .gift-quick').forEach(function (b) {
+      b.addEventListener('click', function () {
+        Audio.unlock(); Audio.play('click');
+        addComposeGift(parseInt(b.getAttribute('data-gift') || '0', 10) || 0);
+      });
+    });
+
+    /* ---- v1.3.0 쪽지 신고 메뉴 · 모달 ---- */
+    if ($('btn-report-open')) $('btn-report-open').addEventListener('click', function () { Audio.unlock(); openReportModal(); });
+    ['btn-report-close', 'btn-report-cancel'].forEach(function (id) { if ($(id)) $(id).addEventListener('click', function () { Audio.play('click'); closeReportModal(); }); });
+    if ($('btn-report-submit')) $('btn-report-submit').addEventListener('click', function () { Audio.unlock(); submitReport(); });
+    if ($('report-reason')) $('report-reason').addEventListener('input', function () {
+      if ($('report-count')) $('report-count').textContent = String(String($('report-reason').value || '').length) + ' / ' + REPORT_REASON_MAX;
+      setReportNote('');
+    });
+    if ($('report-modal')) $('report-modal').addEventListener('pointerdown', function (e) { if (e.target === $('report-modal')) closeReportModal(); });
+    document.addEventListener('pointerdown', function (e) {
+      const menu = $('report-menu');
+      if (!menu || menu.hidden) return;
+      if (menu.contains(e.target)) return;
+      if (e.target && e.target.closest && (e.target.closest('.inbox-report-btn') || e.target.closest('#btn-report-open'))) return;
+      closeReportMenu();
+    }, true);
   }
 
   /* 공유 링크 복사 모달: 입력창 옆 인라인 「복사」 버튼 */
@@ -4866,7 +5380,13 @@
     }
     if (inboxOpen) {
       /* 알림통 모달이 열려 있으면 입력칸 타이핑을 방해하지 않고 Esc 로만 닫는다. */
-      if (code === 'Escape') { e.preventDefault(); closeInbox(); return; }
+      if (code === 'Escape') {
+        e.preventDefault();
+        if ($('report-modal') && !$('report-modal').hidden) { closeReportModal(); return; }
+        if ($('report-menu') && !$('report-menu').hidden) { closeReportMenu(); return; }
+        closeInbox();
+        return;
+      }
       if (code === 'KeyM' && !typing) { e.preventDefault(); toggleMute(); return; }
       if (!typing && KEY_ACTIONS[code]) e.preventDefault();
       return;
@@ -5037,6 +5557,17 @@
     $('account-login-form').addEventListener('submit', function (e) { e.preventDefault(); Audio.unlock(); doLogin(); });
     $('btn-sync-now').addEventListener('click', function () { Audio.unlock(); syncNow(); });
     $('btn-logout').addEventListener('click', function () { Audio.play('click'); doLogout(); });
+    /* ---- v1.3.0 맞춤설정 (버튼 크기 설정 · 비밀번호 재설정) ---- */
+    if ($('btn-customize')) $('btn-customize').addEventListener('click', function () { Audio.unlock(); openCustomize(); });
+    if ($('btn-customize-back')) $('btn-customize-back').addEventListener('click', function () { Audio.play('click'); setAccountView('session'); });
+    if ($('btn-customize-size')) $('btn-customize-size').addEventListener('click', function () { Audio.unlock(); toggleCustomizePanel('size'); });
+    if ($('btn-customize-password')) $('btn-customize-password').addEventListener('click', function () { Audio.unlock(); toggleCustomizePanel('password'); });
+    if ($('btnscale-range')) $('btnscale-range').addEventListener('input', function () { Audio.unlock(); setButtonScale(parseInt($('btnscale-range').value, 10)); });
+    if ($('btnscale-minus')) $('btnscale-minus').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); setButtonScale(buttonScaleValue() - 1); });
+    if ($('btnscale-plus')) $('btnscale-plus').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); setButtonScale(buttonScaleValue() + 1); });
+    if ($('btnscale-reset')) $('btnscale-reset').addEventListener('click', function () { Audio.unlock(); Audio.play('click'); resetButtonScale(); });
+    if ($('password-reset-form')) $('password-reset-form').addEventListener('submit', function (e) { e.preventDefault(); Audio.unlock(); changePassword(); });
+    ['pw-current', 'pw-new', 'pw-confirm'].forEach(function (id) { if ($(id)) $(id).addEventListener('input', function () { setPwNote(''); }); });
     window.addEventListener('pagehide', flushPendingSave);
 
     bindHold($('tbtn-left'), 'left');
@@ -5049,7 +5580,7 @@
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && screen === 's-game' && Game.isActive() && !Game.isPaused() && !Game.isOver() && !Game.isCleared()) togglePause(true);
-      if (!document.hidden) pollInbox();   /* 탭으로 돌아오면 새 쪽지 · 소식 확인 */
+      if (!document.hidden) { pollInbox(); sendPresence(); }   /* 탭으로 돌아오면 새 쪽지 · 소식 · 접속 상태 확인 */
     });
     window.addEventListener('touchstart', function () {
       document.body.classList.add('touch-mode');
@@ -5081,12 +5612,42 @@
   }
 
   /* =========================================================
+     v1.3.0 접속 중 표시 (presence) — 60초마다 · 탭이 보일 때만
+     ========================================================= */
+  function getClientId() {
+    let id = '';
+    try { id = localStorage.getItem(CLIENT_ID_KEY) || ''; } catch (e) { id = ''; }
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+      const part = function () { return Math.random().toString(36).slice(2, 10); };
+      id = 'c_' + part() + part();
+      try { localStorage.setItem(CLIENT_ID_KEY, id); } catch (e2) { /* storage unavailable */ }
+    }
+    return id;
+  }
+  function sendPresence() {
+    const apiBase = accountApiBase();
+    if (!apiBase) return Promise.resolve(false);
+    const headers = { 'Content-Type': 'application/json' };
+    if (account && account.token) headers['Authorization'] = 'Bearer ' + account.token;
+    return fetch(apiBase + '/presence', {
+      method: 'POST', headers: headers, body: JSON.stringify({ clientId: getClientId() })
+    }).then(function (res) { return !!(res && res.ok); }).catch(function () { return false; });
+  }
+  function startPresence() {
+    if (!accountApiBase()) return;
+    sendPresence();
+    if (presenceTimer) return;
+    presenceTimer = setInterval(function () { if (!document.hidden) sendPresence(); }, PRESENCE_INTERVAL);
+  }
+
+  /* =========================================================
      init
      ========================================================= */
   function init() {
     wire();
     wireCustomUI();
     applyMute();
+    applyButtonScale();
     refreshTitle();
     updateWalletUI(false);
     Game.setModes(activeModes());
@@ -5110,6 +5671,7 @@
     showScreen('s-title');
     updateInboxBell();
     startInboxPolling();
+    startPresence();   /* 접속 중인 플레이어 수 표시용 (게스트 포함 · 60초마다) */
     /* 로그인 상태면 첫 로드부터 알림 요약을 확인한다. 비로그인 첫 방문은 알림통을 한 번 열면(auto) 12초 폴링 시작 */
     if (account && accountApiBase()) pollInbox();
     window.addEventListener('hashchange', function () {
@@ -5133,7 +5695,7 @@
     init: init,
     screen: function () { return screen; },
     save: function () { return save; },
-    resetSave: function () { save = defaultSave(); persist(); Game.setModes([]); Game.setSkin('classic', 1); applyLookToGame(); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
+    resetSave: function () { save = defaultSave(); persist(); Game.setModes([]); Game.setSkin('classic', 1); applyLookToGame(); applyButtonScale(); refreshTitle(); updateWalletUI(false); if (screen === 's-stages') renderStageList(); if (shopOpen) renderShop(); },
     startStage: startStage,
     showScreen: showScreen,
     togglePause: togglePause,
@@ -5263,7 +5825,29 @@
     loadInboxMessages: loadInboxMessages, loadMiniStages: loadMiniStages, loadInboxNotices: loadInboxNotices,
     pollInbox: pollInbox, fetchInboxSummary: fetchInboxSummary, showMsgToast: showMsgToast,
     requestStageShare: requestStageShare, stageShareBadgeText: stageShareBadgeText,
-    playMiniStage: playMiniStage, copyFromInlineButton: copyFromInlineButton
+    playMiniStage: playMiniStage, copyFromInlineButton: copyFromInlineButton,
+    /* v1.3.0 맞춤설정 · 선물 · 신고 · 접속 표시 — test/debug helpers */
+    buttonScale: function () { return buttonScaleValue(); },
+    touchScaleFor: touchScaleFor,
+    setButtonScale: setButtonScale, resetButtonScale: resetButtonScale,
+    customizeState: function () {
+      const v = buttonScaleValue();
+      return { view: accountView, panel: customizePanel, scale: v, cssScale: touchScaleFor(v),
+        cssVar: document.documentElement.style.getPropertyValue('--touch-scale'),
+        pwBusy: pwBusy, pwNote: $('pw-reset-note') ? ($('pw-reset-note').hidden ? '' : $('pw-reset-note').textContent) : '' };
+    },
+    openCustomize: openCustomize, toggleCustomizePanel: toggleCustomizePanel, changePassword: changePassword,
+    parseGiftInput: parseGiftInput, updateComposeCost: updateComposeCost, addComposeGift: addComposeGift,
+    claimGift: claimGift,
+    reportState: function () {
+      return { menuOpen: $('report-menu') ? !$('report-menu').hidden : false,
+        modalOpen: $('report-modal') ? !$('report-modal').hidden : false,
+        targetId: reportTarget ? reportTarget.id : null, sending: reportSending,
+        note: $('report-note') ? ($('report-note').hidden ? '' : $('report-note').textContent) : '' };
+    },
+    openReportMenuFor: openReportMenuFor, openReportModal: openReportModal, closeReportMenu: closeReportMenu,
+    closeReportModal: closeReportModal, submitReport: submitReport, isProtectedSender: isProtectedSender,
+    getClientId: getClientId, sendPresence: sendPresence
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
